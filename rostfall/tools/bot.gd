@@ -47,8 +47,9 @@ const PLAY_VICTORY := 1
 const PLAY_CLEARED := 2
 
 
-static func new_state() -> Dictionary:
-	return {"floor_no": 0, "deaths": 0, "victory": false}
+## `shop`: Der Bot rüstet Beute aus und besucht nach einem Tod das Lager (Einkauf, Schmied, Heilmittel; siehe BotGear).
+static func new_state(shop: bool = false) -> Dictionary:
+	return {"floor_no": 0, "deaths": 0, "victory": false, "shop": shop, "calls": 0}
 
 
 ## Ein Entscheidungsschritt des Bots (genau ein Spielbefehl). `st` stammt aus `new_state()`. Liefert PLAY_CONTINUE, PLAY_VICTORY
@@ -67,6 +68,8 @@ static func _decide(g: Game, dungeon: String, st: Dictionary) -> int:
 	if g.mode == "dead":
 		st["deaths"] += 1
 		g.respawn()
+		if st["shop"]:
+			BotGear.town_visit(g)
 		g.enter_level("%s:0" % dungeon, "stairs", "lager")
 		st["floor_no"] = 0
 		return PLAY_CONTINUE
@@ -75,6 +78,9 @@ static func _decide(g: Game, dungeon: String, st: Dictionary) -> int:
 		return PLAY_VICTORY
 	var p := g.player
 	var L := g.level
+	st["calls"] += 1
+	if st["shop"] and st["calls"] % 40 == 0 and g.hostiles_visible().is_empty() and BotGear.equip_best(g):
+		return PLAY_CONTINUE
 	if float(p.hp) < float(p.max_hp) * 0.4 and g.quick_heal():
 		return PLAY_CONTINUE
 	# Gefahrenfelder meiden
