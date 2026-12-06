@@ -5,6 +5,7 @@ import {
   setDestination, setAirDestination, haltNav, holdPosition, isNavIdle, distanceTo, approachTile, nearestFreeTile,
 } from './navigation.js';
 import { ORDER } from './orders.js';
+import { enterAction, ENTER_ACTION } from './entering.js';
 
 const GUARD_LEASH = 3;
 const SCAN_INTERVAL = 0.5;
@@ -192,52 +193,43 @@ export class OrderSystem {
     this.world.deployment.deploy(u.owner, u.id, order.attempt || 0);
   }
 
+  /** Enter behaviour; every eligibility decision comes from the shared rule in entering.js (OO-021). */
   enter(u) {
     const world = this.world;
     const target = world.getEntity(u.order.targetId);
-    if (!target || target.dead || target.kind !== 'building') {
+    switch (enterAction(world, u, target)) {
+      case ENTER_ACTION.CAPTURE: this.approachForCapture(u, target); break;
+      case ENTER_ACTION.REPAIR: this.driveOntoPad(u, target); break;
+      default: u.order = null; // target gone, changed owner, or no longer enterable
+    }
+  }
+
+  approachForCapture(u, target) {
+    if (distanceTo(u, target) <= 1.15 && u.nextTile < 0) {
+      this.capture(u, target);
+      return;
+    }
+    if (!u.nav && u.repathTimer <= 0) {
+      u.repathTimer = CHASE_REPATH;
+      setDestination(this.world, u, approachTile(this.world, u, target));
+    }
+  }
+
+  driveOntoPad(u, pad) {
+    const world = this.world;
+    const onPad = u.tile >= 0 && world.map.buildingAt[u.tile] === pad.id;
+    if (onPad && u.nextTile < 0) {
+      holdPosition(u);
+      return;
+    }
+    if (u.nav || u.repathTimer > 0) return;
+    u.repathTimer = CHASE_REPATH;
+    const free = [...pad.tiles(world.map.w)].find((i) => world.map.unitAt[i] === 0);
+    if (free === undefined) {
       u.order = null;
       return;
     }
-    if (u.def.special === 'capture') {
-      if (!world.areEnemies(u.owner, target.owner)) {
-        u.order = null;
-        return;
-      }
-      if (distanceTo(u, target) <= 1.15 && u.nextTile < 0) {
-        this.capture(u, target);
-        return;
-      }
-      if (!u.nav && u.repathTimer <= 0) {
-        u.repathTimer = CHASE_REPATH;
-        setDestination(world, u, approachTile(world, u, target));
-      }
-      return;
-    }
-    if (target.def.special === 'repair') {
-      const onPad = u.tile >= 0 && world.map.buildingAt[u.tile] === target.id;
-      if (onPad && u.nextTile < 0) {
-        holdPosition(u);
-        return;
-      }
-      if (!u.nav && u.repathTimer <= 0) {
-        u.repathTimer = CHASE_REPATH;
-        let pad = -1;
-        for (const i of target.tiles(world.map.w)) {
-          if (world.map.unitAt[i] === 0) {
-            pad = i;
-            break;
-          }
-        }
-        if (pad < 0) {
-          u.order = null;
-          return;
-        }
-        setDestination(world, u, pad);
-      }
-      return;
-    }
-    u.order = null;
+    setDestination(world, u, free);
   }
 
   /** Engineer action: capture a damaged building or sabotage a healthy one. */

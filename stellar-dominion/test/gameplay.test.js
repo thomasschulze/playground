@@ -134,6 +134,20 @@ test('repair pad heals vehicles parked on it', () => {
   assert.ok(tank.hp > 300, `healed to ${tank.hp}`);
 });
 
+test('vehicle drops its repair-pad order when the pad is captured on the way (OO-021)', () => {
+  const world = createTestWorld();
+  world.addBuilding('power', 0, 2, 2, { complete: true });
+  const pad = world.addBuilding('repairpad', 0, 20, 20, { complete: true });
+  const tank = world.addUnit('tank', 0, 5.5, 20.5);
+  tank.hp = 100;
+  world.issue(0, { type: 'enter', ids: [tank.id], targetId: pad.id });
+  run(world, 1);
+  assert.equal(tank.order?.type, 'enter', 'heading to the pad');
+  pad.owner = 1; // captured by the enemy while the tank is still driving
+  run(world, 0.5);
+  assert.equal(tank.order, null, 'order cleared once the pad is hostile');
+});
+
 test('dropship lands and unloads its cargo', () => {
   const world = createTestWorld();
   world.dropships.launch(0, 16, 16, ['tank', 'infantry']);

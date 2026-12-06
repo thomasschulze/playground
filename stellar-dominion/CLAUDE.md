@@ -5,7 +5,7 @@ Kampagne über 8 Planeten: Pro Mission landet ein Landungsschiff mit Truppen und
 Mobilen Basis (MBF), danach Basisbau, Kristallernte, Produktion und Eroberung gegen eine KI.
 Oberfläche komplett **deutsch**, Steuerung bewusst einfach (C&C-1-Schema).
 
-- Spielbar als Artefakt: https://claude.ai/artifact/XLMKgnvwuqDHtae7ab3PvM (v1.2 = Stand dieses Ordners)
+- Spielbar als Artefakt: https://claude.ai/artifact/XLMKgnvwuqDHtae7ab3PvM (v1.3 = Stand dieses Ordners)
 - Auslieferung: eine einzige, eigenständige Datei `dist/index.html` (keine externen Requests)
 - Dieser Ordner liegt im Repo `thomasschulze/playground`; daneben liegt in `rostfall/` ein **anderes** Projekt (ROSTFALL) – nicht anfassen.
 
@@ -37,7 +37,7 @@ app ──► ui ──► gfx ──► data
 
 | Schicht | Inhalt | Regeln |
 |---|---|---|
-| `src/data` | Konstanten, Einheiten, Gebäude, Waffen, Gelände, Biome, Fraktionen, Missionen, `protocol.js` (EVENT/COMMAND/ORDER/CATEGORY/…), `readModel.js` (JSDoc-Typen) | keine Logik, kein DOM |
+| `src/data` | Konstanten, Einheiten, Gebäude, Waffen, Gelände, Biome, Fraktionen, Missionen, `protocol.js` (EVENT/COMMAND/CATEGORY/MISSION_STATUS/…; sim-interne Auftragstypen `ORDER` liegen in `sim/systems/orders.js`), `readModel.js` (JSDoc-Typen) | keine Logik, kein DOM |
 | `src/sim` | deterministische Simulation: Kartengenerator, A*, Bewegung mit Tile-Reservierung, Kampf, Ernte, Produktion, Energie, Nebel, Bestien, Landungsschiff, KI, Missionsregeln | **kein DOM, kein `Math.random`, kein `Date`**; seeded RNG; läuft in Node |
 | `src/gfx` | prozedurale Pixelgrafik: Terrain (pro Pixel, Relief, Dithering), Voxel-Fahrzeuge (16 Richtungen), Infanterie-Trupps, Gebäude, Effekte, Nebel, Minimap, Icons, Planeten, Pixel-Font, UI-Kit | liest Sim-Felder defensiv, mutiert nie |
 | `src/audio` | Web Audio: synthetisierte SFX, generative Musik pro Biom, deutscher Ansager (speechSynthesis + Chirp-Fallback), Event-Director | importiert sich in Node ohne Fehler |
@@ -82,8 +82,8 @@ Referenz im Code: `src/ui/common/helpContent.js`.
 
 ## Stand
 
-- Architektur-Review (arxitect) mit 3 Iterationen: Iteration 1 und 2 umgesetzt, Iteration 3 umgesetzt; Abschluss-Review der Iteration 3 lief zuletzt noch – Ergebnis unten ergänzen.
-- 76 Node-Tests grün (u. a. 15-Minuten-Soak KI gegen KI auf allen 8 Missionen, Sim-Schritt im Mittel < 0,1 ms), eslint sauber, e2e ohne Fehler.
+- Architektur-Review (arxitect) nach 3 Iterationen von allen drei Reviewern **freigegeben** (Objektdesign, Clean Architecture, API-Design: je 0 kritisch, höchstens 1 Warnung). OO-021 (Reparaturplattform-Regel doppelt) danach behoben.
+- 77 Node-Tests grün (u. a. 15-Minuten-Soak KI gegen KI auf allen 8 Missionen, Sim-Schritt im Mittel < 0,1 ms), eslint sauber, e2e ohne Fehler.
 
 ## Offene Punkte
 
@@ -108,3 +108,16 @@ Referenz im Code: `src/ui/common/helpContent.js`.
 - CA-012: `BasePlanner` nutzt für die Gebäude-Warteschlange noch `world.production.queueOf`.
 - CA-014: Read-Model-Objekte sind live und nur per Konvention schreibgeschützt.
 - gfx hat keine automatisierten Tests (nur visuelle Vorschau); UI-Logik nur teilweise getestet (`OrderResolver`, `GameController`).
+
+**Verbleibende Vorschläge aus dem Abschluss-Review (optional)**
+- API-028 (Warnung): `ScreenRect` wird auch für Weltpixel-Rechtecke (`viewPixels`) benutzt – eigenes `WorldPixelRect` einführen.
+- API-021 / CA-015: `MapView`/`ProjectileView`/`WorldView` in `readModel.js` fehlen; `SimulationApi#map` ist noch als `GameMap` typisiert; mehrere UI/gfx-Parameter noch `object`.
+- API-029 / OO-022 / CA-017: Vokabulare noch als Strings – Warheads, `special`-Werte, Interaktionsmodi, MessageLog-Kinds, Voice-Prioritäten, Missionsziel-Typen.
+- API-030: `voice.onLine` feuert nicht, wenn gar kein Sprach-Backend bereit ist (dann fehlt der Untertitel).
+- API-031: UI ignoriert das Ergebnis von `issue()` und quittiert abgelehnte Befehle trotzdem.
+- API-032: veralteter Export `createSoundDirector` in `audio/director.js`.
+- API-033: Ereignis `deployed.id` ist der neue Bauhof, nicht die MBF – undokumentiert.
+- OO-023: nach `spawnUnitNear` noch doppelte Nacharbeit (facing, `UNIT_SPAWNED`).
+- OO-024: KI nutzt `'cyard'` statt `mcv.def.deploysTo`; Liste entbehrlicher Gebäude gehört nach `ai/profile.js`.
+- CA-016: `GameSession` typisiert über `sim/SimulationApi.js` statt `sim/index.js`.
+- CA-018: Schichtregeln nur per Hand geprüft – `test/architecture.test.js` anlegen.
