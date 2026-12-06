@@ -6,7 +6,7 @@ name: ROSTFALL Windows-Build
 #     https://github.com/<besitzer>/<repo>/releases/download/windows-latest/ROSTFALL-windows.zip
 on:
   push:
-    branches: [main, claude/magical-knuth-auvpct]
+    branches: [main]
     paths:
       - "rostfall/**"
       - ".github/workflows/rostfall-windows.yml"
