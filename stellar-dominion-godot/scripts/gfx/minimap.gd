@@ -61,8 +61,7 @@ func refresh(player: int) -> void:
 			c = Color(float(int(c.r8) >> 1) / 255.0, float(int(c.g8) >> 1) / 255.0, float(int(c.b8) >> 1) / 255.0)
 		_image.set_pixel(x, y, c)
 	for b in _world.buildings:
-		var vis := not _world.are_enemies(b.owner, player) or (fog != null and fog.explored[b.ty * map.w + b.tx] != 0)
-		if not vis:
+		if not _world.is_marked_on_radar(player, b):
 			continue
 		var col: Color = _markers_of(b.owner)[0]
 		for y in range(b.ty, b.ty + b.h):
@@ -73,8 +72,7 @@ func refresh(player: int) -> void:
 		var ty := floori(u.y)
 		if tx < 0 or ty < 0 or tx >= map.w or ty >= map.h:
 			continue
-		var i := ty * map.w + tx
-		if _world.are_enemies(u.owner, player) and (fog == null or fog.visible[i] == 0 or u.submerged):
+		if not _world.is_marked_on_radar(player, u):
 			continue
 		_image.set_pixel(tx, ty, _neutral if u.owner < 0 else _markers_of(u.owner)[1])
 	_texture.update(_image)

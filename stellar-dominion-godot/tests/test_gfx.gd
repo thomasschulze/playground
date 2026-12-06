@@ -229,3 +229,11 @@ func test_effects_system_asks_can_decal() -> void:
 	var open_world := EffectsSystem.new(SpriteBank.new(), PixelFont.new(), DecalLayer.new(64, 64))
 	open_world.scorch(10.0, 12.0, 5.0)
 	check(true, "ohne can_decal überall erlaubt (kein Absturz)")
+
+
+func test_alliance_palette_matches_the_blue_ramp() -> void:
+	check_equal(AlliancePalette.ring, Color("#163064"), "Rand")
+	check_equal(AlliancePalette.flag_shadow, Color("#244f96"), "Fähnchenschatten")
+	check_equal(AlliancePalette.body, Color("#3674c6"), "Planetenkörper")
+	check_equal(AlliancePalette.flag, Color("#5c9ee8"), "Fähnchen")
+	check_equal(AlliancePalette.label, Color("#a2cdfb"), "Beschriftung")

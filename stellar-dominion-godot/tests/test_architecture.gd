@@ -31,6 +31,24 @@ const UI_PACKAGES := {
 	"game": ["ports", "common", "widgets", "input"],
 	"scenes": ["ports", "common", "widgets", "input", "game"],
 }
+## Unterordner von `scripts/sim` und welche anderen Unterordner sie kennen dürfen (azyklisch, kleinste Ordnung, die zum Code passt):
+## `core` (Bits, RNG, Geometrie, Rauschen, stabile Sortierung) und `entities` (Read-Model-Datentypen) sind Blätter;
+## `map` baut auf `core`, `path` (Wegfindung) auf `map`; `systems` (Regeln je Tick) nutzt `core` und `entities`;
+## `commands` und `ai` setzen auf `systems` auf; `setup` (Karten- und Missionsaufbau, Optionen) kennt alles bis auf `commands`.
+## Die Wurzel von `scripts/sim` (`Sim`, `SimView`, `SimulationApi`, `SimWorld`) steht über allen Unterordnern (sie kennt alle).
+const SIM_PACKAGES := {
+	"core": [],
+	"entities": [],
+	"map": ["core"],
+	"path": ["core", "map"],
+	"systems": ["core", "entities"],
+	"commands": ["core", "entities", "systems"],
+	"ai": ["core", "entities", "systems"],
+	"setup": ["core", "entities", "map", "path", "systems", "ai"],
+}
+## Einzige Klasse der Wurzel, die Unterordner kennen dürfen: `SimWorld` ist die Aggregatwurzel (hält Karte, Entities und Systeme,
+## die ihrerseits die Welt bekommen). `Sim`, `SimView` und `SimulationApi` sind die Fassade darüber.
+const SIM_HUB_CLASSES := ["SimWorld"]
 ## Das Entwicklungswerkzeug liegt in `scripts/app/dev` (aus dem Export ausgeschlossen); nur dort darf `ShotDirector` benannt werden.
 const DEV_DIR := "res://scripts/app/dev"
 const DEV_CLASSES := ["ShotDirector"]
@@ -220,6 +238,42 @@ func test_ui_subpackage_matrix_is_acyclic_and_complete() -> void:
 				continue
 			visited[next] = true
 			stack.append_array(UI_PACKAGES.get(next, []))
+
+
+func test_sim_subpackages_follow_the_matrix() -> void:
+	var index := _class_index()
+	for sub: String in SIM_PACKAGES:
+		var seen := 0
+		for path in _scripts(ROOT.path_join("sim").path_join(sub)):
+			seen += 1
+			var code := _code(path)
+			var allowed: Array = SIM_PACKAGES[sub]
+			for cls: String in index:
+				var info: Array = index[cls]
+				if info[0] != "sim" or info[1] == sub or allowed.has(info[1]) or SIM_HUB_CLASSES.has(cls):
+					continue
+				if _uses(code, cls):
+					check(false, "%s (sim/%s) benutzt %s aus sim/%s (erlaubt: %s)" % [path, sub, cls, info[1], allowed])
+		check(seen > 0, "sim/%s enthält Skripte" % sub)
+
+
+func test_sim_subpackage_matrix_is_acyclic_and_complete() -> void:
+	for d in DirAccess.get_directories_at(ROOT.path_join("sim")):
+		check(SIM_PACKAGES.has(d), "scripts/sim/%s hat keine Regel in SIM_PACKAGES" % d)
+	for sub: String in SIM_PACKAGES:
+		check(DirAccess.dir_exists_absolute(ROOT.path_join("sim").path_join(sub)), "SIM_PACKAGES: sim/%s existiert nicht" % sub)
+		var stack: Array = (SIM_PACKAGES[sub] as Array).duplicate()
+		var visited := {}
+		while not stack.is_empty():
+			var next: String = stack.pop_back()
+			check(SIM_PACKAGES.has(next), "SIM_PACKAGES: sim/%s verweist auf unbekanntes Paket %s" % [sub, next])
+			check(next != sub, "Zyklus in SIM_PACKAGES über sim/%s" % sub)
+			if visited.has(next):
+				continue
+			visited[next] = true
+			stack.append_array(SIM_PACKAGES.get(next, []))
+	for cls: String in SIM_HUB_CLASSES:
+		check(_class_index().has(cls) and _class_index()[cls][1] == "", "Hub-Klasse %s liegt in der Wurzel von scripts/sim" % cls)
 
 
 func test_dev_tools_are_not_part_of_the_game() -> void:

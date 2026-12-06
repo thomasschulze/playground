@@ -120,7 +120,7 @@ func _fly_to(u: Unit, x: float, y: float, dt: float) -> bool:
 func _unload_one(u: Unit, b: ShipState) -> bool:
 	var type := b.cargo[0]
 	var ship_tile := world.map.tile_index_at(u.x, u.y)
-	var air: bool = UnitDefs.UNITS[type]["move"] == "air"
+	var air := EntityClass.is_air(UnitDefs.UNITS[type])
 	var unit := Spawning.spawn_unit_near(world, type, u.owner, u.x, u.y + (0.5 if air else 1.2), 6, func(i: int) -> bool: return i == ship_tile)
 	if unit == null:
 		return false

@@ -67,7 +67,7 @@ func update(dt: float) -> void:
 	if not survive.is_empty():
 		m.timer = maxf(0.0, float(survive["seconds"]) - world.time)
 	if not m.progress.is_empty():
-		m.progress["harvested"] = floori(world.stats[0]["harvested"])
+		m.progress["harvested"] = floori(world.stats[0].harvested)
 	_schedule_arrivals()
 	check_timer -= dt
 	if check_timer > 0.0:
@@ -213,7 +213,7 @@ func _is_objective_met(o: Dictionary) -> bool:
 					return false
 			return true
 		"harvest":
-			return float(world.stats[0]["harvested"]) >= float(o["goal"])
+			return world.stats[0].harvested >= float(o["goal"])
 		"survive":
 			return world.time >= float(o["seconds"])
 		_:

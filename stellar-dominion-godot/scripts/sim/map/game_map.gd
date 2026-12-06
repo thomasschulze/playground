@@ -72,20 +72,20 @@ func in_bounds(x: int, y: int) -> bool:
 ## Geschwindigkeitsfaktor von Feld i für eine Bewegungsklasse (0 = unpassierbar); berücksichtigt
 ## Gelände und Gebäude, aber keine Einheiten. Klassen: foot|wheel|track|beast|air.
 func speed_at(i: int, move_class: StringName) -> float:
-	if move_class == &"air":
+	if move_class == EntityClass.MOVE_AIR:
 		return 1.0
 	if building_at[i] != 0 and walkable_building[i] == 0:
 		return 0.0
-	if move_class == &"beast":
+	if move_class == EntityClass.MOVE_BEAST:
 		return 1.0 if (_beast[terrain[i]] == 1 and building_at[i] == 0) else 0.0
 	return (_speed[move_class] as PackedFloat64Array)[terrain[i]] if _speed.has(move_class) else 0.0
 
 
 ## Nur Gelände (ohne Gebäude), für statische Zusammenhangsprüfung.
 func terrain_speed(i: int, move_class: StringName) -> float:
-	if move_class == &"air":
+	if move_class == EntityClass.MOVE_AIR:
 		return 1.0
-	if move_class == &"beast":
+	if move_class == EntityClass.MOVE_BEAST:
 		return 1.0 if _beast[terrain[i]] == 1 else 0.0
 	return (_speed[move_class] as PackedFloat64Array)[terrain[i]] if _speed.has(move_class) else 0.0
 

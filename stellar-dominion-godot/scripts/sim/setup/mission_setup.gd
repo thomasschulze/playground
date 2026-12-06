@@ -6,9 +6,9 @@ const DIFFICULTY_SEED := { "easy": 11, "normal": 23, "hard": 37 }
 const HUMAN_CREDIT_BONUS := { "easy": 1500, "normal": 0, "hard": -500 }
 
 
-## `def`: Eintrag aus MissionDefs.MISSIONS; `opts`: siehe `Sim.OPT_*`.
+## `def`: Eintrag aus MissionDefs.MISSIONS; `opts`: siehe `SimOptions`.
 static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimWorld:
-	var difficulty: String = opts.get(Sim.OPT_DIFFICULTY, "normal")
+	var difficulty: String = opts.get(SimOptions.DIFFICULTY, "normal")
 	var map := MapFactory.build_map(def)
 	var seed_value := Rng.mix_seed(int(def["seed"]), int(DIFFICULTY_SEED.get(difficulty, 1)))
 	var world := SimWorld.new(map, seed_value, difficulty)
@@ -24,7 +24,7 @@ static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimW
 		world.add_player({
 			"name": faction["name"], "faction": e["faction"], "color": e.get("color", faction["color"]),
 			"team": e.get("team", 1), "credits": e["credits"], "tech": e.get("tech"),
-			"incomeMul": AiProfile.make(difficulty, float(e["aggression"]))["income"],
+			"incomeMul": AiProfile.make(difficulty, float(e["aggression"])).income,
 		})
 	_place_layout(world, 0, map.zones[0], def.get("preBuilt", []))
 	_spawn_group(world, 0, map.zones[0], def.get("playerUnits", []))
@@ -41,7 +41,7 @@ static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimW
 	for k in enemies.size():
 		var e: Dictionary = enemies[k]
 		world.controllers.append(AIController.new(world, k + 1, { "difficulty": difficulty, "aggression": float(e["aggression"]) }))
-	if opts.get(Sim.OPT_AI_FOR_HUMAN, false):
+	if opts.get(SimOptions.AI_FOR_HUMAN, false):
 		# vorsichtiger Stellvertreter für den Menschen: baut auf, verteidigt, greift nur mit großer Streitmacht an
 		var overrides := { "firstWave": 420.0, "waveSize": 10, "waveGrowth": 2, "maxWave": 18, "turrets": 4, "maxArmy": 30 }
 		world.controllers.append(AIController.new(world, 0, { "difficulty": "normal", "aggression": 0.4, "overrides": overrides }))
@@ -79,7 +79,7 @@ static func _spawn_group(world: SimWorld, owner: int, zone: Dictionary, types: A
 	for k in types.size():
 		var type: String = types[k]
 		var a := (float(k) / float(maxi(1, types.size()))) * PI * 2.0
-		var air: bool = UnitDefs.UNITS[type]["move"] == "air"
+		var air := EntityClass.is_air(UnitDefs.UNITS[type])
 		var r := 3.0 if air else 4.0
 		var c := 0.0 if air else 0.5
 		Spawning.spawn_unit_near(world, type, owner, float(zone["x"]) + c + cos(a) * r, float(zone["y"]) + c + sin(a) * r,

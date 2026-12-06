@@ -50,7 +50,7 @@ func _init(mission_def: Dictionary, game_ports: GameScreenPorts, existing_sessio
 	controller = GameController.new(camera, selection, game_ports, func(cmd: Dictionary) -> bool: return session.issue(cmd))
 	sidebar = Sidebar.new(controller, game_ports)
 	sidebar.menu_requested.connect(func() -> void: open_menu())
-	message_log = MessageLog.new(game_ports.painter.font.wrap_text)
+	message_log = MessageLog.new(game_ports.text.wrap_text)
 	pause_menu = PauseMenu.new(game_ports, world)
 	pause_menu.resume_requested.connect(close_menu)
 	pause_menu.restart_requested.connect(_restart)
@@ -220,7 +220,7 @@ func _finish_mission() -> void:
 		return
 	_ending_done = true
 	var won := ending_status == Protocol.MissionStatus.WON
-	var stats: Dictionary = world.stats[PLAYER].duplicate()
+	var stats: Dictionary = world.stats[PLAYER].to_dict()
 	var rating := MissionRating.rate_mission(stats, won)
 	if won:
 		_ports.progress.conquer(mission_id, rating)

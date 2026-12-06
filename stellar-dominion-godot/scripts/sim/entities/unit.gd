@@ -57,8 +57,8 @@ func _init(unit_id: int, unit_type: String, unit_owner: int, px: float, py: floa
 	is_building = false
 	x = px
 	y = py
-	move_class = StringName(def["move"])
-	z = 1.0 if move_class == &"air" else 0.0
+	move_class = EntityClass.move_class(def)
+	z = 1.0 if EntityClass.is_air(def) else 0.0
 	hp = float(def["hp"])
 	max_hp = hp
 	squad = int(def["squad"])
@@ -71,17 +71,16 @@ func _init(unit_id: int, unit_type: String, unit_owner: int, px: float, py: floa
 	speed = float(def["speed"])
 	sight = float(def["sight"])
 	has_turret = bool(def["turret"])
-	is_air = move_class == &"air"
-	is_vehicle = move_class == &"wheel" or move_class == &"track"
-	is_infantry = move_class == &"foot"
+	is_air = EntityClass.is_air(def)
+	is_vehicle = EntityClass.is_vehicle(def)
+	is_infantry = EntityClass.is_infantry(def)
 	occupies_grid = is_infantry or is_vehicle
-	var special: Variant = def.get("special")
-	is_harvester = special == "harvest"
-	is_deployer = special == "deploy"
-	is_scripted = def.get("scripted", false) == true
-	is_beast = special == "beast"
-	is_dropship = special == "dropship"
-	untargetable = def.get("untargetable", false) == true
+	is_harvester = EntityClass.is_harvester(def)
+	is_deployer = EntityClass.is_deployer(def)
+	is_scripted = EntityClass.is_scripted(def)
+	is_beast = EntityClass.is_beast(def)
+	is_dropship = EntityClass.is_dropship(def)
+	untargetable = EntityClass.is_untargetable(def)
 
 
 func targetable() -> bool:

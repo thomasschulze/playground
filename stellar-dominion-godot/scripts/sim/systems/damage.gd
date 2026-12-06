@@ -58,12 +58,10 @@ static func record_loss(world: SimWorld, e: Entity, killer_owner: int) -> void:
 	else:
 		var b := e as Building
 		world.emit(Protocol.Event.BUILDING_DESTROYED, { "id": e.id, "entityType": e.type, "owner": e.owner, "tx": b.tx, "ty": b.ty, "w": b.w, "h": b.h, "killerOwner": killer_owner })
-	var lost := "unitsLost" if unit else "buildingsLost"
-	var killed := "unitsKilled" if unit else "buildingsKilled"
 	if e.owner != Const.NEUTRAL:
-		world.stats[e.owner][lost] += 1
+		world.stats[e.owner].record_loss(e.is_building)
 	if killer_owner != Const.NEUTRAL and killer_owner != e.owner and killer_owner >= 0 and killer_owner < world.stats.size():
-		world.stats[killer_owner][killed] += 1
+		world.stats[killer_owner].record_kill(e.is_building)
 
 
 ## Explosionsgröße einer zerstörten Entity (1..4).

@@ -18,7 +18,8 @@ Die Sim hat zwei Gesichter (beide RefCounted, beide in `scripts/sim/`):
 
 * `SimView` – **lesende** Basis: Read-Model-Getter (`tick`, `time`, `map`, `players`, `units`, `buildings`, `projectiles`,
   `mission`, `stats`) und alle Abfragen (`get_entity`, `pick`, `units_in_rect`, `can_*`, `build_options`, `are_enemies`,
-  `base_center`, `is_visible`, `is_explored`). gfx und alle UI-Lesekomponenten (Auswahl, Hover, Seitenleiste, Befehlsauflösung)
+  `base_center`, `is_visible`, `is_explored`, `can_see`, `is_marked_on_radar`). `stats` ist ein `Array[PlayerStats]`
+  (benannte Zähler, `to_dict()` in der JS-Form). gfx und alle UI-Lesekomponenten (Auswahl, Hover, Seitenleiste, Befehlsauflösung)
   tippen auf diesen Typ; er hat weder `step` noch `issue` noch `drain_events`.
 * `SimulationApi extends SimView` – ergänzt `step`, `issue`, `drain_events`. Nur wer die Sim antreibt (`GameSession`,
   `GameScreenModel`, `ShotDirector`, Tests) hält sie; `Sim.create_world` liefert sie. Die UI gibt Befehle ausschließlich über
@@ -47,8 +48,9 @@ ganzzahlige Tile-Indizes; Pixel kennt die Sim nicht. Je Methode steht der Einhei
 | `canAttack` `canEnter` `areEnemies` | `can_attack` `can_enter` `are_enemies(owner_a, owner_b)` |
 | `baseCenter(owner)` → `{x,y}` | `base_center(owner)` → `Vector2` |
 | `isVisible(p,x,y)` `isExplored(p,x,y)` | `is_visible(p, x, y)` `is_explored(p, x, y)` |
+| (Sichtbarkeitsregel der Renderer, neu) | `can_see(player, entity)` `is_marked_on_radar(player, entity)` |
 
-`NEUTRAL` = `-1`, `owner = -2` bei `units_in_rect` bedeutet „alle Besitzer“.
+`NEUTRAL` = `-1`, `owner = -2` (`Const.OWNER_ANY`, auch `SimView.OWNER_ANY`) bei `units_in_rect` bedeutet „alle Besitzer“.
 
 ## Felder (JS → GDScript, alle anderen heißen gleich)
 

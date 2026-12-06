@@ -134,13 +134,13 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 	var conquered := progress.is_conquered(id)
 	var r := n.size / 2.0 + 4.0
 	if conquered:
-		Frames.draw_pixel_circle(canvas, n.x, n.y, r, Color("#3674c6"))
-		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 1, Color("#163064"))
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r, AlliancePalette.body)
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 1, AlliancePalette.ring)
 		var fx := GfxMath.js_round(n.x + r * 0.6)
 		var fy := GfxMath.js_round(n.y - r - 6)
 		canvas.draw_rect(Rect2(fx, fy, 1, 11), Color("#c0c5ca"))
-		canvas.draw_rect(Rect2(fx + 1, fy, 7, 4), Color("#5c9ee8"))
-		canvas.draw_rect(Rect2(fx + 1, fy + 4, 7, 1), Color("#244f96"))
+		canvas.draw_rect(Rect2(fx + 1, fy, 7, 4), AlliancePalette.flag)
+		canvas.draw_rect(Rect2(fx + 1, fy + 4, 7, 1), AlliancePalette.flag_shadow)
 		canvas.draw_rect(Rect2(fx + 3, fy + 1, 2, 2), Color("#f2f4f0"))
 	if unlocked and not conquered and id == progress.next_mission_id():
 		var pulse := int(floorf(time * 4.0)) % 2
@@ -149,7 +149,7 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 	if n == selected or n == hover:
 		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 3, UiPainter.color_named("white") if n == hover else UiPainter.color_named("amberDim"))
 	var label := String(n.mission["planet"]).to_upper() if unlocked else "???"
-	var label_color := Color("#a2cdfb") if conquered else UiPainter.color_named("text")
+	var label_color := AlliancePalette.label if conquered else UiPainter.color_named("text")
 	font.draw(canvas, label, Vector2(n.x, n.y + r + 5), TextStyle.shadowed(label_color if unlocked else UiPainter.color_named("grey")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 
 
@@ -173,7 +173,7 @@ func _draw_info(canvas: CanvasItem) -> void:
 	font.draw(canvas, "\"%s\"" % m["title"], Vector2(122, INFO_Y + 33), UiPainter.plain("text"))
 	var conquered := progress.is_conquered(id)
 	var status := "EROBERT" if conquered else "EINSATZ VERFÜGBAR"
-	font.draw(canvas, status, Vector2(122, INFO_Y + 47), TextStyle.plain(Color("#5c9ee8") if conquered else UiPainter.color_named("green")))
+	font.draw(canvas, status, Vector2(122, INFO_Y + 47), TextStyle.plain(AlliancePalette.flag if conquered else UiPainter.color_named("green")))
 	if conquered:
 		_draw_stars(canvas, 122 + font.measure(status) + 8, INFO_Y + 47, progress.best_rating(id))
 

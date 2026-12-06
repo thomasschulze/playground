@@ -44,15 +44,12 @@ func test_camera_rounds_like_js() -> void:
 	check_equal(cam.screen_to_tile(0.0, 0.0), Vector2(11.0 / 24.0, 10.0 / 24.0), "gerundeter Versatz")
 
 
-func test_camera_altitude() -> void:
+func test_camera_uses_the_shared_altitude_and_rounding() -> void:
 	var cam := Camera.new(64, 64, Layout.VIEW_W, Layout.VIEW_H)
-	check_equal(Camera.ALTITUDE_DRAW_FACTOR, 0.5, "Faktor")
-	check_equal(Camera.altitude_px(1.0), 12.0, "z=1 → 12 px höher")
-	var ground := cam.tile_to_screen(5.0, 5.0)
-	var air := cam.tile_to_screen_elevated(5.0, 5.0, 1.0)
-	check_equal(air, Vector2(ground.x, ground.y - 12.0), "Flieger höher gezeichnet")
-	check_equal(cam.world_px_to_screen(240.0, 240.0), cam.tile_to_screen(10.0, 10.0), "Weltpixel ↔ Tile")
-	check_equal(cam.screen_to_world_px(10.0, 10.0), Vector2(10.0, 10.0), "Kamera bei 0")
+	check_equal(Const.ALTITUDE_DRAW_FACTOR, 0.5, "Höhenfaktor")
+	check_equal(GfxMath.altitude_px(1.0), 12.0, "z=1 → 12 px höher (Höhenfaktor in GfxMath)")
+	check_equal(cam.tile_to_screen(10.0, 10.0), Vector2(240.0, 240.0), "Kamera bei 0: Tile → Bildschirmpixel")
+	check_equal(cam.screen_to_tile(240.0, 240.0), Vector2(10.0, 10.0), "und zurück")
 
 
 func test_selection_basics() -> void:

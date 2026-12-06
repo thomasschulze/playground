@@ -152,12 +152,7 @@ func _refresh_hover() -> void:
 ## Entity unter dem Zeiger, die der Spieler sehen darf.
 func _visible_target(tile: Vector2) -> Entity:
 	var e := world.pick(tile.x, tile.y)
-	if e == null or e.owner == player:
-		return e
-	if e.is_building:
-		var b := e as Building
-		return e if world.is_explored(player, b.tx + (b.w >> 1), b.ty + (b.h >> 1)) else null
-	return e if world.is_visible(player, floori(e.x), floori(e.y)) else null
+	return e if e != null and world.can_see(player, e) else null
 
 
 ## Platzierungsvorschau für die Weltansicht (null außerhalb des Platzierungsmodus oder abseits der Karte).

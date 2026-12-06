@@ -4,10 +4,10 @@ extends RefCounted
 
 var world: SimWorld
 var player: int
-var profile: Dictionary
+var profile: AiProfile
 
 
-func _init(w: SimWorld, p: int, prof: Dictionary) -> void:
+func _init(w: SimWorld, p: int, prof: AiProfile) -> void:
 	world = w
 	player = p
 	profile = prof
@@ -31,7 +31,7 @@ func update() -> void:
 	var vq := prod.queue_of(player, Protocol.Category.VEHICLE)
 	var vitems: Array = vq["items"]
 	var refineries := world.count_buildings(player, "refinery", true)
-	var wanted := mini(int(profile["maxHarvesters"]), Bits.js_round_i(float(refineries) * float(profile["harvestersPerRefinery"])))
+	var wanted := mini(profile.max_harvesters, Bits.js_round_i(float(refineries) * profile.harvesters_per_refinery))
 	var queued_harvesters := 0
 	for i in vitems:
 		if i == "harvester":
@@ -46,7 +46,7 @@ func update() -> void:
 		return
 	if harvesters == 0 and refineries > 0:
 		return
-	if p.credits < float(profile["reserve"]) or army >= int(profile["maxArmy"]):
+	if p.credits < profile.reserve or army >= profile.max_army:
 		return
 	for category: StringName in [Protocol.Category.INFANTRY, Protocol.Category.VEHICLE, Protocol.Category.AIR]:
 		if (prod.queue_of(player, category)["items"] as Array).size() >= 2:

@@ -80,5 +80,5 @@ func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
 	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, Vector2(b.x + 44, b.y + 8), UiPainter.plain("amber") if unlocked else UiPainter.plain("grey"))
 	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", Vector2(b.x + 44, b.y + 22), UiPainter.plain("text") if unlocked else UiPainter.plain("grey"))
 	if services.progress.is_conquered(id):
-		font.draw(canvas, "EROBERT", Vector2(b.x + 250, b.y + 8), TextStyle.plain(Color("#5c9ee8")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
+		font.draw(canvas, "EROBERT", Vector2(b.x + 250, b.y + 8), TextStyle.plain(AlliancePalette.flag).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 

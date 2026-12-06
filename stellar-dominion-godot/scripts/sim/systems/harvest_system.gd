@@ -251,7 +251,7 @@ func _unload(u: Unit, h: HarvestState, dt: float) -> void:
 	var credit := minf(room, amount * world.income_multiplier(u.owner))
 	u.cargo_amount -= amount
 	player.credits += credit
-	world.stats[u.owner]["harvested"] += credit
+	world.stats[u.owner].harvested += credit
 	h.unloaded += credit
 	if u.cargo_amount <= 0.001:
 		u.cargo_amount = 0.0

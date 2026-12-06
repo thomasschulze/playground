@@ -11,8 +11,8 @@ extends RefCounted
 ## Ehrliche Grenze: Die Getter liefern die LEBENDEN Sim-Objekte (keine Kopien, für Tempo); sie sind per Konvention
 ## schreibgeschützt. Sim-interne Dienste (emit, add_unit, Systeme, rng …) sind nicht erreichbar.
 
-## Platzhalter für `units_in_rect`: Einheiten aller Besitzer.
-const OWNER_ANY := -2
+## Platzhalter für `units_in_rect`: Einheiten aller Besitzer (definiert in `Const`, damit `SimWorld` `SimView` nicht kennen muss).
+const OWNER_ANY := Const.OWNER_ANY
 
 var _w: SimWorld
 
@@ -35,7 +35,7 @@ var projectiles: Array[Projectile]:
 var mission: MissionState:
 	get: return _w.mission
 ## Je Spieler die Zähler (`unitsBuilt`, `unitsLost`, … `harvested`).
-var stats: Array[Dictionary]:
+var stats: Array[PlayerStats]:
 	get: return _w.stats
 
 
@@ -101,3 +101,33 @@ func is_visible(player: int, x: float, y: float) -> bool:
 ## Hat `player` den Tile-Punkt (x, y) (float, wird abgerundet) schon erkundet?
 func is_explored(player: int, x: float, y: float) -> bool:
 	return _w.is_explored(player, x, y)
+
+
+## Darf `player` die Entity sehen? Die Sichtbarkeitsregel (Nebel) an einer Stelle: Eigene und verbündete Entities immer;
+## sonst Gebäude, sobald ihre Mitte erkundet ist (sie bleiben danach sichtbar), und Einheiten nur auf einem gerade
+## sichtbaren Feld (die Einheitenposition wird auf die Karte geklemmt). Ein Spieler ohne Nebelzustand (ungültiger Index,
+## Zuschauer) sieht alles. Weltansicht, Minikarte und Zeigerauswahl rufen alle diese Regel.
+func can_see(player: int, entity: Entity) -> bool:
+	if player < 0 or player >= _w.players.size() or not _w.are_enemies(entity.owner, player):
+		return true
+	var fog := _w.players[player].fog
+	var map := _w.map
+	if entity.is_building:
+		var b := entity as Building
+		var ex := mini(map.w - 1, b.tx + (b.w >> 1))
+		var ey := mini(map.h - 1, b.ty + (b.h >> 1))
+		return fog.explored[ey * map.w + ex] != 0
+	var tx := clampi(floori(entity.x), 0, map.w - 1)
+	var ty := clampi(floori(entity.y), 0, map.h - 1)
+	return fog.visible[ty * map.w + tx] != 0
+
+
+## Zeigt das Radar (Minikarte) die Entity als Punkt? Wie `can_see`, aber getauchte feindliche Einheiten (Bestien unter dem Sand)
+## bleiben auch im sichtbaren Bereich unmarkiert.
+func is_marked_on_radar(player: int, entity: Entity) -> bool:
+	if not can_see(player, entity):
+		return false
+	if entity.is_building:
+		return true
+	var unit := entity as Unit
+	return not (unit.submerged and player >= 0 and player < _w.players.size() and _w.are_enemies(unit.owner, player))

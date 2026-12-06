@@ -51,7 +51,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", Vector2(320, 18), (UiPainter.shadowed("amber") if won else UiPainter.shadowed("red")).with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
 	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], Vector2(320, 50), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	if won:
-		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], Vector2(112, 200), TextStyle.plain(Color("#a2cdfb")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
+		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], Vector2(112, 200), TextStyle.plain(AlliancePalette.label).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	else:
 		font.draw(canvas, "Ihre Streitkräfte wurden vernichtet.", Vector2(112, 200), UiPainter.plain("red").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	var r := Frames.draw_window(canvas, painter, Rect2(232, 70, 380, 236), "EINSATZBERICHT")

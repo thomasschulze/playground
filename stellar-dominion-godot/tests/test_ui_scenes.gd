@@ -87,6 +87,34 @@ func test_scene_manager_fades_and_swaps() -> void:
 	h.dispose()
 
 
+func test_scene_manager_leaves_unknown_scenes_to_the_builder() -> void:
+	var h := UiHarness.new(tree)
+	var asked: Array[StringName] = []
+	var services := h.services
+	var builder := func(scene_name: StringName, params: Dictionary) -> UiScene:
+		asked.append(scene_name)
+		return null if scene_name == &"nope" else SceneFactory.create(scene_name, params, services)
+	var host := Node2D.new()
+	tree.root.add_child(host)
+	var manager := SceneManager.new(host, h.mapper, builder)
+	manager.go_to_immediately(SceneNames.TITLE)
+	var title := manager.current
+	check(title != null, "bekannte Szene gebaut")
+	manager.go_to(&"nope")
+	check(manager.is_transitioning(), "der Manager prüft den Namen nicht selbst: die Abblendung beginnt")
+	for i in 60:
+		manager.update(0.02)
+	check_equal(asked, [SceneNames.TITLE, &"nope"] as Array[StringName], "der Builder wurde nach beiden Namen gefragt")
+	check(manager.current == title and manager.current_name == SceneNames.TITLE, "Builder scheitert: die alte Szene bleibt stehen")
+	check(not manager.is_transitioning() and not h.mapper.is_blocked(), "Übergang beendet, Eingabe frei")
+	manager.go_to_immediately(&"nope")
+	check(manager.current == title, "sofortiger Wechsel auf eine unbekannte Szene ändert nichts")
+	if manager.current != null:
+		manager.current.exit()
+	host.free()
+	h.dispose()
+
+
 func test_every_scene_builds_and_updates() -> void:
 	var h := UiHarness.new(tree)
 	var params := {

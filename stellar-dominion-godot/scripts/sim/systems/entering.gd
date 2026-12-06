@@ -17,6 +17,6 @@ static func enter_action(world: SimWorld, unit: Entity, target: Entity) -> Strin
 		return DOCK
 	if u.is_vehicle and own and (target as Building).is_repair_pad:
 		return REPAIR
-	if u.def.get("special") == "capture" and world.are_enemies(u.owner, target.owner):
+	if EntityClass.is_capturer(u.def) and world.are_enemies(u.owner, target.owner):
 		return CAPTURE
 	return &""

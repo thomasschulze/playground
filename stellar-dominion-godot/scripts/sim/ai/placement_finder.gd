@@ -51,7 +51,7 @@ func find(type: String) -> Dictionary:
 	var w := int(size[0])
 	var h := int(size[1])
 	var c := world.base_center(player)
-	if def.get("wall", false):
+	if EntityClass.is_wall(def):
 		return _find_wall_spot(c)
 	var front := front_angle(c.x, c.y)
 	var defensive: bool = def.get("weapon") != null
@@ -74,7 +74,7 @@ func find(type: String) -> Dictionary:
 			if defensive:
 				var da := absf(atan2(sin(a - front), cos(a - front)))
 				score = absf(float(r) - 6.0) + da * 4.0
-			elif def.has("dock"):
+			elif EntityClass.has_dock(def):
 				score += _resource_distance(float(tx) + float(w) / 2.0, float(ty) + float(h) / 2.0) * 0.6
 			if score < best_score:
 				best_score = score

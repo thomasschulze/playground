@@ -31,10 +31,10 @@ func _init(building_id: int, building_type: String, building_owner: int, px: int
 	type = building_type
 	owner = building_owner
 	is_building = true
-	is_wall = def.get("wall", false) == true
-	is_walkable = def.get("walkable", false) == true
-	is_dock = def.has("dock")
-	is_repair_pad = def.get("special") == "repair"
+	is_wall = EntityClass.is_wall(def)
+	is_walkable = EntityClass.is_walkable(def)
+	is_dock = EntityClass.has_dock(def)
+	is_repair_pad = EntityClass.is_repair_pad(def)
 	tx = px
 	ty = py
 	var size: Array = def["size"]
