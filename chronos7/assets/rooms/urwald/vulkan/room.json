@@ -1,0 +1,504 @@
+{
+ "format": 1,
+ "scene_id": "urwald.vulkan",
+ "size": [
+  480,
+  270
+ ],
+ "source": "assets (knik1985, ansimuz) via tools/art/importers/urwald.py",
+ "ambient": "#7a5a70",
+ "layers": [
+  {
+   "name": "sky",
+   "image": "sky.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -30,
+   "unshaded": true
+  },
+  {
+   "name": "smoke",
+   "image": "smoke.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -29,
+   "normal": "smoke_n.png"
+  },
+  {
+   "name": "volcano",
+   "image": "volcano.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -28,
+   "height_map": "volcano_height.png",
+   "normal": "volcano_n.png"
+  },
+  {
+   "name": "crater_glow",
+   "image": "crater_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -27,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "ridge",
+   "image": "ridge.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -26,
+   "height_map": "ridge_height.png",
+   "normal": "ridge_n.png"
+  },
+  {
+   "name": "cliff",
+   "image": "cliff.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -24,
+   "height_map": "cliff_height.png",
+   "normal": "cliff_n.png"
+  },
+  {
+   "name": "lavafall",
+   "image": "lavafall.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -23,
+   "unshaded": true
+  },
+  {
+   "name": "lava",
+   "image": "lava.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -20,
+   "unshaded": true
+  },
+  {
+   "name": "lava_glow",
+   "image": "lava_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -19,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "fg_shore",
+   "image": "fg_shore.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -14,
+   "height_map": "fg_shore_height.png",
+   "normal": "fg_shore_n.png"
+  },
+  {
+   "name": "ledge",
+   "image": "ledge.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -15,
+   "height_map": "ledge_height.png",
+   "normal": "ledge_n.png"
+  },
+  {
+   "name": "tree",
+   "image": "tree.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -12,
+   "height_map": "tree_height.png",
+   "normal": "tree_n.png"
+  },
+  {
+   "name": "liane",
+   "image": "liane.png",
+   "pos": [
+    339,
+    102
+   ],
+   "z": -11,
+   "when": {
+    "flag": "picked-up:liane",
+    "invert": true
+   },
+   "height_map": "liane_height.png",
+   "normal": "liane_n.png"
+  },
+  {
+   "name": "ast",
+   "image": "ast.png",
+   "pos": [
+    399,
+    225
+   ],
+   "z": -10,
+   "when": {
+    "flag": "picked-up:ast",
+    "invert": true
+   },
+   "height_map": "ast_height.png",
+   "normal": "ast_n.png"
+  }
+ ],
+ "lights": [
+  {
+   "name": "lava",
+   "pos": [
+    130,
+    236
+   ],
+   "color": "#ff6a20",
+   "energy": 1.3,
+   "scale": 3.4,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "lavafall",
+   "pos": [
+    64,
+    170
+   ],
+   "color": "#ff8a30",
+   "energy": 0.9,
+   "scale": 1.5,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "krater",
+   "pos": [
+    162,
+    26
+   ],
+   "color": "#ff4a10",
+   "energy": 0.9,
+   "scale": 1.8,
+   "height": 50,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "lava_rechts",
+   "pos": [
+    330,
+    214
+   ],
+   "color": "#ff7a30",
+   "energy": 0.85,
+   "scale": 1.9,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "himmel",
+   "pos": [
+    430,
+    10
+   ],
+   "color": "#9a7ad0",
+   "energy": 0.45,
+   "scale": 3.0,
+   "height": 60,
+   "flicker": "steady",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "glut",
+   "preset": "embers",
+   "rect": [
+    0,
+    206,
+    260,
+    14
+   ],
+   "color": "#ffb040",
+   "amount": 34,
+   "z": 5
+  },
+  {
+   "name": "funken_fall",
+   "preset": "embers",
+   "rect": [
+    50,
+    196,
+    30,
+    16
+   ],
+   "color": "#ffd060",
+   "amount": 12,
+   "z": 5
+  },
+  {
+   "name": "asche",
+   "preset": "snow",
+   "rect": [
+    0,
+    -10,
+    480,
+    40
+   ],
+   "color": "#8a7a7a",
+   "amount": 30,
+   "z": 6
+  },
+  {
+   "name": "krater_rauch",
+   "preset": "steam",
+   "rect": [
+    150,
+    20,
+    24,
+    8
+   ],
+   "color": "#6a5058",
+   "amount": 10,
+   "z": -27
+  }
+ ],
+ "effects": [
+  {
+   "name": "hitzeflimmern",
+   "shader": "heat_haze",
+   "rect": [
+    0,
+    150,
+    480,
+    80
+   ],
+   "params": {
+    "strength": 0.004
+   },
+   "z": 4
+  },
+  {
+   "name": "hitze_fall",
+   "shader": "heat_haze",
+   "rect": [
+    40,
+    118,
+    50,
+    110
+   ],
+   "params": {
+    "strength": 0.003
+   },
+   "z": 4
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "vulkan",
+   "polygon": [
+    [
+     136.0,
+     20.0
+    ],
+    [
+     188.0,
+     20.0
+    ],
+    [
+     252.0,
+     96.0
+    ],
+    [
+     312.0,
+     150.0
+    ],
+    [
+     12.0,
+     150.0
+    ],
+    [
+     82.0,
+     86.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "lava",
+   "polygon": [
+    [
+     0.0,
+     212.0
+    ],
+    [
+     50.0,
+     212.0
+    ],
+    [
+     52.0,
+     126.0
+    ],
+    [
+     78.0,
+     126.0
+    ],
+    [
+     80.0,
+     212.0
+    ],
+    [
+     262.0,
+     212.0
+    ],
+    [
+     256.0,
+     270.0
+    ],
+    [
+     96.0,
+     270.0
+    ],
+    [
+     76.0,
+     238.0
+    ],
+    [
+     0.0,
+     228.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "baum",
+   "polygon": [
+    [
+     310.0,
+     55.0
+    ],
+    [
+     470.0,
+     95.0
+    ],
+    [
+     470.0,
+     145.0
+    ],
+    [
+     410.0,
+     155.0
+    ],
+    [
+     412.0,
+     215.0
+    ],
+    [
+     352.0,
+     215.0
+    ],
+    [
+     360.0,
+     145.0
+    ],
+    [
+     300.0,
+     115.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "liane",
+   "polygon": [
+    [
+     341.0,
+     103.0
+    ],
+    [
+     357.0,
+     103.0
+    ],
+    [
+     357.0,
+     181.0
+    ],
+    [
+     341.0,
+     181.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ast",
+   "polygon": [
+    [
+     398.0,
+     224.0
+    ],
+    [
+     450.0,
+     224.0
+    ],
+    [
+     450.0,
+     240.0
+    ],
+    [
+     398.0,
+     240.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "rechts",
+   "polygon": [
+    [
+     456.0,
+     120.0
+    ],
+    [
+     480.0,
+     120.0
+    ],
+    [
+     480.0,
+     270.0
+    ],
+    [
+     456.0,
+     270.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

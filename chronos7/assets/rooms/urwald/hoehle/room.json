@@ -1,0 +1,387 @@
+{
+ "format": 1,
+ "scene_id": "urwald.hoehle",
+ "size": [
+  480,
+  270
+ ],
+ "source": "assets (knik1985, ansimuz) via tools/art/importers/urwald.py",
+ "ambient": "#5e4e5e",
+ "layers": [
+  {
+   "name": "wall",
+   "image": "wall.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -30,
+   "height_map": "wall_height.png",
+   "normal": "wall_n.png"
+  },
+  {
+   "name": "back_crystals",
+   "image": "back_crystals.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -26,
+   "height_map": "back_crystals_height.png",
+   "normal": "back_crystals_n.png"
+  },
+  {
+   "name": "stalactite",
+   "image": "stalactite.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -22,
+   "height_map": "stalactite_height.png",
+   "normal": "stalactite_n.png"
+  },
+  {
+   "name": "mound",
+   "image": "mound.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -21,
+   "height_map": "mound_height.png",
+   "normal": "mound_n.png"
+  },
+  {
+   "name": "pillar",
+   "image": "pillar.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -21,
+   "height_map": "pillar_height.png",
+   "normal": "pillar_n.png"
+  },
+  {
+   "name": "tropfsteine",
+   "image": "tropfsteine.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -20,
+   "height_map": "tropfsteine_height.png",
+   "normal": "tropfsteine_n.png"
+  },
+  {
+   "name": "floor",
+   "image": "floor.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -18,
+   "height_map": "floor_height.png",
+   "normal": "floor_n.png"
+  },
+  {
+   "name": "bernstein_splitter",
+   "image": "bernstein_splitter.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -16,
+   "normal": "bernstein_splitter_n.png"
+  },
+  {
+   "name": "knochen",
+   "image": "knochen.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -14,
+   "height_map": "knochen_height.png",
+   "normal": "knochen_n.png"
+  },
+  {
+   "name": "ader_risse",
+   "image": "ader_risse.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -13,
+   "height_map": "ader_risse_height.png",
+   "normal": "ader_risse_n.png"
+  },
+  {
+   "name": "bernstein",
+   "image": "bernstein.png",
+   "pos": [
+    384,
+    127
+   ],
+   "z": -12,
+   "when": {
+    "flag": "urwald.bernstein",
+    "invert": true
+   },
+   "height_map": "bernstein_height.png",
+   "normal": "bernstein_n.png"
+  },
+  {
+   "name": "bernstein_loch",
+   "image": "bernstein_loch.png",
+   "pos": [
+    384,
+    127
+   ],
+   "z": -12,
+   "when": {
+    "flag": "urwald.bernstein",
+    "invert": false
+   },
+   "height_map": "bernstein_loch_height.png",
+   "normal": "bernstein_loch_n.png"
+  },
+  {
+   "name": "bernstein_glow",
+   "image": "bernstein_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -11,
+   "blend": "add",
+   "unshaded": true,
+   "when": {
+    "flag": "urwald.bernstein",
+    "invert": true
+   }
+  },
+  {
+   "name": "crystal_glow",
+   "image": "crystal_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "fackelschein",
+   "image": "fackelschein.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -9,
+   "blend": "add",
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "fackel",
+   "pos": [
+    40,
+    240
+   ],
+   "color": "#ff9a40",
+   "energy": 1.9,
+   "scale": 3.8,
+   "height": 40,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "bernstein",
+   "pos": [
+    393,
+    136
+   ],
+   "color": "#ffa030",
+   "energy": 0.9,
+   "scale": 1.1,
+   "height": 25,
+   "flicker": "pulse",
+   "shadow": false,
+   "when": {
+    "flag": "urwald.bernstein",
+    "invert": true
+   }
+  },
+  {
+   "name": "kristalle",
+   "pos": [
+    90,
+    150
+   ],
+   "color": "#d86a20",
+   "energy": 0.45,
+   "scale": 1.4,
+   "height": 40,
+   "flicker": "pulse",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    0,
+    40,
+    480,
+    200
+   ],
+   "color": "#ffd8a0",
+   "amount": 18,
+   "z": 5
+  },
+  {
+   "name": "tropfen_1",
+   "preset": "rain",
+   "rect": [
+    226,
+    100,
+    2,
+    120
+   ],
+   "color": "#c8a890",
+   "amount": 2,
+   "z": 5
+  },
+  {
+   "name": "tropfen_2",
+   "preset": "rain",
+   "rect": [
+    122,
+    30,
+    2,
+    190
+   ],
+   "color": "#c8a890",
+   "amount": 2,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "bodennebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    210,
+    480,
+    60
+   ],
+   "params": {
+    "tint": "#6a4a3a",
+    "strength": 0.12,
+    "speed": 0.03
+   },
+   "z": 0
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "tropfsteine",
+   "polygon": [
+    [
+     160.0,
+     0.0
+    ],
+    [
+     300.0,
+     0.0
+    ],
+    [
+     262.0,
+     96.0
+    ],
+    [
+     204.0,
+     104.0
+    ],
+    [
+     170.0,
+     40.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "knochen",
+   "polygon": [
+    [
+     90.0,
+     226.0
+    ],
+    [
+     140.0,
+     222.0
+    ],
+    [
+     142.0,
+     244.0
+    ],
+    [
+     90.0,
+     246.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ader",
+   "polygon": [
+    [
+     370.0,
+     108.0
+    ],
+    [
+     420.0,
+     112.0
+    ],
+    [
+     416.0,
+     176.0
+    ],
+    [
+     378.0,
+     176.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "hinaus",
+   "polygon": [
+    [
+     150.0,
+     252.0
+    ],
+    [
+     340.0,
+     252.0
+    ],
+    [
+     340.0,
+     270.0
+    ],
+    [
+     150.0,
+     270.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

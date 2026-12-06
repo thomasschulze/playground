@@ -1,0 +1,14 @@
+k7: Wartungseinheit K-7 bereit. Wo darf ich hin, was darf ich holen?
+- „Hol die Plasmazelle aus dem Strahlungsfeld.“
+	k7: Strahlungsfeld? Hervorragend. Strahlungsfelder kitzeln so schön.
+	[signal arg="station.drohne_holt"]
+- „Erzähl mir einen Witz.“
+	k7: Warum hat der Roboter Urlaub genommen? Er brauchte einen Neustart. … Piep.
+	k7: Noch ein Auftrag?
+	- „Hol die Plasmazelle.“
+		k7: Auftrag bestätigt. Surr-surr!
+		[signal arg="station.drohne_holt"]
+	- „Nein, danke.“
+		k7: Bereitschaftsmodus.
+- „Nichts, danke.“
+	k7: Bereitschaftsmodus aktiviert. Ich summe dann mal leise vor mich hin.

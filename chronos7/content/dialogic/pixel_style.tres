@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="DialogicStyle" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://addons/dialogic/Resources/dialogic_style.gd" id="1_style"]
+[ext_resource type="Script" path="res://addons/dialogic/Resources/dialogic_style_layer.gd" id="2_layer"]
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Base_Default/default_layout_base.tscn" id="3_base"]
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_Input/full_advance_input_layer.tscn" id="4_input"]
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_VN_Textbox/vn_textbox_layer.tscn" id="5_text"]
+[ext_resource type="PackedScene" path="res://addons/dialogic/Modules/DefaultLayoutParts/Layer_VN_Choices/vn_choice_layer.tscn" id="6_choice"]
+
+[sub_resource type="Resource" id="base"]
+script = ExtResource("2_layer")
+scene = ExtResource("3_base")
+overrides = {
+"canvas_layer": "40",
+"global_bg_color": "Color(0.03, 0.045, 0.065, 0.93)",
+"global_font": "\"res://assets/fonts/chronos_text.fnt\"",
+"global_font_color": "Color(0.894, 0.925, 0.941, 1)",
+"global_font_size": "13"
+}
+
+[sub_resource type="Resource" id="input"]
+script = ExtResource("2_layer")
+scene = ExtResource("4_input")
+overrides = {}
+
+[sub_resource type="Resource" id="text"]
+script = ExtResource("2_layer")
+scene = ExtResource("5_text")
+overrides = {
+"box_animation_in": "1",
+"box_animation_out": "1",
+"box_color_custom": "Color(1, 1, 1, 1)",
+"box_color_use_global": "false",
+"box_margin_bottom": "4",
+"box_panel": "\"res://content/dialogic/textbox_panel.tres\"",
+"box_size": "Vector2(440, 46)",
+"name_label_box_offset": "Vector2(4, -2)",
+"name_label_box_panel": "\"res://content/dialogic/name_panel.tres\"",
+"name_label_box_use_global_color": "false",
+"name_label_box_modulate": "Color(1, 1, 1, 1)",
+"name_label_font": "\"res://assets/fonts/chronos_bold.fnt\"",
+"name_label_use_global_font": "false",
+"name_label_custom_font_size": "13",
+"name_label_use_global_font_size": "false",
+"next_indicator_size": "Vector2(8, 8)",
+"next_indicator_position_offset": "Vector2(-12, -12)",
+"typing_sounds_enabled": "false",
+"autoadvance_progressbar": "false"
+}
+
+[sub_resource type="Resource" id="choice"]
+script = ExtResource("2_layer")
+scene = ExtResource("6_choice")
+overrides = {
+"boxes_fill_width": "false",
+"boxes_offset": "Vector2(0, -24)",
+"boxes_stylebox_focused": "\"res://content/dialogic/choice_hover.tres\"",
+"boxes_stylebox_hovered": "\"res://content/dialogic/choice_hover.tres\"",
+"boxes_stylebox_normal": "\"res://content/dialogic/choice_normal.tres\"",
+"boxes_stylebox_pressed": "\"res://content/dialogic/choice_hover.tres\"",
+"boxes_v_separation": "3",
+"text_color_hovered": "Color(1, 0.776, 0.353, 1)",
+"text_color_focused": "Color(1, 0.776, 0.353, 1)",
+"sounds_volume": "-18.0"
+}
+
+[resource]
+script = ExtResource("1_style")
+name = "CHRONOS Pixel"
+layer_list = Array[String](["10", "11", "12"])
+layer_info = {
+"": SubResource("base"),
+"10": SubResource("input"),
+"11": SubResource("text"),
+"12": SubResource("choice")
+}
+base_overrides = {}
+layers = Array[ExtResource("2_layer")]([])
+metadata/_latest_layer = "12"

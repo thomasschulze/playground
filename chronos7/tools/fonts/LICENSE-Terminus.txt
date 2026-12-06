@@ -1,0 +1,5 @@
+The bitmap fonts in assets/fonts/ are converted from Terminus Font
+Copyright (c) 2010-2019 Dimitar Toshkov Zhekov, with Reserved Font Name "Terminus Font".
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+The converted fonts are renamed (ChronosText/ChronosBold/ChronosOutline) as the OFL requires
+for modified versions.

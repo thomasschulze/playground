@@ -1,0 +1,583 @@
+{
+ "format": 1,
+ "scene_id": "burg.turm",
+ "size": [
+  480,
+  270
+ ],
+ "source": "gothicvania",
+ "ambient": "#5c5a86",
+ "layers": [
+  {
+   "name": "fensterblick",
+   "image": "fensterblick.png",
+   "pos": [
+    302,
+    55
+   ],
+   "z": -21,
+   "normal": "fensterblick_n.png"
+  },
+  {
+   "name": "raum",
+   "image": "raum.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -20,
+   "normal": "raum_n.png"
+  },
+  {
+   "name": "blitzableiter",
+   "image": "blitzableiter.png",
+   "pos": [
+    323,
+    51
+   ],
+   "z": -19,
+   "normal": "blitzableiter_n.png"
+  },
+  {
+   "name": "sims",
+   "image": "sims.png",
+   "pos": [
+    297,
+    188
+   ],
+   "z": -18,
+   "normal": "sims_n.png"
+  },
+  {
+   "name": "regal",
+   "image": "regal.png",
+   "pos": [
+    13,
+    103
+   ],
+   "z": -10,
+   "normal": "regal_n.png"
+  },
+  {
+   "name": "tisch",
+   "image": "tisch.png",
+   "pos": [
+    95,
+    185
+   ],
+   "z": -9,
+   "normal": "tisch_n.png"
+  },
+  {
+   "name": "destille",
+   "image": "destille.png",
+   "pos": [
+    106,
+    148
+   ],
+   "z": -8,
+   "normal": "destille_n.png"
+  },
+  {
+   "name": "destille_glut",
+   "image": "destille_glut.png",
+   "pos": [
+    113,
+    175
+   ],
+   "z": -7,
+   "unshaded": true
+  },
+  {
+   "name": "glaskolben",
+   "image": "glaskolben.png",
+   "pos": [
+    157,
+    167
+   ],
+   "z": -8,
+   "when": {
+    "flag": "picked-up:glaskolben",
+    "invert": true
+   },
+   "normal": "glaskolben_n.png"
+  },
+  {
+   "name": "pult",
+   "image": "pult.png",
+   "pos": [
+    206,
+    159
+   ],
+   "z": -8,
+   "normal": "pult_n.png"
+  },
+  {
+   "name": "kerzen",
+   "image": "kerzen.png",
+   "pos": [
+    249,
+    149
+   ],
+   "z": -6,
+   "normal": "kerzen_n.png"
+  },
+  {
+   "name": "kerzen_licht",
+   "image": "kerzen_licht.png",
+   "pos": [
+    258,
+    149
+   ],
+   "z": -5,
+   "unshaded": true
+  },
+  {
+   "name": "kerzen_schein",
+   "image": "kerzen_schein.png",
+   "pos": [
+    256,
+    147
+   ],
+   "z": -4,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "laterne_licht",
+   "image": "laterne_licht.png",
+   "pos": [
+    92,
+    151
+   ],
+   "z": -19,
+   "unshaded": true
+  },
+  {
+   "name": "treppe",
+   "image": "treppe.png",
+   "pos": [
+    393,
+    191
+   ],
+   "z": -5,
+   "normal": "treppe_n.png"
+  },
+  {
+   "name": "kraeuter",
+   "image": "kraeuter.png",
+   "pos": [
+    0,
+    24
+   ],
+   "z": -12,
+   "normal": "kraeuter_n.png"
+  },
+  {
+   "name": "sternkarte",
+   "image": "sternkarte.png",
+   "pos": [
+    117,
+    49
+   ],
+   "z": -15,
+   "normal": "sternkarte_n.png"
+  },
+  {
+   "name": "blitz_rest",
+   "image": "blitz_rest.png",
+   "pos": [
+    338,
+    51
+   ],
+   "z": -17,
+   "blend": "add",
+   "unshaded": true,
+   "when": {
+    "flag": "burg.blitz",
+    "invert": false
+   }
+  }
+ ],
+ "lights": [
+  {
+   "name": "Laterne",
+   "pos": [
+    98,
+    150
+   ],
+   "color": "#ffb060",
+   "energy": 1.2,
+   "scale": 1.6,
+   "height": 40,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "Brenner",
+   "pos": [
+    122,
+    180
+   ],
+   "color": "#ff7030",
+   "energy": 0.6,
+   "scale": 0.6,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Kerzen",
+   "pos": [
+    266,
+    192
+   ],
+   "color": "#ffa850",
+   "energy": 1.1,
+   "scale": 1.4,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Kerzen2",
+   "pos": [
+    404,
+    206
+   ],
+   "color": "#ffa850",
+   "energy": 0.7,
+   "scale": 1.0,
+   "height": 30,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Fensterlicht",
+   "pos": [
+    330,
+    140
+   ],
+   "color": "#6a7ad0",
+   "energy": 0.6,
+   "scale": 2.2,
+   "height": 60,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "Sturm",
+   "pos": [
+    330,
+    90
+   ],
+   "color": "#b8c8ff",
+   "energy": 0.0,
+   "scale": 3.5,
+   "height": 80,
+   "flicker": "storm",
+   "shadow": false
+  },
+  {
+   "name": "Nachgluehen",
+   "pos": [
+    341,
+    70
+   ],
+   "color": "#80b0ff",
+   "energy": 0.9,
+   "scale": 0.9,
+   "height": 30,
+   "flicker": "pulse",
+   "shadow": false,
+   "when": {
+    "flag": "burg.blitz",
+    "invert": false
+   }
+  }
+ ],
+ "particles": [
+  {
+   "name": "Staub",
+   "preset": "dust",
+   "rect": [
+    60,
+    80,
+    240,
+    150
+   ],
+   "color": "#ffe0b0",
+   "amount": 16,
+   "z": 5
+  },
+  {
+   "name": "Blasen",
+   "preset": "bubbles",
+   "rect": [
+    146,
+    170,
+    8,
+    3
+   ],
+   "color": "#80e080",
+   "amount": 6,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "regen",
+   "shader": "rain_sheet",
+   "rect": [
+    304,
+    56,
+    53,
+    139
+   ],
+   "polygon": [
+    [
+     304.0,
+     121.0
+    ],
+    [
+     304.0,
+     76.0
+    ],
+    [
+     314.0,
+     62.0
+    ],
+    [
+     330.0,
+     56.0
+    ],
+    [
+     346.0,
+     62.0
+    ],
+    [
+     357.0,
+     76.0
+    ],
+    [
+     357.0,
+     195.0
+    ],
+    [
+     304.0,
+     195.0
+    ]
+   ],
+   "params": {
+    "tint": "#8090c0",
+    "strength": 0.25,
+    "speed": 9.0
+   },
+   "z": -20
+  },
+  {
+   "name": "lichtschacht",
+   "shader": "light_shaft",
+   "rect": [
+    262,
+    121,
+    148,
+    141
+   ],
+   "polygon": [
+    [
+     304.0,
+     121.0
+    ],
+    [
+     357.0,
+     121.0
+    ],
+    [
+     410.0,
+     262.0
+    ],
+    [
+     262.0,
+     262.0
+    ]
+   ],
+   "params": {
+    "tint": "#9fb4ff",
+    "strength": 0.11,
+    "angle": -0.15,
+    "speed": 0.1
+   },
+   "z": 4
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "regal",
+   "polygon": [
+    [
+     12.0,
+     102.0
+    ],
+    [
+     80.0,
+     102.0
+    ],
+    [
+     80.0,
+     224.0
+    ],
+    [
+     12.0,
+     224.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "destille",
+   "polygon": [
+    [
+     100.0,
+     146.0
+    ],
+    [
+     150.0,
+     146.0
+    ],
+    [
+     156.0,
+     168.0
+    ],
+    [
+     156.0,
+     186.0
+    ],
+    [
+     100.0,
+     186.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "glaskolben",
+   "polygon": [
+    [
+     156.0,
+     166.0
+    ],
+    [
+     176.0,
+     166.0
+    ],
+    [
+     176.0,
+     188.0
+    ],
+    [
+     156.0,
+     188.0
+    ]
+   ],
+   "art": [
+    "glaskolben"
+   ]
+  },
+  {
+   "id": "buch",
+   "polygon": [
+    [
+     204.0,
+     152.0
+    ],
+    [
+     250.0,
+     148.0
+    ],
+    [
+     250.0,
+     172.0
+    ],
+    [
+     230.0,
+     176.0
+    ],
+    [
+     230.0,
+     224.0
+    ],
+    [
+     214.0,
+     224.0
+    ],
+    [
+     214.0,
+     176.0
+    ],
+    [
+     204.0,
+     176.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "blitzableiter",
+   "polygon": [
+    [
+     300.0,
+     199.0
+    ],
+    [
+     300.0,
+     74.0
+    ],
+    [
+     312.0,
+     58.0
+    ],
+    [
+     330.0,
+     50.0
+    ],
+    [
+     348.0,
+     58.0
+    ],
+    [
+     362.0,
+     74.0
+    ],
+    [
+     362.0,
+     199.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "treppe",
+   "polygon": [
+    [
+     392.0,
+     228.0
+    ],
+    [
+     480.0,
+     214.0
+    ],
+    [
+     480.0,
+     270.0
+    ],
+    [
+     390.0,
+     270.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

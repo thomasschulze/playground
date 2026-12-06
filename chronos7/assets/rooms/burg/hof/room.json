@@ -1,0 +1,616 @@
+{
+ "format": 1,
+ "scene_id": "burg.hof",
+ "size": [
+  480,
+  270
+ ],
+ "source": "gothicvania",
+ "ambient": "#6c74a6",
+ "layers": [
+  {
+   "name": "sky",
+   "image": "sky.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -30,
+   "normal": "sky_n.png"
+  },
+  {
+   "name": "burg",
+   "image": "burg.png",
+   "pos": [
+    103,
+    24
+   ],
+   "z": -24,
+   "normal": "burg_n.png"
+  },
+  {
+   "name": "burg_fenster",
+   "image": "burg_fenster.png",
+   "pos": [
+    149,
+    53
+   ],
+   "z": -23,
+   "unshaded": true
+  },
+  {
+   "name": "mauer",
+   "image": "mauer.png",
+   "pos": [
+    95,
+    159
+   ],
+   "z": -20,
+   "normal": "mauer_n.png"
+  },
+  {
+   "name": "banner",
+   "image": "banner.png",
+   "pos": [
+    251,
+    165
+   ],
+   "z": -19,
+   "normal": "banner_n.png"
+  },
+  {
+   "name": "turm",
+   "image": "turm.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -12,
+   "normal": "turm_n.png"
+  },
+  {
+   "name": "turmtuer",
+   "image": "turmtuer.png",
+   "pos": [
+    36,
+    149
+   ],
+   "z": -11,
+   "normal": "turmtuer_n.png"
+  },
+  {
+   "name": "wachstube",
+   "image": "wachstube.png",
+   "pos": [
+    279,
+    44
+   ],
+   "z": -10,
+   "normal": "wachstube_n.png"
+  },
+  {
+   "name": "wachstube_glut",
+   "image": "wachstube_glut.png",
+   "pos": [
+    340,
+    77
+   ],
+   "z": -9,
+   "unshaded": true
+  },
+  {
+   "name": "schild",
+   "image": "schild.png",
+   "pos": [
+    418,
+    117
+   ],
+   "z": -9,
+   "normal": "schild_n.png"
+  },
+  {
+   "name": "boden",
+   "image": "boden.png",
+   "pos": [
+    0,
+    221
+   ],
+   "z": -8,
+   "normal": "boden_n.png"
+  },
+  {
+   "name": "brunnen",
+   "image": "brunnen.png",
+   "pos": [
+    181,
+    173
+   ],
+   "z": -2,
+   "normal": "brunnen_n.png"
+  },
+  {
+   "name": "heuwagen",
+   "image": "heuwagen.png",
+   "pos": [
+    299,
+    171
+   ],
+   "z": 1,
+   "normal": "heuwagen_n.png"
+  },
+  {
+   "name": "faesser",
+   "image": "faesser.png",
+   "pos": [
+    395,
+    195
+   ],
+   "z": 0,
+   "normal": "faesser_n.png"
+  },
+  {
+   "name": "fackel",
+   "image": "fackel.png",
+   "pos": [
+    83,
+    146
+   ],
+   "z": -6,
+   "normal": "fackel_n.png"
+  },
+  {
+   "name": "fackel_glut",
+   "image": "fackel_glut.png",
+   "pos": [
+    83,
+    133
+   ],
+   "z": -5,
+   "unshaded": true
+  },
+  {
+   "name": "vordach",
+   "image": "vordach.png",
+   "pos": [
+    111,
+    165
+   ],
+   "z": -7,
+   "normal": "vordach_n.png"
+  },
+  {
+   "name": "wache",
+   "image": "wache.png",
+   "pos": [
+    73,
+    169
+   ],
+   "z": 2,
+   "when": {
+    "flag": "burg.wache",
+    "invert": true
+   },
+   "normal": "wache_n.png"
+  },
+  {
+   "name": "wache_beiseite",
+   "image": "wache_beiseite.png",
+   "pos": [
+    126,
+    167
+   ],
+   "z": -6,
+   "when": {
+    "flag": "burg.wache",
+    "invert": false
+   },
+   "normal": "wache_beiseite_n.png"
+  }
+ ],
+ "lights": [
+  {
+   "name": "Fackel",
+   "pos": [
+    90,
+    142
+   ],
+   "color": "#ffa040",
+   "energy": 1.8,
+   "scale": 1.9,
+   "height": 36,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Turmfenster",
+   "pos": [
+    80,
+    96
+   ],
+   "color": "#ff9450",
+   "energy": 0.8,
+   "scale": 1.0,
+   "height": 30,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "Esse",
+   "pos": [
+    380,
+    196
+   ],
+   "color": "#ff7a2a",
+   "energy": 1.3,
+   "scale": 1.7,
+   "height": 40,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Portal",
+   "pos": [
+    342,
+    156
+   ],
+   "color": "#5ae6ff",
+   "energy": 1.3,
+   "scale": 1.7,
+   "height": 50,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "Blitz",
+   "pos": [
+    300,
+    -30
+   ],
+   "color": "#b8c8ff",
+   "energy": 0.0,
+   "scale": 5.0,
+   "height": 80,
+   "flicker": "storm",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "Regen",
+   "preset": "rain",
+   "rect": [
+    0,
+    -24,
+    540,
+    20
+   ],
+   "color": "#9fb0e0",
+   "amount": 260,
+   "z": 6
+  },
+  {
+   "name": "Spritzer",
+   "preset": "sparks",
+   "rect": [
+    0,
+    238,
+    480,
+    30
+   ],
+   "color": "#a8b8e8",
+   "amount": 40,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "portal",
+   "shader": "portal",
+   "rect": [
+    312,
+    104,
+    60,
+    100
+   ],
+   "params": {
+    "tint": "#5ae6ff",
+    "intensity": 1.0,
+    "speed": 1.0
+   },
+   "z": 3
+  },
+  {
+   "name": "regenschleier",
+   "shader": "rain_sheet",
+   "rect": [
+    0,
+    0,
+    480,
+    270
+   ],
+   "params": {
+    "tint": "#8090c0",
+    "strength": 0.16,
+    "speed": 9.0
+   },
+   "z": 7
+  },
+  {
+   "name": "nebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    150,
+    480,
+    120
+   ],
+   "params": {
+    "tint": "#4a5480",
+    "strength": 0.14,
+    "speed": 0.04
+   },
+   "z": 4
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "himmel",
+   "polygon": [
+    [
+     114.0,
+     0.0
+    ],
+    [
+     480.0,
+     0.0
+    ],
+    [
+     480.0,
+     42.0
+    ],
+    [
+     300.0,
+     44.0
+    ],
+    [
+     230.0,
+     30.0
+    ],
+    [
+     114.0,
+     46.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "turm",
+   "polygon": [
+    [
+     0.0,
+     22.0
+    ],
+    [
+     50.0,
+     22.0
+    ],
+    [
+     53.0,
+     0.0
+    ],
+    [
+     61.0,
+     0.0
+    ],
+    [
+     64.0,
+     22.0
+    ],
+    [
+     112.0,
+     22.0
+    ],
+    [
+     112.0,
+     222.0
+    ],
+    [
+     0.0,
+     222.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "turmtuer",
+   "polygon": [
+    [
+     36.0,
+     222.0
+    ],
+    [
+     36.0,
+     160.0
+    ],
+    [
+     44.0,
+     151.0
+    ],
+    [
+     56.0,
+     148.0
+    ],
+    [
+     68.0,
+     151.0
+    ],
+    [
+     76.0,
+     160.0
+    ],
+    [
+     76.0,
+     222.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "brunnen",
+   "polygon": [
+    [
+     182.0,
+     176.0
+    ],
+    [
+     247.0,
+     176.0
+    ],
+    [
+     247.0,
+     214.0
+    ],
+    [
+     242.0,
+     239.0
+    ],
+    [
+     186.0,
+     239.0
+    ],
+    [
+     182.0,
+     214.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "maschine",
+   "polygon": [
+    [
+     312.0,
+     104.0
+    ],
+    [
+     372.0,
+     104.0
+    ],
+    [
+     392.0,
+     186.0
+    ],
+    [
+     392.0,
+     247.0
+    ],
+    [
+     300.0,
+     247.0
+    ],
+    [
+     300.0,
+     186.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "rechts",
+   "polygon": [
+    [
+     432.0,
+     160.0
+    ],
+    [
+     480.0,
+     150.0
+    ],
+    [
+     480.0,
+     230.0
+    ],
+    [
+     432.0,
+     226.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "fackel",
+   "polygon": [
+    [
+     82.0,
+     136.0
+    ],
+    [
+     98.0,
+     136.0
+    ],
+    [
+     98.0,
+     180.0
+    ],
+    [
+     82.0,
+     180.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "wache_beiseite",
+   "polygon": [
+    [
+     112.0,
+     170.0
+    ],
+    [
+     134.0,
+     172.0
+    ],
+    [
+     156.0,
+     186.0
+    ],
+    [
+     156.0,
+     238.0
+    ],
+    [
+     112.0,
+     238.0
+    ]
+   ],
+   "art": [
+    "wache_beiseite"
+   ]
+  },
+  {
+   "id": "wache",
+   "polygon": [
+    [
+     64.0,
+     170.0
+    ],
+    [
+     110.0,
+     170.0
+    ],
+    [
+     110.0,
+     240.0
+    ],
+    [
+     64.0,
+     240.0
+    ]
+   ],
+   "art": [
+    "wache"
+   ]
+  }
+ ]
+}
