@@ -15,6 +15,8 @@ const TICK_DT := 1.0 / 60.0
 
 ## Besitzer-Id für neutrale Entities (Planetenbestien).
 const NEUTRAL := -1
+## Platzhalter „alle Besitzer“ für Abfragen mit Besitzerfilter (`SimView.units_in_rect`); kein gültiger Besitzer.
+const OWNER_ANY := -2
 
 ## Anzahl gerenderter Richtungen für Fahrzeuge/Türme bzw. Infanterie (die Sim nutzt Radiant).
 const VEHICLE_FACINGS := 16

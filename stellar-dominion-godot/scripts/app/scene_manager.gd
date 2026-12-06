@@ -36,9 +36,6 @@ func go_to_immediately(scene_name: StringName, params: Dictionary = {}) -> void:
 
 
 func _go(scene_name: StringName, params: Dictionary, instant: bool) -> void:
-	if not SceneFactory.has_scene(scene_name):
-		push_error("Unbekannte Szene: %s" % scene_name)
-		return
 	_pending_name = scene_name
 	_pending_params = params
 	_has_pending = true
@@ -88,16 +85,17 @@ func _swap() -> void:
 	if not _has_pending:
 		return
 	_has_pending = false
+	# Erst bauen, dann abräumen: scheitert der Builder (unbekannter Name, Fehlermeldung kommt von ihm), bleibt die alte Szene stehen.
+	var next := _build_scene.call(_pending_name, _pending_params) as UiScene
+	if next == null:
+		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false)
+		return
 	if current != null:
 		current.unbind_input(_mapper)
 		current.exit()
 		_host.remove_child(current)
 		current.queue_free()
 		current = null
-	var next := _build_scene.call(_pending_name, _pending_params) as UiScene
-	if next == null:
-		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false)
-		return
 	current = next
 	current_name = _pending_name
 	_host.add_child(current)

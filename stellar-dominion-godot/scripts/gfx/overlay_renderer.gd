@@ -30,7 +30,7 @@ func draw_placement(canvas: CanvasItem, placement: PlacementPreview, origin: Vec
 	var x := float(placement.tile.x * TILE - origin.x)
 	var y := float(placement.tile.y * TILE - origin.y)
 	var color_name := _ctx.color_name_of(placement.player)
-	var spr: AtlasFrame = _ctx.bank.wall(color_name, 0) if def.get("wall", false) else _ctx.bank.building(item, color_name, false, true, _ctx.crystal_key)
+	var spr: AtlasFrame = _ctx.bank.wall(color_name, 0) if EntityClass.is_wall(def) else _ctx.bank.building(item, color_name, false, true, _ctx.crystal_key)
 	spr.draw(canvas, Vector2(x, y), Color(1, 1, 1, 0.55))
 	var cells := placement.cells
 	for j in h:

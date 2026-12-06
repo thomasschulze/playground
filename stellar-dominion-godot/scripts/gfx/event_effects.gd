@@ -105,12 +105,11 @@ func _unit_died(ev: Dictionary) -> void:
 	var def: Dictionary = UnitDefs.UNITS.get(ev["entityType"], {})
 	var x := _px(ev["x"])
 	var y := _px(ev["y"])
-	var move: String = def.get("move", "")
-	if move == "foot":
+	if EntityClass.is_infantry(def):
 		_fx.sparks(x, y, 4, Color("#b02020"))
 		_fx.dust(x, y)
 		_fx.scorch(x, y, 3.0)
-	elif move == "beast":
+	elif EntityClass.is_beast(def):
 		_fx.explosion(x, y, 3)
 	else:
 		_fx.explosion(x, y, 3 if def.get("armor", "") == "heavy" else 2)

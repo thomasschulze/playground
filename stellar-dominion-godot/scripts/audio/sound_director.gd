@@ -53,7 +53,7 @@ func handle_event(e: Dictionary) -> void:
 			_play_at(EXPLOSION_BY_SIZE[size], _x(e), _y(e), RANGE_LARGE if size >= 3 else RANGE_MEDIUM)
 		Protocol.Event.UNIT_DIED:
 			var unit_def: Dictionary = UnitDefs.UNITS.get(String(e.get("entityType", "")), {})
-			if String(unit_def.get("move", "")) == "foot":
+			if EntityClass.is_infantry(unit_def):
 				_play_at(SfxNames.UNIT_DEATH_INFANTRY, _x(e), _y(e), RANGE_SMALL)
 			if _is_mine(e, "owner"):
 				_sink.say(VoiceLines.UNIT_LOST)

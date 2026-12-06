@@ -77,15 +77,24 @@ func _init(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, terrain
 	_overlay = OverlayRenderer.new(_ctx)
 	_crystals = CrystalFieldRenderer.new(_ctx)
 	_projectiles = ProjectileRenderer.new(_ctx)
-	var painters: Array[Callable] = [_paint_terrain, _paint_liquid, _paint_objects, _paint_fog, _paint_overlays]
-	for painter in painters:
-		var layer := DrawLayerNode.new()
-		layer.painter = painter
-		add_child(layer)
-		_layers.append(layer)
+	# Ebenen von unten nach oben: Gelände+Decals, Flüssigkeit (Shader), Objekte/Effekte, Nebel (Shader), Overlays
+	_add_layer(_paint_terrain)
+	var liquid_layer := _add_layer(_paint_liquid)
+	_add_layer(_paint_objects)
+	var fog_layer := _add_layer(_paint_fog)
+	_add_layer(_paint_overlays)
 	if terrain.has_liquid():
-		_layers[1].material = terrain.liquid_material
-	_layers[3].material = _fog.material
+		liquid_layer.material = terrain.liquid_material
+	fog_layer.material = _fog.material
+
+
+## Hängt eine Zeichenebene (Kindknoten) mit diesem Maler an und merkt sie für `set_view`.
+func _add_layer(painter: Callable) -> DrawLayerNode:
+	var layer := DrawLayerNode.new()
+	layer.painter = painter
+	add_child(layer)
+	_layers.append(layer)
+	return layer
 
 
 func _can_decal(px: float, py: float) -> bool:
@@ -196,30 +205,23 @@ func _paint_overlays(c: CanvasItem) -> void:
 
 ## Culling und Fog-Sichtbarkeit: füllt `_items` (Gebäude und Bodeneinheiten, später nach Y sortiert) und `_air` (Flieger).
 func _collect_visible(origin: Vector2i) -> void:
-	var map := world.map
 	var vw := _ctx.view.size.x
 	var vh := _ctx.view.size.y
-	var fog := world.players[_ctx.player].fog if _ctx.player < world.players.size() else null
 	_items.clear()
 	_air.clear()
 	for b in world.buildings:
 		if float(b.tx * TILE) > origin.x + vw + 8.0 or float((b.tx + b.w) * TILE) < origin.x - 8.0 \
 				or float(b.ty * TILE) > origin.y + vh + 70.0 or float((b.ty + b.h) * TILE) < origin.y - 8.0:
 			continue
-		if not _ctx.is_friendly(b.owner) and fog != null:
-			var ex := mini(map.w - 1, b.tx + (b.w >> 1))
-			var ey := mini(map.h - 1, b.ty + (b.h >> 1))
-			if fog.explored[ey * map.w + ex] == 0:
-				continue
+		if not world.can_see(_ctx.player, b):
+			continue
 		_items.append({ "y": float(b.ty * TILE) if b.is_walkable else float((b.ty + b.h) * TILE - 1), "e": b, "n": _items.size() })
 	for u in world.units:
 		var sx := u.x * TILE - origin.x
 		var sy := u.y * TILE - origin.y
 		if sx < -60.0 or sy < -90.0 or sx > vw + 60.0 or sy > vh + 60.0:
 			continue
-		var tx := clampi(floori(u.x), 0, map.w - 1)
-		var ty := clampi(floori(u.y), 0, map.h - 1)
-		if not _ctx.is_friendly(u.owner) and fog != null and fog.visible[ty * map.w + tx] == 0:
+		if not world.can_see(_ctx.player, u):
 			continue
 		if u.z > 0.05 or UnitVisuals.unit_visual(u.type)["flying"]:
 			_air.append(u)

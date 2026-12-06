@@ -84,6 +84,34 @@ func test_null_objects_do_nothing() -> void:
 	check_equal(ProgressPort.new().try_redeem_code("X"), ProgressPort.NO_MISSION, "kein Code")
 
 
+func test_text_metrics_port_null_object_and_font_adapter() -> void:
+	var none := TextMetricsPort.new()
+	check_equal(none.text_width("ABC"), 0, "Null-Objekt: keine Breite")
+	check_equal(none.wrap_text("a b c", 1), PackedStringArray(["a b c"]), "Null-Objekt: kein Umbruch")
+	var font := PixelFont.new()
+	var metrics := PixelFontMetrics.new(font)
+	check_equal(metrics.text_width("HALLO", 2), font.measure("HALLO", 2), "Breite wie der Pixel-Font")
+	var text := "EIN LANGER SATZ FÜR DEN UMBRUCH IM NACHRICHTENPROTOKOLL"
+	check_equal(metrics.wrap_text(text, 80), font.wrap_text(text, 80), "Umbruch wie der Pixel-Font")
+	check(metrics.wrap_text(text, 80).size() > 1, "Text bricht tatsächlich um")
+
+
+func test_model_wraps_messages_through_the_text_port() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var ports := GameScreenPorts.new(UiPainter.new(PixelFont.new()))
+	ports.sounds = rig.ui
+	ports.music = rig.music
+	ports.mission_audio = rig.mission
+	var mission := MissionDefs.mission_by_id(1)
+	var plain := GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	plain.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird")
+	check_equal(plain.message_log.messages[0].lines.size(), 1, "Null-Objekt: eine Zeile")
+	ports.text = PixelFontMetrics.new(PixelFont.new())
+	var wrapped := GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	wrapped.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird, aber hier bei 300 Pixeln Breite schon: mehr mehr mehr mehr")
+	check(wrapped.message_log.messages[0].lines.size() > 1, "Pixel-Font-Adapter bricht um")
+
+
 func test_input_state_held_actions_and_pointer() -> void:
 	var state := InputState.new()
 	state.set_action_held(UiActions.SCROLL_LEFT, true)

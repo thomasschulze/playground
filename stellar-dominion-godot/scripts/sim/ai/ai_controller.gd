@@ -6,7 +6,7 @@ const THINK_INTERVAL := 0.5
 
 var world: SimWorld
 var player: int
-var profile: Dictionary
+var profile: AiProfile
 var timer: float
 var base: BasePlanner
 var production: ProductionPlanner
@@ -18,9 +18,7 @@ func _init(w: SimWorld, p: int, cfg: Dictionary = {}) -> void:
 	world = w
 	player = p
 	profile = AiProfile.make(cfg.get("difficulty", w.difficulty), float(cfg.get("aggression", 0.5)))
-	var overrides: Dictionary = cfg.get("overrides", {})
-	for k in overrides:
-		profile[k] = overrides[k]
+	profile.apply_overrides(cfg.get("overrides", {}))
 	timer = 0.1 + float(p) * 0.13
 	base = BasePlanner.new(w, p, profile)
 	production = ProductionPlanner.new(w, p, profile)

@@ -16,7 +16,7 @@ var units: Array[Unit] = []
 var buildings: Array[Building] = []
 var projectiles: Array[Projectile] = []
 ## Pro Spieler `{unitsBuilt, unitsLost, unitsKilled, buildingsBuilt, buildingsLost, buildingsKilled, harvested}`
-var stats: Array[Dictionary] = []
+var stats: Array[PlayerStats] = []
 var mission: MissionState = null
 var next_id := 1
 var events: Array[Dictionary] = []
@@ -84,7 +84,7 @@ func add_player(cfg: Dictionary) -> PlayerState:
 			p.tech[t] = true
 	p.income_mul = float(cfg.get("incomeMul", 1.0))
 	players.append(p)
-	stats.append({ "unitsBuilt": 0, "unitsLost": 0, "unitsKilled": 0, "buildingsBuilt": 0, "buildingsLost": 0, "buildingsKilled": 0, "harvested": 0.0 })
+	stats.append(PlayerStats.new())
 	return p
 
 
@@ -176,7 +176,7 @@ func base_center(owner: int) -> Vector2:
 	for b in buildings:
 		if b.dead or b.owner != owner:
 			continue
-		if b.def.get("produces") == "structure" or b.def.get("hq", false):
+		if EntityClass.is_base_anchor(b.def):
 			return Vector2(b.x, b.y)
 		if any == null and not b.is_wall:
 			any = b
@@ -320,14 +320,14 @@ func pick(x: float, y: float) -> Entity:
 
 
 ## Einheiten (eines `owner`, falls >= 0 angegeben), deren sichtbare Position im Rechteck liegt.
-func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = SimView.OWNER_ANY) -> Array[Unit]:
+func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = Const.OWNER_ANY) -> Array[Unit]:
 	var ax := minf(x0, x1)
 	var bx := maxf(x0, x1)
 	var ay := minf(y0, y1)
 	var by := maxf(y0, y1)
 	var out: Array[Unit] = []
 	for u in units:
-		if u.dead or u.is_dropship or (owner != SimView.OWNER_ANY and u.owner != owner):
+		if u.dead or u.is_dropship or (owner != Const.OWNER_ANY and u.owner != owner):
 			continue
 		var vy := u.y - u.z * Const.ALTITUDE_DRAW_FACTOR
 		if u.x >= ax and u.x <= bx and vy >= ay and vy <= by:

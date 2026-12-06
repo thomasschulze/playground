@@ -23,7 +23,7 @@ func test_harvester_mines_and_delivers() -> void:
 			harv = u
 	check(harv != null, "freier Harvester")
 	SimHelpers.run(world, 90)
-	check(world.stats[0]["harvested"] >= 700.0, "geerntet %s" % world.stats[0]["harvested"])
+	check(world.stats[0].harvested >= 700.0, "geerntet %s" % world.stats[0].harvested)
 	check(world.players[0].credits >= 700.0, "Credits")
 	check(_has(world.drain_events(), Protocol.Event.HARVEST_UNLOADED), "harvestUnloaded")
 	check(harv != null and (ref.docked == 0 or ref.docked == harv.id), "Dock-Zustand")
@@ -58,8 +58,8 @@ func test_tanks_destroy_infantry_and_buildings() -> void:
 	var types := SimHelpers.event_types(world.drain_events())
 	for t in ["weaponFired", "weaponImpacted", "unitDied", "buildingDestroyed", "exploded"]:
 		check(types.has(t), t)
-	check_equal(world.stats[0]["unitsKilled"], 1, "unitsKilled")
-	check_equal(world.stats[0]["buildingsKilled"], 1, "buildingsKilled")
+	check_equal(world.stats[0].units_killed, 1, "unitsKilled")
+	check_equal(world.stats[0].buildings_killed, 1, "buildingsKilled")
 
 
 func test_squad_shrinks_and_air_ignores_cannons() -> void:

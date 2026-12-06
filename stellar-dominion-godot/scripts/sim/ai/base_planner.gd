@@ -4,14 +4,14 @@ extends RefCounted
 
 var world: SimWorld
 var player: int
-var profile: Dictionary
+var profile: AiProfile
 var placement: PlacementFinder
 var blocked_until: Dictionary = {}
 ## Seitenleistenmodell des Spielers: Item → BuildOption
 var options: Dictionary = {}
 
 
-func _init(w: SimWorld, p: int, prof: Dictionary) -> void:
+func _init(w: SimWorld, p: int, prof: AiProfile) -> void:
 	world = w
 	player = p
 	profile = prof
@@ -70,7 +70,7 @@ func _choose_next() -> String:
 		var type: String = entry[0]
 		var n: int = entry[1]
 		var def: Dictionary = BuildingDefs.BUILDINGS[type]
-		if def.get("weapon") != null and n > int(profile["turrets"]):
+		if def.get("weapon") != null and n > profile.turrets:
 			continue
 		if world.count_buildings(player, type) >= n or not _can_build(type):
 			continue

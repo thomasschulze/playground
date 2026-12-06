@@ -149,7 +149,7 @@ func can_place(player_index: int, item: String, tx: int, ty: int) -> bool:
 	for u in world.units:
 		if not u.dead and not u.is_air and not u.is_dropship and u.x >= tx and u.x < tx + w and u.y >= ty and u.y < ty + h:
 			return false
-	var is_wall: bool = def.get("wall", false)
+	var is_wall := EntityClass.is_wall(def)
 	for b in world.buildings:
 		if b.dead or b.owner != player_index:
 			continue
@@ -208,7 +208,7 @@ func place(player_index: int, item: String, tx: int, ty: int) -> Building:
 	q.items.remove_at(0)
 	q.ready = false
 	q.spent = 0.0
-	world.stats[player_index]["buildingsBuilt"] += 1
+	world.stats[player_index].buildings_built += 1
 	world.emit(Protocol.Event.BUILDING_PLACED, { "id": b.id, "entityType": b.type, "owner": player_index, "tx": tx, "ty": ty, "w": b.w, "h": b.h })
 	return b
 
@@ -308,7 +308,7 @@ func send_to_rally(unit: Unit, b: Building) -> void:
 func spawn_from_building(b: Building, type: String, count_as_built: bool = false) -> Unit:
 	var def: Dictionary = UnitDefs.UNITS[type]
 	var unit: Unit
-	if def["move"] == "air":
+	if EntityClass.is_air(def):
 		unit = Spawning.spawn_unit_near(world, type, b.owner, b.x, b.y)
 		var ax := b.x + world.rng.range_f(-1.5, 1.5)
 		var ay := b.y + float(b.h) / 2.0 + 1.0 + world.rng.range_f(0.0, 1.0)
@@ -317,7 +317,7 @@ func spawn_from_building(b: Building, type: String, count_as_built: bool = false
 		var exit: Array
 		if b.def.has("exit"):
 			exit = b.def["exit"]
-		elif b.def.has("dock"):
+		elif EntityClass.has_dock(b.def):
 			exit = b.def["dock"]
 		else:
 			exit = [b.w / 2, b.h]
@@ -328,6 +328,6 @@ func spawn_from_building(b: Building, type: String, count_as_built: bool = false
 			send_to_rally(unit, b)
 	unit.facing = PI / 2.0
 	if count_as_built:
-		world.stats[b.owner]["unitsBuilt"] += 1
+		world.stats[b.owner].units_built += 1
 	world.emit(Protocol.Event.UNIT_SPAWNED, { "id": unit.id, "entityType": type, "owner": b.owner, "x": unit.x, "y": unit.y })
 	return unit

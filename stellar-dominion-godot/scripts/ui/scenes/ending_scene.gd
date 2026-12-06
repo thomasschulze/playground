@@ -51,7 +51,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var font := services.font
 	if time < TEXT_TIME:
 		for i in _planets.size():
-			Frames.draw_pixel_circle(canvas, 50.0 + i * 77.0, 70.0 + sin(time + i) * 4.0, 21, Color("#3674c6"))
+			Frames.draw_pixel_circle(canvas, 50.0 + i * 77.0, 70.0 + sin(time + i) * 4.0, 21, AlliancePalette.body)
 		font.draw(canvas, "SIEG DER ALLIANZ", Vector2(320, 120), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
 		var left := floori(time * 40.0)
 		for i in lines.size():

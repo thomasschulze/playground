@@ -9,10 +9,10 @@ extends RefCounted
 static func spawn_unit_near(world: SimWorld, type: String, owner: int, x: float, y: float, radius: int = 6, reject: Callable = Callable()) -> Unit:
 	var def: Dictionary = UnitDefs.UNITS[type]
 	var unit: Unit
-	if def["move"] == "air":
+	if EntityClass.is_air(def):
 		unit = world.add_unit(type, owner, x, y)
 	else:
-		var tile := Navigation.nearest_free_tile(world, x, y, StringName(def["move"]), radius, reject)
+		var tile := Navigation.nearest_free_tile(world, x, y, EntityClass.move_class(def), radius, reject)
 		if tile < 0:
 			return null
 		var at := world.map.tile_center(tile)

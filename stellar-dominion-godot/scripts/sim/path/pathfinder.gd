@@ -4,7 +4,7 @@ extends RefCounted
 ## Zusammenhangskomponenten (nur Gelände) für schnelle Unerreichbarkeitsprüfung.
 
 const SQRT2 := 1.4142135623730951
-const MOVE_CLASSES: Array[StringName] = [&"foot", &"wheel", &"track", &"beast"]
+const MOVE_CLASSES: Array[StringName] = [EntityClass.MOVE_FOOT, EntityClass.MOVE_WHEEL, EntityClass.MOVE_TRACK, EntityClass.MOVE_BEAST]
 
 var map: GameMap
 var _g := PackedFloat64Array()
@@ -67,7 +67,7 @@ func label_components(move_class: StringName) -> PackedInt32Array:
 
 ## Statische Komponente von Feld i (0 = unpassierbar).
 func component_of(move_class: StringName, i: int) -> int:
-	if move_class == &"air":
+	if move_class == EntityClass.MOVE_AIR:
 		return 1
 	if not components.has(move_class):
 		components[move_class] = label_components(move_class)

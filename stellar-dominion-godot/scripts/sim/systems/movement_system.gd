@@ -25,7 +25,7 @@ func update(dt: float) -> void:
 			continue
 		if u.is_air:
 			_step_air(u, dt)
-		elif u.move_class == &"beast":
+		elif u.move_class == EntityClass.MOVE_BEAST:
 			_step_free(u, dt)
 		else:
 			_step_ground(u, dt)
@@ -44,7 +44,7 @@ func _process_path_requests() -> void:
 		k += 1
 		if u.dead or u.nav == null or not u.nav.needs_path:
 			continue
-		var start := world.map.tile_index_at(u.x, u.y) if u.move_class == &"beast" else Navigation.nav_start_tile(u)
+		var start := world.map.tile_index_at(u.x, u.y) if u.move_class == EntityClass.MOVE_BEAST else Navigation.nav_start_tile(u)
 		var extra := _avoid_cost_for(u) if u.nav.avoid else Callable()
 		u.nav.path = world.pathfinder.find_path(start, u.nav.goal, u.move_class, extra)
 		u.nav.has_path = true

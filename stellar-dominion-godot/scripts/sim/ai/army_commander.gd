@@ -7,7 +7,7 @@ const DEFENCE_RADIUS := 12.0
 
 var world: SimWorld
 var player: int
-var profile: Dictionary
+var profile: AiProfile
 var next_wave: float
 var wave_size: int
 var waves := 0
@@ -15,12 +15,12 @@ var waves := 0
 var wave_ids: Dictionary = {}
 
 
-func _init(w: SimWorld, p: int, prof: Dictionary) -> void:
+func _init(w: SimWorld, p: int, prof: AiProfile) -> void:
 	world = w
 	player = p
 	profile = prof
-	next_wave = float(prof["firstWave"])
-	wave_size = int(prof["waveSize"])
+	next_wave = prof.first_wave
+	wave_size = prof.wave_size
 
 
 func update() -> void:
@@ -86,7 +86,7 @@ func _launch_wave(army: Array[Unit]) -> void:
 		if not wave_ids.has(u.id) and u.order == null:
 			idle.append(u)
 	if idle.size() < wave_size:
-		if world.time > next_wave + float(profile["waveInterval"]):
+		if world.time > next_wave + profile.wave_interval:
 			next_wave = world.time + 30.0  # weiter ansparen
 		return
 	var target := _choose_target(world.base_center(player))
@@ -101,8 +101,8 @@ func _launch_wave(army: Array[Unit]) -> void:
 		ids.append(u.id)
 	world.issue(player, { "type": Protocol.Command.ATTACK_MOVE, "ids": ids, "x": target.x, "y": target.y })
 	waves += 1
-	next_wave = world.time + float(profile["waveInterval"])
-	wave_size = mini(int(profile["maxWave"]), wave_size + int(profile["waveGrowth"]))
+	next_wave = world.time + profile.wave_interval
+	wave_size = mini(profile.max_wave, wave_size + profile.wave_growth)
 
 
 ## Wellen-Einheiten, die ihre Angriffsbewegung beendet haben, rücken zum nächsten Ziel vor.

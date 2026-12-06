@@ -14,13 +14,13 @@ static func set_destination(world: SimWorld, u: Unit, goal_tile: int, avoid: boo
 	var n := Nav.new()
 	n.goal = goal_tile
 	n.avoid = avoid
-	if u.is_air or u.move_class == &"beast":
+	if u.is_air or u.move_class == EntityClass.MOVE_BEAST:
 		var c := world.map.tile_center(goal_tile)
 		n.needs_path = false
 		n.has_air = true
 		n.air_x = c.x
 		n.air_y = c.y
-		if u.move_class == &"beast":
+		if u.move_class == EntityClass.MOVE_BEAST:
 			n.needs_path = true
 	u.nav = n
 

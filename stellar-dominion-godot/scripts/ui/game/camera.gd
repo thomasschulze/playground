@@ -1,9 +1,7 @@
 class_name Camera
 extends RefCounted
 ## Blickfeld über der Welt (Port von ui/game/Camera.js). Rechnet in Welt-PIXELN (Tile * TILE) und wandelt zwischen
-## Bildschirm-, Weltpixel- und Tile-Koordinaten um. Höhe z wird um `z * TILE * ALTITUDE_DRAW_FACTOR` Pixel höher gezeichnet.
-
-const ALTITUDE_DRAW_FACTOR := Const.ALTITUDE_DRAW_FACTOR
+## Bildschirm- und Tile-Koordinaten um. Die Zeichenhöhe fliegender Einheiten (`GfxMath.altitude_px`) kennt nur die Grafik.
 
 var world_w: float
 var world_h: float
@@ -23,14 +21,9 @@ func _init(map_w: int, map_h: int, view_w: int, view_h: int) -> void:
 	h = float(view_h)
 
 
-## `Math.round` des JS (rundet .5 nach oben).
-static func _round_px(v: float) -> int:
-	return floori(v + 0.5)
-
-
 ## Kamera-Rechteck in Weltpixeln (für Weltansicht und Minimap).
 func view_pixels() -> Rect2i:
-	return Rect2i(_round_px(x), _round_px(y), int(w), int(h))
+	return Rect2i(GfxMath.js_round(x), GfxMath.js_round(y), int(w), int(h))
 
 
 ## Dasselbe Rechteck in Tiles (Klang-Director, Sim-Abfragen).
@@ -53,33 +46,12 @@ func center_on_tile(tx: float, ty: float) -> void:
 
 ## Bildschirmpunkt im Blickfeld → Tile-Koordinaten.
 func screen_to_tile(sx: float, sy: float) -> Vector2:
-	return Vector2((sx + _round_px(x)) / Const.TILE, (sy + _round_px(y)) / Const.TILE)
+	return Vector2((sx + GfxMath.js_round(x)) / Const.TILE, (sy + GfxMath.js_round(y)) / Const.TILE)
 
 
 ## Tile-Koordinaten → Bildschirmpunkt (ohne Höhe).
 func tile_to_screen(tx: float, ty: float) -> Vector2:
-	return Vector2(tx * Const.TILE - _round_px(x), ty * Const.TILE - _round_px(y))
-
-
-## Bildschirmpunkt → Weltpixel.
-func screen_to_world_px(sx: float, sy: float) -> Vector2:
-	return Vector2(sx + _round_px(x), sy + _round_px(y))
-
-
-## Weltpixel → Bildschirmpunkt.
-func world_px_to_screen(wx: float, wy: float) -> Vector2:
-	return Vector2(wx - _round_px(x), wy - _round_px(y))
-
-
-## Um wie viele Pixel eine Einheit der Höhe `z` (Tiles) höher gezeichnet wird.
-static func altitude_px(z: float) -> float:
-	return z * Const.TILE * ALTITUDE_DRAW_FACTOR
-
-
-## Gezeichneter Bildschirmpunkt einer Einheit bei Tile (tx, ty) und Höhe z.
-func tile_to_screen_elevated(tx: float, ty: float, z: float) -> Vector2:
-	var p := tile_to_screen(tx, ty)
-	return Vector2(p.x, p.y - altitude_px(z))
+	return Vector2(tx * Const.TILE - GfxMath.js_round(x), ty * Const.TILE - GfxMath.js_round(y))
 
 
 ## Liegt ein Bildschirmpunkt im Blickfeld?

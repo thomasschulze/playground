@@ -22,13 +22,59 @@ const UNIT_WEIGHTS := {
 }
 
 
+# Felder des Profils (Zeiten in Sekunden)
+## Beginn der ersten Angriffswelle
+var first_wave: float
+## Abstand zwischen den Wellen
+var wave_interval: float
+var wave_size: int
+## Zuwachs der Wellenstärke je Welle
+var wave_growth: int
+var max_wave: int
+## Credits, die die KI nicht für Einheiten ausgibt
+var reserve: float
+var harvesters_per_refinery: float
+var max_harvesters: int
+## Gewünschte Zahl bewaffneter Verteidigungstürme
+var turrets: int
+var max_army: int
+## Einkommensfaktor
+var income: float
+
+
 ## Profil für Schwierigkeit und Aggression (0..1).
-static func make(difficulty: String, aggression: float = 0.5) -> Dictionary:
+static func make(difficulty: String, aggression: float = 0.5) -> AiProfile:
 	var b: Dictionary = BASE.get(difficulty, BASE["normal"])
 	var a := maxf(0.0, minf(1.0, aggression))
-	var p := b.duplicate()
-	p["firstWave"] = float(b["firstWave"]) * maxf(0.75, 1.5 - a)
-	p["waveInterval"] = float(b["waveInterval"]) * (1.4 - 0.6 * a)
-	p["waveSize"] = maxi(2, Bits.js_round_i(float(b["waveSize"]) * (0.7 + 0.6 * a)))
-	p["maxArmy"] = Bits.js_round_i(float(b["maxArmy"]) * (0.4 + 0.8 * a))
+	var p := AiProfile.new()
+	p.first_wave = float(b["firstWave"]) * maxf(0.75, 1.5 - a)
+	p.wave_interval = float(b["waveInterval"]) * (1.4 - 0.6 * a)
+	p.wave_size = maxi(2, Bits.js_round_i(float(b["waveSize"]) * (0.7 + 0.6 * a)))
+	p.wave_growth = int(b["waveGrowth"])
+	p.max_wave = int(b["maxWave"])
+	p.reserve = float(b["reserve"])
+	p.harvesters_per_refinery = float(b["harvestersPerRefinery"])
+	p.max_harvesters = int(b["maxHarvesters"])
+	p.turrets = int(b["turrets"])
+	p.max_army = Bits.js_round_i(float(b["maxArmy"]) * (0.4 + 0.8 * a))
+	p.income = float(b["income"])
 	return p
+
+
+## Ersetzt Profilfelder (Schlüssel wie in `BASE`, z. B. `{"waveSize": 10}`); unbekannte Schlüssel werden gemeldet.
+func apply_overrides(overrides: Dictionary) -> void:
+	for key: String in overrides:
+		var value: Variant = overrides[key]
+		match key:
+			"firstWave": first_wave = float(value)
+			"waveInterval": wave_interval = float(value)
+			"waveSize": wave_size = int(value)
+			"waveGrowth": wave_growth = int(value)
+			"maxWave": max_wave = int(value)
+			"reserve": reserve = float(value)
+			"harvestersPerRefinery": harvesters_per_refinery = float(value)
+			"maxHarvesters": max_harvesters = int(value)
+			"turrets": turrets = int(value)
+			"maxArmy": max_army = int(value)
+			"income": income = float(value)
+			_: push_warning("AiProfile: unbekannter Schlüssel '%s'" % key)

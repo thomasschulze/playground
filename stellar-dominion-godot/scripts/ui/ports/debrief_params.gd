@@ -10,7 +10,7 @@ const KEY_RATING := "rating"
 const KEY_TIME := "time"
 const KEY_REASON := "reason"
 
-const STAT_KEYS := ["unitsBuilt", "unitsLost", "unitsKilled", "buildingsBuilt", "buildingsLost", "buildingsKilled", "harvested"]
+const STAT_KEYS := PlayerStats.KEYS
 
 var mission_id: int
 var won: bool

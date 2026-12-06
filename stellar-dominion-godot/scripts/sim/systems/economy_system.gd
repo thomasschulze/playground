@@ -46,7 +46,7 @@ func update_power() -> void:
 		else:
 			p.power_used -= power
 		p.storage += float(b.def.get("storage", 0))
-		if b.def.get("special") == "radar":
+		if EntityClass.is_radar(b.def):
 			radar[p.index] = true
 	for p in world.players:
 		p.power_produced = Bits.js_round(p.power_produced)

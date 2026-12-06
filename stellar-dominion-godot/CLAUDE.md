@@ -37,6 +37,11 @@ scenes ──► game ──► input ──► ports          ports  = Schnitts
    └──► ports, common, widgets, input       scenes kennt alle
 ```
 
+Auch `scripts/sim` hat eine azyklische Ordnung seiner Unterordner (`SIM_PACKAGES` im Architekturtest, samt Vollständigkeits-/Zyklentest):
+`core`, `entities` sind Blätter; `map` ► `core`; `path` ► `core`, `map`; `systems` ► `core`, `entities`; `commands`, `ai` ► `systems` (+ `core`, `entities`);
+`setup` ► alles bis auf `commands`. Die Wurzel (`Sim`, `SimView`, `SimulationApi`, `SimWorld`) steht darüber; einzige Rückkante ist bewusst `SimWorld`
+(Aggregatwurzel: hält Karte, Entities und Systeme, die ihrerseits die Welt bekommen; `SIM_HUB_CLASSES`) – `Sim`/`SimView`/`SimulationApi` darf kein Unterordner nennen.
+
 `app/dev/` (ShotDirector, Beispieldaten der Nachbesprechung) ist per `exclude_filter` aus allen Exporten ausgeschlossen; `Boot` lädt es nur dynamisch über den Pfad, wenn es existiert (`--shot`, `--scene=debrief`). Kein anderes Skript benennt `ShotDirector` (Test).
 
 `gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
@@ -175,6 +180,22 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   `VoiceAnnouncer(backends, host: VoiceHost)` statt vier Callables: `VoiceHost` (Null-Objekt: `now/volume/on_speak_started/on_speak_ended`), `ServiceVoiceHost` verbindet mit dem `AudioService`; Tests mit `RecordingVoiceHost`.
   Bewusst unverändert: `SpriteBank.vehicle` (Hotpath, Aufruf je Fahrzeug und Bild) und `EffectsSystem.smoke` (siehe „Offene Punkte“).
 
+  **Nacharbeit Paket 5a** (Struktur sim/gfx/audio/Architekturtest, bildgleich: alle 11 Szenen und 14 Zusatzbilder inkl. Spiel-Shots Mission 1/4/6 mit `select:tank` pixelgleich zu `git archive HEAD`; Golden Traces unverändert grün, Soak `--long` grün; 257 Tests):
+  *Typ-Klassifikation (OO-004)*: `EntityClass` (`scripts/data`, statisch, arbeitet auf der Definition statt auf Instanzen: `is_air/is_infantry/is_vehicle/is_beast/is_harvester/is_deployer/is_capturer/is_dropship/is_scripted/is_untargetable`
+  für Einheiten, `is_wall/is_walkable/has_dock/is_repair_pad/is_radar/is_base_anchor` für Gebäude, `move_class`, `MOVE_*`) ersetzt alle `def["move"] == …`/`def.get("wall")`/`def.get("special") == …`-Abfragen in sim, gfx und audio;
+  `Unit._init`/`Building._init` leiten ihre Flags daraus ab (ein Test prüft Gleichheit für alle Typen).
+  *Sichtbarkeit (OO-003)*: `SimView.can_see(player, entity)` ist die einzige Nebelregel (eigene/verbündete immer; Gebäude ab erkundeter MITTE; Einheiten auf sichtbarem Feld, Position auf die Karte geklemmt; Spieler ohne Nebelzustand sieht alles),
+  `SimView.is_marked_on_radar` zusätzlich ohne getauchte feindliche Einheiten. `WorldView._collect_visible`, `Minimap.refresh` (Pixelschleife auf dem Rohlayer bleibt) und `GameController._visible_target` rufen sie.
+  Bewusst vereinheitlichte Randunterschiede (in allen Bildern ohne Pixelwirkung): Minimap prüfte Gebäude an der Ecke statt Mitte, `GameController` behandelte Verbündete wie Gegner, Minimap blendete bei fehlendem Nebelzustand Gegner aus.
+  *Pakete (CA-004)*: `OWNER_ANY` liegt in `Const`; `MapGenerator` wanderte von `sim/map` nach `sim/setup` (löst den Zyklus map↔path); `SimOptions` (Optionsschlüssel, `Sim.OPT_*` bleibt als Alias) löst setup↔Fassade; `SIM_PACKAGES`-Matrix siehe oben.
+  *CA-005*: `SceneManager._go` prüft nicht mehr `SceneFactory.has_scene`; der Builder meldet unbekannte Szenen (`SceneFactory.create`: `push_error` + `null`); `_swap` baut zuerst und räumt die alte Szene erst bei Erfolg ab (sonst bleibt sie stehen).
+  *CA-003*: `TextMetricsPort` (ui/ports: `text_width`, `wrap_text`; Null-Objekt ohne Umbruch), Adapter `PixelFontMetrics` (ui/scenes, gebaut in `GameScene._ports_for`); `GameScreenPorts.text` ersetzt `painter.font.wrap_text` im `MessageLog`.
+  `GameScreenPorts.painter` bleibt nur fürs Zeichnen (Pausenmenü).
+  *OO-007*: `AiProfile.make` liefert eine `AiProfile`-Instanz mit benannten Feldern (`apply_overrides` für die camelCase-Schlüssel des Stellvertreter-Profils), `PlayerStats` (sim/entities; `record_loss/record_kill`, `to_dict()` mit den JS-Schlüsseln für
+  Szenenparameter/Bewertung) ersetzt die 7-Schlüssel-Dictionaries von `SimView.stats` (der Trace-Hash nutzt Statistik nicht).
+  *OO-011/012*: `WorldView._add_layer` statt `_layers[1]/[3]`; tote Kamerahelfer (`Camera.altitude_px`, `tile_to_screen_elevated`, `screen_to_world_px`, `world_px_to_screen`, `ALTITUDE_DRAW_FACTOR`) entfernt, `Camera` rundet über `GfxMath.js_round`;
+  `AlliancePalette` (ui/common) benennt die Rohfarben des Allianzblaus (Galaxie, Missionswahl, Nachbesprechung, Abspann).
+
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
   `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
@@ -208,10 +229,11 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
 **2. Review-Runde (nach 3b)**: 0 kritisch in allen drei Berichten. Behoben: Architekturtest liest Code zeichenweise (`#` in Zeichenketten, Anführungszeichen in Kommentaren), `SimulationApi` ist in ui/app nur in `GameSession` (und app/dev) erlaubt,
 `GameScreenModel.world` ist `SimView`, `ModeContext` bekommt alles im Konstruktor, `WorldView.create` meldet fehlende Geländedateien per `push_error` + `null` (kein `assert`), `CampaignProgress.is_unlocked` ist für unbekannte Ids `false`, Literal im `SoundDirector`, Volumes-Kommentar.
 Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
-- *Clean Architecture*: `GameScreenPorts` hält konkrete `UiPainter`/`PixelFont` (Port für Textmaße fehlt); in `sim` gibt es nicht überwachte Paketzyklen (map↔path, `SimWorld`↔`SimView.OWNER_ANY`) – `SIM_PACKAGES`-Matrix im Architekturtest fehlt; `SceneManager` prüft zusätzlich `SceneFactory.has_scene`.
+- *Clean Architecture*: `GameScreenPorts.painter` ist weiter der konkrete `UiPainter` (Pausenmenü zeichnet damit); `HudView`/`SidebarView` bekommen `UiPainter` direkt und messen über `painter.font` (Zeichnen und Messen liegen dort in denselben Zeilen);
+  die Wurzelklasse `SimWorld` ist als Aggregatwurzel von `SIM_PACKAGES` ausgenommen (Rückkante systems/ai/commands/setup ► `SimWorld` und `SimWorld` ► Systeme bleibt ein Hub-Zyklus; echt auflösen würde Schnittstellen für alle Systeme erfordern).
 - *OO*: `BuildColumn.click_option` ist statisch am `GameController` (Befehls-Dictionaries an ~10 Stellen von Hand gebaut → `UiCommands`-Fabrik); `GameScreenModel` bündelt Aufbau, Lebenszyklus, Eingabebindung, Missionsende und Ereignisweiterleitung (Kandidaten `MissionEndTracker`, `GameEventRouter`, `HudState`);
-  Sichtbarkeitsregel (Nebel) steht dreifach (`WorldView`, `Minimap`, `GameController`; Minimap prüft Gebäude an der Ecke statt Mitte → `SimView.can_see` nur mit Pixel-Vergleich); Typ-Klassifikation ohne Instanz (`def["move"] == "air"` …) an ~13 Stellen; `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
-  Rest-Dictionaries (`SimView.stats`, `AiProfile`); Sidebar-Tooltip schlägt Defs in der UI nach.
+  `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
+  Sidebar-Tooltip schlägt Defs in der UI nach.
 - *API*: `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
   `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
 

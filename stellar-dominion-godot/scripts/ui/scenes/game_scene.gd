@@ -38,6 +38,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 static func _ports_for(scene_services: Services, view_port: WorldViewPort) -> GameScreenPorts:
 	var ports := GameScreenPorts.new(scene_services.painter)
 	ports.take_ports_from(scene_services)
+	ports.text = PixelFontMetrics.new(scene_services.font)
 	ports.world_view = view_port
 	return ports
 

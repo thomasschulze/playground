@@ -42,9 +42,8 @@ static func unit_visual(type: String) -> Dictionary:
 	if _unit_cache.has(type):
 		return _unit_cache[type]
 	var def: Dictionary = UnitDefs.UNITS.get(type, {})
-	var move: String = def.get("move", "")
-	var foot := move == "foot"
-	var air := move == "air"
+	var foot := EntityClass.is_infantry(def)
+	var air := EntityClass.is_air(def)
 	var v := {
 		"drawer": DRAWER_INFANTRY if foot else DRAWER_VEHICLE,
 		"flying": air,
