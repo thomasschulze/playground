@@ -1,11 +1,11 @@
 extends TestCase
 
 
-func _opt(world: SimWorld, item: String) -> Dictionary:
+func _opt(world: SimWorld, item: String) -> BuildOption:
 	for o in world.build_options(0):
-		if o["item"] == item:
+		if o.item == item:
 			return o
-	return {}
+	return null
 
 
 func test_structure_production_and_placement() -> void:
@@ -15,7 +15,7 @@ func test_structure_production_and_placement() -> void:
 	check(world.issue(0, { "type": "build", "item": "power" }), "Kraftwerk")
 	check(not world.issue(0, { "type": "build", "item": "power" }), "nur ein Gebäude gleichzeitig")
 	SimHelpers.run(world, 10.5)
-	check(_opt(world, "power")["ready"], "Kraftwerk fertig")
+	check(_opt(world, "power").ready, "Kraftwerk fertig")
 	check_equal(roundi(world.players[0].credits), 700, "Kosten bezahlt")
 	check(not world.can_place(0, "power", 20, 20), "zu weit von der Basis")
 	check(not world.can_place(0, "power", 5, 5), "überlappt Bauhof")
@@ -49,7 +49,7 @@ func test_unit_queue_power_slowdown_and_cancel() -> void:
 	var spent := 2000.0 - world.players[0].credits
 	check(spent > 10.0 and spent < 60.0, "ohne Strom gebremst (%s)" % spent)
 	world.issue(0, { "type": "cancel", "item": "infantry" })
-	check_equal(_opt(world, "infantry")["queued"], 4, "Warteschlange 4")
+	check_equal(_opt(world, "infantry").queued, 4, "Warteschlange 4")
 	world.add_building("power", 0, 4, 9, true)
 	SimHelpers.run(world, 30)
 	var n := 0
@@ -61,7 +61,7 @@ func test_unit_queue_power_slowdown_and_cancel() -> void:
 	world.issue(0, { "type": "build", "item": "infantry" })
 	SimHelpers.run(world, 2)
 	world.issue(0, { "type": "cancel", "item": "infantry" })
-	if _opt(world, "infantry")["queued"] == 0:
+	if _opt(world, "infantry").queued == 0:
 		check(absf(world.players[0].credits - before) < 1.0, "volle Erstattung")
 
 
@@ -71,7 +71,7 @@ func test_insufficient_funds_pauses() -> void:
 	world.issue(0, { "type": "build", "item": "power" })
 	SimHelpers.run(world, 15)
 	var opt := _opt(world, "power")
-	check(opt["paused"] and not opt["ready"], "pausiert")
+	check(opt.paused and not opt.ready, "pausiert")
 	check(SimHelpers.event_types(world.drain_events()).has("insufficientFunds"), "insufficientFunds")
 
 
@@ -98,13 +98,36 @@ func test_build_options_explain_blockers() -> void:
 	var world := SimHelpers.create_test_world()
 	world.add_building("cyard", 0, 4, 4, true)
 	var tank := _opt(world, "tank")
-	check_equal(tank["prerequisitesMet"], false, "Voraussetzungen")
-	check_equal(tank["missing"], ["factory"], "fehlend")
-	check_equal(tank["canQueue"], false, "nicht baubar")
-	check_equal(tank["blockedBy"], &"prerequisites", "Grund")
-	check_equal(_opt(world, "power")["canQueue"], true, "Kraftwerk baubar")
-	check_equal(_opt(world, "power")["blockedBy"], null, "kein Grund")
+	check_equal(tank.prerequisites_met, false, "Voraussetzungen")
+	check_equal(tank.missing, ["factory"], "fehlend")
+	check_equal(tank.can_queue, false, "nicht baubar")
+	check_equal(tank.blocked_by, &"prerequisites", "Grund")
+	check_equal(_opt(world, "power").can_queue, true, "Kraftwerk baubar")
+	check_equal(_opt(world, "power").blocked_by, &"", "kein Grund")
 	world.issue(0, { "type": "build", "item": "power" })
-	check_equal(_opt(world, "power")["prerequisitesMet"], true, "Voraussetzungen erfüllt")
-	check_equal(_opt(world, "power")["canQueue"], false, "läuft schon")
-	check_equal(_opt(world, "power")["blockedBy"], &"structureInProgress", "Grund Bau läuft")
+	check_equal(_opt(world, "power").prerequisites_met, true, "Voraussetzungen erfüllt")
+	check_equal(_opt(world, "power").can_queue, false, "läuft schon")
+	check_equal(_opt(world, "power").blocked_by, &"structureInProgress", "Grund Bau läuft")
+
+
+func test_build_option_is_typed_snapshot() -> void:
+	var world := SimHelpers.create_test_world(1000.0)
+	world.add_building("cyard", 0, 4, 4, true)
+	var power := _opt(world, "power")
+	check(power is BuildOption, "typisierte Option")
+	check_equal(power.item, "power", "item")
+	check_equal(power.category, Protocol.Category.STRUCTURE, "Kategorie")
+	check(power.is_structure(), "Strukturspalte")
+	check_equal(power.display_name, BuildingDefs.BUILDINGS["power"]["name"], "Anzeigename")
+	check_equal(power.cost, int(BuildingDefs.BUILDINGS["power"]["cost"]), "Kosten")
+	check(power.prerequisites_met and power.missing.is_empty() and power.can_queue, "baubar")
+	check_equal(power.blocked_by, &"", "nicht blockiert")
+	check(not power.is_queued() and not power.ready and not power.paused, "nichts in der Schlange")
+	world.issue(0, { "type": "build", "item": "power" })
+	var running := _opt(world, "power")
+	check(running.is_queued(), "eingereiht")
+	check(running != power and not power.is_queued(), "Momentaufnahme: alte Option bleibt unverändert")
+	var tank := _opt(world, "tank")
+	check(not tank.is_structure(), "Einheit")
+	check_equal(tank.category, Protocol.Category.VEHICLE, "Fahrzeugkategorie")
+	check_equal(tank.blocked_by, Protocol.BlockedBy.PREREQUISITES, "Voraussetzungen fehlen")

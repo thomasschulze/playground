@@ -114,7 +114,7 @@ func add_building(type: String, owner: int, tx: int, ty: int, complete: bool = f
 	var b := Building.new(next_id, type, owner, tx, ty)
 	next_id += 1
 	b.build_progress = 1.0 if complete else 0.0
-	var walkable := 1 if b.def.get("walkable", false) else 0
+	var walkable := 1 if b.is_walkable else 0
 	for i in b.tiles(map.w):
 		map.building_at[i] = b.id
 		map.walkable_building[i] = walkable
@@ -143,12 +143,12 @@ func throttle(key: String, seconds: float) -> bool:
 	return true
 
 
-func are_enemies(a: int, b: int) -> bool:
-	if a == b:
+func are_enemies(owner_a: int, owner_b: int) -> bool:
+	if owner_a == owner_b:
 		return false
-	if a == Const.NEUTRAL or b == Const.NEUTRAL:
+	if owner_a == Const.NEUTRAL or owner_b == Const.NEUTRAL:
 		return true
-	return players[a].team != players[b].team
+	return players[owner_a].team != players[owner_b].team
 
 
 func income_multiplier(owner: int) -> float:
@@ -178,7 +178,7 @@ func base_center(owner: int) -> Vector2:
 			continue
 		if b.def.get("produces") == "structure" or b.def.get("hq", false):
 			return Vector2(b.x, b.y)
-		if any == null and not b.def.get("wall", false):
+		if any == null and not b.is_wall:
 			any = b
 	if any != null:
 		return Vector2(any.x, any.y)
@@ -187,7 +187,8 @@ func base_center(owner: int) -> Vector2:
 
 
 ## Der einzige Entfernungspfad: markiert die Entity als tot und räumt alle Raster und Registrierungen auf.
-## Ereignisse und Statistik sind Sache des Aufrufers (despawn / kill_entity / consume_unit).
+## Ereignisse und Statistik sind Sache des Aufrufers: ohne Ereignisse entfernen (verkauft, entfaltet, verbraucht,
+## abgeflogen) = direkt `remove_entity`; mit Ereignissen `destroy` / `Damage.kill_entity` / `consume_unit`.
 func remove_entity(e: Entity) -> void:
 	if e.dead:
 		return
@@ -205,14 +206,9 @@ func remove_entity(e: Entity) -> void:
 		if map.building_at[i] == b.id:
 			map.building_at[i] = 0
 			map.walkable_building[i] = 0
-	if b.def.has("dock"):
+	if b.is_dock:
 		harvesting.on_refinery_removed(b.id)
 	structures_changed()
-
-
-## Entfernt eine Entity ohne Zerstörungsereignisse (verkauft, entfaltet, verbraucht, abgeflogen).
-func despawn(e: Entity) -> void:
-	remove_entity(e)
 
 
 ## Zerstört eine Entity mit allen Ereignissen (kein Killer).
@@ -324,14 +320,14 @@ func pick(x: float, y: float) -> Entity:
 
 
 ## Einheiten (eines `owner`, falls >= 0 angegeben), deren sichtbare Position im Rechteck liegt.
-func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = -2) -> Array[Unit]:
+func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = SimView.OWNER_ANY) -> Array[Unit]:
 	var ax := minf(x0, x1)
 	var bx := maxf(x0, x1)
 	var ay := minf(y0, y1)
 	var by := maxf(y0, y1)
 	var out: Array[Unit] = []
 	for u in units:
-		if u.dead or u.is_dropship or (owner != -2 and u.owner != owner):
+		if u.dead or u.is_dropship or (owner != SimView.OWNER_ANY and u.owner != owner):
 			continue
 		var vy := u.y - u.z * Const.ALTITUDE_DRAW_FACTOR
 		if u.x >= ax and u.x <= bx and vy >= ay and vy <= by:
@@ -343,7 +339,7 @@ func can_place(player: int, item: String, tx: int, ty: int) -> bool:
 	return production.can_place(player, item, tx, ty)
 
 
-func build_options(player: int) -> Array[Dictionary]:
+func build_options(player: int) -> Array[BuildOption]:
 	return production.build_options(player)
 
 

@@ -2,7 +2,7 @@ class_name ModeContext
 extends RefCounted
 ## Gemeinsame Abhängigkeiten der Interaktionsmodi (JS: `ModeContext`).
 
-var world: SimulationApi
+var world: SimView
 var player: int
 var selection: Selection
 var audio: UiAudioPort

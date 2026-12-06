@@ -5,7 +5,7 @@ extends RefCounted
 
 const REFRESH := 0.25
 
-var _world: SimulationApi
+var _world: SimView
 var _base: Image
 var _image: Image
 var _texture: ImageTexture
@@ -18,7 +18,7 @@ var _noise_texture: ImageTexture
 var _noise_seed := 7
 
 
-func _init(world: SimulationApi, base_colors: Image, crystal_key: String) -> void:
+func _init(world: SimView, base_colors: Image, crystal_key: String) -> void:
 	_world = world
 	_base = base_colors
 	var map := world.map

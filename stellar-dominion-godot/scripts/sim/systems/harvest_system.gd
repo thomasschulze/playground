@@ -281,7 +281,7 @@ func _nearest_refinery(u: Unit) -> Building:
 	var best: Building = null
 	var best_d := INF
 	for b in world.buildings:
-		if b.dead or b.owner != u.owner or not b.def.has("dock") or not b.complete():
+		if b.dead or b.owner != u.owner or not b.is_dock or not b.complete():
 			continue
 		var d := Geometry.distance(b.x, b.y, u.x, u.y)
 		if d < best_d:

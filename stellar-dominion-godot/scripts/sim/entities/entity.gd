@@ -7,9 +7,11 @@ extends RefCounted
 var id: int
 var type: String
 var owner: int
-## `&"unit"` oder `&"building"`
-var kind: StringName
+## Gebäude (sonst Einheit): das einzige Klassifikationsfeld; `Building._init` setzt es auf true, `Unit._init` auf false.
 var is_building: bool
+## `&"unit"` oder `&"building"` (abgeleitet aus `is_building`, nur für Ereignis-Dictionaries und Anzeige).
+var kind: StringName:
+	get: return &"building" if is_building else &"unit"
 var x: float
 var y: float
 var z: float = 0.0

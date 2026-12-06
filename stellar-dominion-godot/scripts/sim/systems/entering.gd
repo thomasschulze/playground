@@ -13,9 +13,9 @@ static func enter_action(world: SimWorld, unit: Entity, target: Entity) -> Strin
 		return &""
 	var u := unit as Unit
 	var own := target.owner == u.owner
-	if u.is_harvester and own and target.def.has("dock"):
+	if u.is_harvester and own and (target as Building).is_dock:
 		return DOCK
-	if u.is_vehicle and own and target.def.get("special") == "repair":
+	if u.is_vehicle and own and (target as Building).is_repair_pad:
 		return REPAIR
 	if u.def.get("special") == "capture" and world.are_enemies(u.owner, target.owner):
 		return CAPTURE

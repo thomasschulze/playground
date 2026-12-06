@@ -107,10 +107,10 @@ func queue_of(player_index: int, category: StringName) -> Dictionary:
 	return { "items": q.items.duplicate(), "spent": q.spent, "ready": q.ready, "paused": q.paused }
 
 
-## Seitenleistenmodell, siehe CONTRACT.md `buildOptions`.
-func build_options(player_index: int) -> Array[Dictionary]:
+## Seitenleistenmodell (siehe CONTRACT_GODOT.md `build_options`): ein `BuildOption` je erlaubtem Eintrag.
+func build_options(player_index: int) -> Array[BuildOption]:
 	var player := world.players[player_index]
-	var out: Array[Dictionary] = []
+	var out: Array[BuildOption] = []
 	var items: Array = BuildingDefs.BUILDINGS.keys() + UnitDefs.UNITS.keys()
 	for item: String in items:
 		if not is_allowed(player_index, item):
@@ -118,27 +118,21 @@ func build_options(player_index: int) -> Array[Dictionary]:
 		var def := item_def(item)
 		var category := category_of(item)
 		var q: ProductionQueue = player.queues[category]
-		var missing := missing_structures(player_index, item)
-		var blocked := blocked_by(player_index, item)
-		var queued := 0
+		var o := BuildOption.new(item, category)
+		o.display_name = def["name"]
+		o.cost = int(def["cost"])
+		o.missing = missing_structures(player_index, item)
+		o.prerequisites_met = o.missing.is_empty()
+		o.blocked_by = blocked_by(player_index, item)
+		o.can_queue = o.blocked_by == &""
 		for x in q.items:
 			if x == item:
-				queued += 1
+				o.queued += 1
 		var current := q.items.size() > 0 and q.items[0] == item
-		out.append({
-			"item": item,
-			"category": category,
-			"name": def["name"],
-			"cost": def["cost"],
-			"prerequisitesMet": missing.is_empty(),
-			"missing": missing,
-			"canQueue": blocked == &"",
-			"blockedBy": null if blocked == &"" else blocked,
-			"queued": queued,
-			"progress": minf(1.0, q.spent / float(def["cost"])) if current else 0.0,
-			"ready": category == Protocol.Category.STRUCTURE and current and q.ready,
-			"paused": current and q.paused,
-		})
+		o.progress = minf(1.0, q.spent / float(def["cost"])) if current else 0.0
+		o.ready = category == Protocol.Category.STRUCTURE and current and q.ready
+		o.paused = current and q.paused
+		out.append(o)
 	return out
 
 
@@ -159,7 +153,7 @@ func can_place(player_index: int, item: String, tx: int, ty: int) -> bool:
 	for b in world.buildings:
 		if b.dead or b.owner != player_index:
 			continue
-		if b.def.get("wall", false) and not is_wall:
+		if b.is_wall and not is_wall:
 			continue
 		var gap_x := maxi(maxi(b.tx - (tx + w), tx - (b.tx + b.w)), 0)
 		var gap_y := maxi(maxi(b.ty - (ty + h), ty - (b.ty + b.h)), 0)

@@ -1,10 +1,10 @@
 extends TestCase
 ## Port von test/orderResolver.test.js. Die Regelabfragen der Sim (can_attack/can_enter/can_deploy) werden durch eine
-## Ableitung von SimulationApi überschrieben, so wie das JS-Original eine Attrappe der Sim-API benutzt.
+## Ableitung von SimView überschrieben, so wie das JS-Original eine Attrappe der Sim-API benutzt.
 
 
 class FakeApi:
-	extends SimulationApi
+	extends SimView
 	var attackable: Callable = func(_u: int, _t: int) -> bool: return true
 	var deployable := true
 	var enterable: Callable = func(_u: int, _t: int) -> bool: return true

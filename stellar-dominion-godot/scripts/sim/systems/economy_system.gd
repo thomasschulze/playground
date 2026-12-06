@@ -80,7 +80,7 @@ func _repair_structures(dt: float) -> void:
 func _service_pads(dt: float) -> void:
 	var map := world.map
 	for b in world.buildings:
-		if b.dead or b.def.get("special") != "repair" or not b.complete():
+		if b.dead or not b.is_repair_pad or not b.complete():
 			continue
 		b.producing = false
 		if not b.powered:

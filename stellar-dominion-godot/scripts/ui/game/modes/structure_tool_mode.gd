@@ -16,7 +16,7 @@ func mode_name() -> StringName:
 
 
 func _valid(target: Entity) -> bool:
-	if target == null or not OrderResolver.is_building(target) or target.owner != ctx.player:
+	if target == null or not target.is_building or target.owner != ctx.player:
 		return false
 	return tool == &"sell" or target.hp < target.max_hp
 

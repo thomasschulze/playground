@@ -17,7 +17,7 @@ func cursor(hover: HoverInfo) -> StringName:
 
 func click(hover: HoverInfo) -> void:
 	var t := hover.target
-	if hover.shift and t != null and t.owner == ctx.player and not OrderResolver.is_building(t):
+	if hover.shift and t != null and t.owner == ctx.player and not t.is_building:
 		ctx.selection.toggle(t.id)
 		ctx.audio.ui_select()
 		return

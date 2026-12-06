@@ -95,7 +95,7 @@ func _step_ship(u: Unit, b: ShipState, dt: float) -> void:
 				b.phase = &"depart"
 		&"depart":
 			if _fly_to(u, b.exit_x, b.exit_y, dt):
-				world.despawn(u)
+				world.remove_entity(u)
 		_:
 			b.phase = &"depart"
 

@@ -25,7 +25,7 @@ func update() -> void:
 	# dasselbe Seitenleistenmodell wie beim Menschen (Reihenfolge/Fortschritt der Warteschlange aus queue_of)
 	options = {}
 	for o in world.build_options(player):
-		options[o["item"]] = o
+		options[o.item] = o
 	var q := world.production.queue_of(player, Protocol.Category.STRUCTURE)
 	if q["ready"]:
 		_place_ready((q["items"] as Array)[0])
@@ -55,7 +55,7 @@ func _can_build(item: String) -> bool:
 
 ## Erlaubt durch die Mission-Techliste und alle Strukturvoraussetzungen stehen.
 func _is_available(item: String) -> bool:
-	return options.has(item) and options[item]["prerequisitesMet"]
+	return options.has(item) and (options[item] as BuildOption).prerequisites_met
 
 
 func _choose_next() -> String:

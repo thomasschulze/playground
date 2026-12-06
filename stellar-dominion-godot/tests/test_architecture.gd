@@ -3,7 +3,7 @@ extends TestCase
 ## Geprüft wird über die `class_name`-Verwendung in den Skripten; Kommentare und Strings zählen nicht.
 
 const ROOT := "res://scripts"
-## Erlaubte Abhängigkeiten je Schicht (außer sich selbst). gfx liest das Read-Model (Entities, GameMap, SimulationApi);
+## Erlaubte Abhängigkeiten je Schicht (außer sich selbst). gfx liest das Read-Model (Entities, GameMap, SimView);
 ## Sim-Internes bleibt für gfx/ui/app gesperrt (test_ui_and_app_reach_sim_only_through_api).
 const ALLOWED := {
 	"data": [],
@@ -13,7 +13,7 @@ const ALLOWED := {
 	"ui": ["data", "sim", "gfx"],
 	"app": ["data", "sim", "gfx", "audio", "ui"],
 }
-## Für ui/app tabu: alles Sim-Interne. Erlaubt bleiben SimulationApi, Sim und die Read-Model-Typen.
+## Für ui/app tabu: alles Sim-Interne. Erlaubt bleiben SimView, SimulationApi, Sim und die Read-Model-Typen.
 const SIM_INTERNAL_DIRS := ["systems", "ai", "commands", "setup", "core", "path"]
 const FORBIDDEN_IN_SIM := ["randf(", "randi(", "randf_range(", "randi_range(", "randomize(", "Time.get_", "OS.", "Engine.",
 	"FileAccess", "DirAccess", "get_tree", "extends Node", "print(", "preload(", "load("]
@@ -21,6 +21,9 @@ const FORBIDDEN_IN_SIM := ["randf(", "randi(", "randf_range(", "randi_range(", "
 const FORBIDDEN_IN_READERS := [".step(", ".issue(", ".drain_events("]
 ## Der Autoload `App` und der Startknoten sind nur der app-Schicht bekannt.
 const APP_ONLY_IDENTIFIERS := ["App", "Boot"]
+## gfx und audio sehen die Sim nur lesend: `SimView` ja, `SimulationApi` (Takt/Befehle/Ereignisse) nie.
+## (`ShotDirector` und `GameSession` liegen in app/ui und treiben die Sim; sie sind nicht betroffen.)
+const SIM_CONTROL_TYPES := ["SimulationApi"]
 
 
 func _scripts(dir: String) -> Array[String]:
@@ -115,6 +118,14 @@ func test_readers_do_not_drive_the_sim() -> void:
 			for token: String in FORBIDDEN_IN_READERS:
 				# ShotDirector lebt in app; hier nur gfx/audio. `world.step` etc. wären ein Eingriff in die Sim.
 				check(not code.contains(token), "%s (Schicht %s) ruft %s auf" % [path, layer, token])
+
+
+func test_gfx_and_audio_see_only_the_read_view() -> void:
+	for layer in ["gfx", "audio"]:
+		for path in _scripts(ROOT.path_join(layer)):
+			var code := _code(path)
+			for cls: String in SIM_CONTROL_TYPES:
+				check(not _uses(code, cls), "%s (Schicht %s) benutzt %s statt SimView" % [path, layer, cls])
 
 
 func test_app_singletons_are_only_used_in_app() -> void:

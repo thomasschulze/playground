@@ -129,22 +129,22 @@ func test_deploy_build_and_place_power_plant() -> void:
 	var options := model.world.build_options(PLAYER)
 	var first := ""
 	for o in options:
-		if o["category"] == Protocol.Category.STRUCTURE and bool(o["prerequisitesMet"]):
-			first = String(o["item"])
+		if o.is_structure() and o.prerequisites_met:
+			first = o.item
 			break
 	check_equal(first, "power", "erstes Gebäude-Symbol ist das Kraftwerk")
-	check_equal(String(model.sidebar.columns[0].options[0]["item"]), "power", "Seitenleiste zeigt es an erster Stelle")
+	check_equal(model.sidebar.columns[0].options[0].item, "power", "Seitenleiste zeigt es an erster Stelle")
 	_click_rect(h, _first_structure_icon(model))
 	var building := false
 	for o in model.world.build_options(PLAYER):
-		if o["item"] == "power" and (int(o["queued"]) > 0 or bool(o["ready"])):
+		if o.item == "power" and (o.is_queued() or o.ready):
 			building = true
 	check(building, "Linksklick reiht den Bau ein")
 	model.fast_forward(60 * 12)
 	h.frames(2)
 	var ready := false
 	for o in model.world.build_options(PLAYER):
-		ready = ready or (o["item"] == "power" and bool(o["ready"]))
+		ready = ready or (o.item == "power" and o.ready)
 	check(ready, "Kraftwerk fertig")
 	_click_rect(h, _first_structure_icon(model))
 	check_equal(model.controller.mode_name(), &"place", "Klick auf das fertige Gebäude startet das Platzieren")

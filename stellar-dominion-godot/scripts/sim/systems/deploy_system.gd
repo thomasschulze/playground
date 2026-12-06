@@ -45,7 +45,7 @@ func can_deploy_at(u: Unit, tile: int) -> bool:
 
 ## Könnte sich eine entfaltbare Einheit an ihrer Position entfalten?
 func can_deploy(u: Unit) -> bool:
-	return u != null and u.def.get("special") == "deploy" and can_deploy_at(u, world.map.tile_index_at(u.x, u.y))
+	return u != null and u.is_deployer and can_deploy_at(u, world.map.tile_index_at(u.x, u.y))
 
 
 ## Eigene Bodeneinheiten auf (oder auf dem Weg in) den künftigen Fußabdruck.
@@ -90,7 +90,7 @@ func deploy(player: int, id: int, attempt: int = 0) -> bool:
 	if e == null or e.dead or e.is_building:
 		return false
 	var u := e as Unit
-	if u.owner != player or u.def.get("special") != "deploy":
+	if u.owner != player or not u.is_deployer:
 		return false
 	if u.next_tile >= 0 or u.nav != null:
 		Navigation.halt_nav(u)
@@ -115,7 +115,7 @@ func deploy(player: int, id: int, attempt: int = 0) -> bool:
 		u.order = o2
 		return true
 	var f := footprint(u)
-	world.despawn(u)
+	world.remove_entity(u)
 	var b := world.add_building(u.def["deploysTo"], player, f.x, f.y, false)
 	world.emit(Protocol.Event.DEPLOYED, { "owner": player, "id": b.id, "x": b.x, "y": b.y })
 	return true

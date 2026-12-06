@@ -25,9 +25,9 @@ func update() -> void:
 			harvesters += 1
 		elif u.armed:
 			army += 1
-	var options := {}
+	var options: Dictionary = {}  # Item → BuildOption
 	for o in world.build_options(player):
-		options[o["item"]] = o
+		options[o.item] = o
 	var vq := prod.queue_of(player, Protocol.Category.VEHICLE)
 	var vitems: Array = vq["items"]
 	var refineries := world.count_buildings(player, "refinery", true)
@@ -36,8 +36,8 @@ func update() -> void:
 	for i in vitems:
 		if i == "harvester":
 			queued_harvesters += 1
-	var har_opt: Dictionary = options.get("harvester", {})
-	if harvesters + queued_harvesters < maxi(wanted, 1 if refineries > 0 else 0) and har_opt.get("prerequisitesMet", false):
+	var har_opt: BuildOption = options.get("harvester")
+	if harvesters + queued_harvesters < maxi(wanted, 1 if refineries > 0 else 0) and har_opt != null and har_opt.prerequisites_met:
 		if harvesters == 0 and vitems.size() > 0 and vitems[0] != "harvester":
 			# gar kein Einkommen: Ernter an die Spitze
 			for item: String in vitems.duplicate():
@@ -53,8 +53,8 @@ func update() -> void:
 			continue
 		var choices: Array = []
 		for item: String in AiProfile.UNIT_WEIGHTS:
-			var o: Dictionary = options.get(item, {})
-			if not o.is_empty() and o["category"] == category and o["canQueue"]:
+			var o: BuildOption = options.get(item)
+			if o != null and o.category == category and o.can_queue:
 				choices.append([item, AiProfile.UNIT_WEIGHTS[item]])
 		var pick: Variant = world.rng.weighted(choices)
 		if pick != null:

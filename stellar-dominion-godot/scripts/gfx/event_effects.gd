@@ -6,12 +6,12 @@ extends RefCounted
 const TILE := Const.TILE
 
 var _fx: EffectsSystem
-var _world: SimulationApi
+var _world: SimView
 var _time := 0.0
 var _pending: Array[Dictionary] = []
 
 
-func _init(effects: EffectsSystem, world: SimulationApi) -> void:
+func _init(effects: EffectsSystem, world: SimView) -> void:
 	_fx = effects
 	_world = world
 

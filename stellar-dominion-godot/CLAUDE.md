@@ -23,12 +23,14 @@ laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“.
 ## Schichten (wie `CONTRACT.md` des JS-Projekts)
 
 ```
-app ──► ui ──► gfx ──► sim (nur Read-Model: SimulationApi, Entities, GameMap) ──► data
- │       └──► sim                    ui/app erreichen sim NUR über SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
+app ──► ui ──► gfx ──► sim (nur Read-Model: SimView, Entities, BuildOption, GameMap) ──► data
+ │       └──► sim                    ui/app erreichen sim NUR über SimView/SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
  └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über den Port `UiAudioPort` (Adapter in app)
 ```
 
-`gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**`: kein `Node`,
+`gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
+(`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von GameSession/GameScreenModel/ShotDirector/Tests); die UI gibt Befehle
+nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**`: kein `Node`,
 `Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload`. Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat).
 
 ## Port-Regeln Simulation (Determinismus)
@@ -106,18 +108,22 @@ app ──► ui ──► gfx ──► sim (nur Read-Model: SimulationApi, Ent
   **Abschluss-Review** (`arxitect:architecture-review`, drei Reviewer): 0 kritische Befunde; Schichtgrenzen halten auch gegen eine Prüfung über die Textsuche hinaus.
   Formal CHANGES_REQUESTED wegen der Warnungsschwelle (4 + 4 + 11). Behoben: Architekturtest gehärtet (ui ↛ audio, gfx/audio ↛ Sim-Steuerung, Autoload nur in app,
   Ordnerregel, strengere Sim-Reinheit), veraltete Kommentare, `GameSession.sim_time` aus der Sim-Uhr, `SimulationApi.OWNER_ANY`.
+  **Nacharbeit Paket 1** (alles hash-neutral, Traces unverändert): `SimView` (lesend) / `SimulationApi extends SimView` (CA-001); typisierte `BuildOption` statt
+  Dictionaries (OO-003); `is_building` als einziges Klassifikationsfeld, Flags `Building.is_wall/is_walkable/is_dock/is_repair_pad`, `Unit.is_deployer` statt
+  wiederholter `def.get(...)`-Abfragen (OO-004); `StableSort.by_key` statt dreifachem decorated sort (OO-014); `sim_facade.gd` → `sim.gd`, `despawn` entfernt,
+  `Sim.OPT_*` mit Warnung bei unbekannten Optionen; `BuildColumn.click_option` nimmt `issue` als Callable (ein Befehlsweg).
 
 ## Offene Punkte
 
 Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
 - **UI-Pakete**: Ports (`UiAudioPort`, `SettingsPort`, `ProgressPort`, `SceneNavigator`, `SceneNames`, `InputState`) liegen in `ui/game`/`ui/scenes` und erzeugen Paketzyklen
   innerhalb von `ui`; Zielbild: Unterpaket `ui/ports`. `Services` ist eine Sammeltasche (Service-Locator), `GameScreenModel` braucht echte Assets und eine echte Sim.
-- **`SimulationApi`** ist ein einziges Interface mit lebenden Objekten (nur per Konvention schreibgeschützt); Zielbild: lesende `SimView`-Basis für gfx. `BuildColumn` ruft `sim.issue` direkt.
-- **Typisierung**: `build_options`, Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
+- **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
+- **Typisierung**: Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
   (Enums/kleine Klassen wären sicherer); `align`/`style`/`state` in `PixelFont`/`UiPainter` sind Strings.
 - **Aufteilung**: `WorldView` (584 Zeilen) bündelt Laden, Culling, Sortierung und Zeichnen; `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen);
-  `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang; Entity-Klassifikation (`is_building`, `kind`, `wall`) ist an vielen Stellen dupliziert (Flags in `Building` fehlen).
-- **Benennung**: `team` (Farbe) vs. `PlayerState.team` (Bündnis) in gfx; `started()`/`complete()` ohne Prädikatsnamen; Dateinamen `sim_facade.gd`/`director.gd`/`voice.gd` ≠ Klassennamen.
+  `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang.
+- **Benennung**: `team` (Farbe) vs. `PlayerState.team` (Bündnis) in gfx; `started()`/`complete()` ohne Prädikatsnamen; Dateinamen `director.gd`/`voice.gd` ≠ Klassennamen.
 - **Stiller Fehlschlag**: unbekannte Sprite-/SFX-/Ansage-Schlüssel liefern `null`/`false` ohne Meldung.
 - `ShotDirector` und `App.scene_params` (Demo-Daten) liegen im ausgelieferten app-Paket; besser unter `tools/` und per Export-Filter ausgeschlossen.
 

@@ -89,15 +89,8 @@ func _assign_group_destinations(units: Array[Unit], x: float, y: float, order_ty
 	for u in units:
 		group[u.id] = true
 	# nach Abstand zum Ziel sortieren, stabil
-	var decorated: Array = []
-	for k in ground.size():
-		var u := ground[k]
-		var dx := u.x - x
-		var dy := u.y - y
-		decorated.append([sqrt(dx * dx + dy * dy), k, u])
-	decorated.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-	for entry: Array in decorated:
-		var u: Unit = entry[2]
+	var by_distance := StableSort.by_key(ground, func(g: Unit) -> float: return sqrt((g.x - x) * (g.x - x) + (g.y - y) * (g.y - y)))
+	for u: Unit in by_distance:
 		var comp := pf.component_of(u.move_class, u.tile if u.tile >= 0 else map.tile_index_at(u.x, u.y))
 		var chosen := -1
 		for ci in cand_i:
@@ -222,7 +215,7 @@ func _sell(player: int, id: int) -> bool:
 	var refund := Bits.js_round(float(b.def["cost"]) * Const.SELL_REFUND * (b.hp / b.max_hp) * factor)
 	world.players[player].credits += refund
 	world.emit(Protocol.Event.SOLD, { "owner": player, "entityType": b.type, "tx": b.tx, "ty": b.ty, "w": b.w, "h": b.h })
-	world.despawn(b)
+	world.remove_entity(b)
 	return true
 
 

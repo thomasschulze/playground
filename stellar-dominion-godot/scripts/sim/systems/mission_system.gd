@@ -51,14 +51,7 @@ func _find_objective(type: String) -> Dictionary:
 
 ## Stabil nach `at` aufsteigend sortierte Kopie.
 static func _sorted_by_at(list: Array) -> Array:
-	var decorated: Array = []
-	for i in list.size():
-		decorated.append([float(list[i]["at"]), i, list[i]])
-	decorated.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
-	var out: Array = []
-	for d: Array in decorated:
-		out.append(d[2])
-	return out
+	return StableSort.by_key(list, func(entry: Dictionary) -> float: return float(entry["at"]))
 
 
 ## Merkt Ereignistypen für Hinweis-Auslöser (nur Ereignisse des menschlichen Spielers zählen).
@@ -151,7 +144,7 @@ func _check_defeats() -> void:
 			continue
 		var structures := 0
 		for b in world.buildings:
-			if not b.dead and b.owner == p.index and not b.def.get("wall", false):
+			if not b.dead and b.owner == p.index and not b.is_wall:
 				structures += 1
 		if structures > 0:
 			continue
@@ -159,7 +152,7 @@ func _check_defeats() -> void:
 		for u in world.units:
 			if u.dead or u.owner != p.index or u.is_scripted:
 				continue
-			if p.is_human or u.armed or u.def.get("special") == "deploy":
+			if p.is_human or u.armed or u.is_deployer:
 				units += 1
 		if units > 0 or world.dropships.pending_cargo(p.index) > 0:
 			continue

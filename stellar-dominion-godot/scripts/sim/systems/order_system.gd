@@ -233,4 +233,4 @@ func _capture(u: Unit, b: Building) -> void:
 		world.structures_changed()
 	else:
 		Damage.apply_damage(world, b, b.max_hp * 0.3, "he", u, u.owner)
-	world.despawn(u)  # der Techniker wird verbraucht, nicht getötet
+	world.remove_entity(u)  # der Techniker wird verbraucht, nicht getötet

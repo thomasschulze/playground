@@ -16,7 +16,7 @@ class Layer extends Node2D:
 			painter.call(self)
 
 
-var world: SimulationApi
+var world: SimView
 var bank: SpriteBank
 var font: PixelFont
 var minimap: Minimap
@@ -49,7 +49,7 @@ var _wall_tick := -1
 
 
 ## `view_size`: Größe des sichtbaren Spielfelds in Pixeln (Standard 496×360).
-func setup(sim: SimulationApi, sprite_bank: SpriteBank, pixel_font: PixelFont, view_size: Vector2 = Vector2(496, 360)) -> void:
+func setup(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, view_size: Vector2 = Vector2(496, 360)) -> void:
 	world = sim
 	bank = sprite_bank
 	font = pixel_font
@@ -152,7 +152,7 @@ func _wall_mask(b: Building) -> int:
 	if _wall_tick != world.tick:
 		_wall_keys.clear()
 		for o in world.buildings:
-			if BuildingDefs.BUILDINGS[o.type].get("wall", false):
+			if o.is_wall:
 				_wall_keys[o.ty * world.map.w + o.tx] = o.owner
 		_wall_tick = world.tick
 	var m := world.map.w
@@ -212,8 +212,7 @@ func _paint_objects(c: CanvasItem) -> void:
 			var ey := mini(map.h - 1, b.ty + (b.h >> 1))
 			if fog.explored[ey * map.w + ex] == 0:
 				continue
-		var walkable: bool = BuildingDefs.BUILDINGS[b.type].get("walkable", false)
-		_items.append({ "y": float(b.ty * TILE) if walkable else float((b.ty + b.h) * TILE - 1), "e": b, "n": _items.size() })
+		_items.append({ "y": float(b.ty * TILE) if b.is_walkable else float((b.ty + b.h) * TILE - 1), "e": b, "n": _items.size() })
 	for u in world.units:
 		var sx := u.x * TILE - vx
 		var sy := u.y * TILE - vy
@@ -306,13 +305,12 @@ func _draw_crystals(c: CanvasItem, vx: int, vy: int) -> void:
 
 
 func _draw_building(c: CanvasItem, b: Building, vx: int, vy: int) -> void:
-	var def: Dictionary = BuildingDefs.BUILDINGS[b.type]
 	var team := _team(b.owner)
 	var x := float(b.tx * TILE - vx)
 	var y := float(b.ty * TILE - vy)
 	var damaged := b.hp / maxf(b.max_hp, 1.0) < 0.5
 	var spr: AtlasFrame
-	if def.get("wall", false):
+	if b.is_wall:
 		spr = bank.wall(team, _wall_mask(b), damaged)
 	else:
 		spr = bank.building(b.type, team, damaged, b.powered, crystal_key)
@@ -512,8 +510,7 @@ func _draw_building_overlay(c: CanvasItem, b: Building, vx: int, vy: int, select
 	var y := float(b.ty * TILE - vy)
 	var w := b.w * TILE
 	var h := b.h * TILE
-	var def: Dictionary = BuildingDefs.BUILDINGS[b.type]
-	var spr: AtlasFrame = null if def.get("wall", false) else bank.building(b.type, _team(b.owner), false, true, crystal_key)
+	var spr: AtlasFrame = null if b.is_wall else bank.building(b.type, _team(b.owner), false, true, crystal_key)
 	var top := y - spr.oy + 4.0 if spr != null else y - 8.0
 	if selected:
 		draw_brackets(c, x, top, w, y + h - top, Color("#f2f4f0"))

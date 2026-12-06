@@ -6,7 +6,7 @@ extends RefCounted
 
 const PING_TIME := 4.0
 
-var world: SimulationApi
+var world: SimView
 var player: int
 var camera: Camera
 var controller: GameController
@@ -22,8 +22,8 @@ var scroll_buttons: Array[Array] = []
 var shown_credits: float
 ## Alarm-Pings auf dem Radar: `{x, y, t}` in Tiles und Restsekunden
 var pings: Array[Dictionary] = []
-## Bau-Option unter dem Zeiger (leer = keine)
-var hover_option: Dictionary = {}
+## Bau-Option unter dem Zeiger (null = keine)
+var hover_option: BuildOption = null
 var time: float = 0.0
 
 var _audio: UiAudioPort
@@ -32,7 +32,7 @@ var _radar_drag: bool = false
 
 
 ## `open_menu`: `() -> void` öffnet das Spielmenü.
-func _init(sim: SimulationApi, local_player: int, view_camera: Camera, game_controller: GameController, minimap_view: Minimap,
+func _init(sim: SimView, local_player: int, view_camera: Camera, game_controller: GameController, minimap_view: Minimap,
 		ui_audio: UiAudioPort, open_menu: Callable) -> void:
 	world = sim
 	player = local_player
@@ -95,16 +95,16 @@ func update(dt: float) -> void:
 	var options := world.build_options(player)
 	for col in columns:
 		col.set_options(options)
-	if not hover_option.is_empty():
-		hover_option = _find_option(hover_option["item"])
+	if hover_option != null:
+		hover_option = _find_option(hover_option.item)
 
 
-func _find_option(item: String) -> Dictionary:
+func _find_option(item: String) -> BuildOption:
 	for col in columns:
 		for o in col.options:
-			if o["item"] == item:
+			if o.item == item:
 				return o
-	return {}
+	return null
 
 
 ## Liegt die x-Koordinate in der Seitenleiste?
@@ -130,12 +130,12 @@ func handle(ev: Dictionary) -> bool:
 		return true
 	if not contains_x(x):
 		if kind == "pointermove":
-			hover_option = {}
+			hover_option = null
 			widgets.handle(ev)
 		return false
 	if widgets.handle(ev):
 		if kind == "pointermove":
-			hover_option = {}
+			hover_option = null
 		return true
 	match kind:
 		"pointermove":
@@ -159,20 +159,20 @@ func _pointer_down(ev: Dictionary, x: float, y: float) -> void:
 			_radar_scroll(x, y)
 		return
 	var o := _option_at(x, y)
-	if not o.is_empty():
-		BuildColumn.click_option(o, button, world, player, _audio, _place)
+	if o != null:
+		BuildColumn.click_option(o, button, controller.issue, _audio, _place)
 
 
 func _place(item: String) -> void:
 	controller.start_placement(item, func() -> bool: return BuildColumn.structure_ready(world, player, item))
 
 
-func _option_at(x: float, y: float) -> Dictionary:
+func _option_at(x: float, y: float) -> BuildOption:
 	for col in columns:
 		var o := col.hit(x, y)
-		if not o.is_empty():
+		if o != null:
 			return o
-	return {}
+	return null
 
 
 func _radar_scroll(x: float, y: float) -> void:
@@ -187,7 +187,7 @@ func _radar_scroll(x: float, y: float) -> void:
 
 ## Tooltip für das Überfahrene (leer, wenn nichts): `y` (Anker), `title`, `extra` = Liste `{text, color}` (Farbname der UI-Palette).
 func tooltip() -> Dictionary:
-	if hover_option.is_empty():
+	if hover_option == null:
 		var tip := widgets.tooltip()
 		if tip != "" and widgets.hover != null:
 			return { "y": widgets.hover.y, "title": tip, "extra": [] }
@@ -199,7 +199,7 @@ func tooltip() -> Dictionary:
 			break
 	if rect.size == Vector2i.ZERO:
 		return {}
-	var item: String = hover_option["item"]
+	var item := hover_option.item
 	var unit_def: Dictionary = UnitDefs.UNITS.get(item, {})
 	var building_def: Dictionary = BuildingDefs.BUILDINGS.get(item, {})
 	var def: Dictionary = unit_def if not unit_def.is_empty() else building_def
@@ -212,6 +212,6 @@ func tooltip() -> Dictionary:
 	if building_def.has("power") and int(building_def["power"]) != 0:
 		var power := int(building_def["power"])
 		extra.append({ "text": "Energie +%d" % power if power > 0 else "Energiebedarf %d" % -power, "color": "green" if power > 0 else "amberDim" })
-	var hint := "Linksklick: platzieren" if hover_option["ready"] else "Linksklick: bauen  ·  Rechtsklick: abbrechen"
+	var hint := "Linksklick: platzieren" if hover_option.ready else "Linksklick: bauen  ·  Rechtsklick: abbrechen"
 	extra.append({ "text": hint, "color": "grey" })
-	return { "y": rect.position.y, "title": "%s  ·  %d CR" % [hover_option["name"], int(hover_option["cost"])], "extra": extra }
+	return { "y": rect.position.y, "title": "%s  ·  %d CR" % [hover_option.display_name, hover_option.cost], "extra": extra }

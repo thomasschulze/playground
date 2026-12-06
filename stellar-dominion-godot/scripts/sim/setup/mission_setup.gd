@@ -6,9 +6,9 @@ const DIFFICULTY_SEED := { "easy": 11, "normal": 23, "hard": 37 }
 const HUMAN_CREDIT_BONUS := { "easy": 1500, "normal": 0, "hard": -500 }
 
 
-## `def`: Eintrag aus MissionDefs.MISSIONS; `opts`: `{difficulty?: String, aiForHuman?: bool}`.
+## `def`: Eintrag aus MissionDefs.MISSIONS; `opts`: siehe `Sim.OPT_*`.
 static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimWorld:
-	var difficulty: String = opts.get("difficulty", "normal")
+	var difficulty: String = opts.get(Sim.OPT_DIFFICULTY, "normal")
 	var map := MapFactory.build_map(def)
 	var seed_value := Rng.mix_seed(int(def["seed"]), int(DIFFICULTY_SEED.get(difficulty, 1)))
 	var world := SimWorld.new(map, seed_value, difficulty)
@@ -41,7 +41,7 @@ static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimW
 	for k in enemies.size():
 		var e: Dictionary = enemies[k]
 		world.controllers.append(AIController.new(world, k + 1, { "difficulty": difficulty, "aggression": float(e["aggression"]) }))
-	if opts.get("aiForHuman", false):
+	if opts.get(Sim.OPT_AI_FOR_HUMAN, false):
 		# vorsichtiger Stellvertreter für den Menschen: baut auf, verteidigt, greift nur mit großer Streitmacht an
 		var overrides := { "firstWave": 420.0, "waveSize": 10, "waveGrowth": 2, "maxWave": 18, "turrets": 4, "maxArmy": 30 }
 		world.controllers.append(AIController.new(world, 0, { "difficulty": "normal", "aggression": 0.4, "overrides": overrides }))

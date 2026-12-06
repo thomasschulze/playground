@@ -3,7 +3,7 @@ extends RefCounted
 ## Aktuelle Auswahl und Kontrollgruppen des Spielers (Strg+1..9 / 1..9). Hält nur Ids und löst sie bei Bedarf gegen die
 ## Welt auf, damit tote oder eroberte Entities still herausfallen (Port von ui/game/Selection.js).
 
-var world: SimulationApi
+var world: SimView
 var player: int
 ## Ids als Menge (Dictionary id → true, Einfügereihenfolge bleibt erhalten)
 var ids: Dictionary = {}
@@ -11,7 +11,7 @@ var ids: Dictionary = {}
 var groups: Dictionary = {}
 
 
-func _init(sim: SimulationApi, local_player: int) -> void:
+func _init(sim: SimView, local_player: int) -> void:
 	world = sim
 	player = local_player
 
@@ -68,7 +68,7 @@ func live_entities() -> Array[Entity]:
 func own_units() -> Array[Unit]:
 	var out: Array[Unit] = []
 	for e in live_entities():
-		if e.kind == &"unit" and e.owner == player:
+		if not e.is_building and e.owner == player:
 			out.append(e as Unit)
 	return out
 
@@ -76,7 +76,7 @@ func own_units() -> Array[Unit]:
 ## Das einzelne ausgewählte Gebäude, falls die Auswahl genau eines ist.
 func building() -> Building:
 	var list := live_entities()
-	if list.size() == 1 and list[0].kind == &"building":
+	if list.size() == 1 and list[0].is_building:
 		return list[0] as Building
 	return null
 

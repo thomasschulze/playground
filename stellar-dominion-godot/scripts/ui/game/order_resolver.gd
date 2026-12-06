@@ -5,15 +5,6 @@ extends RefCounted
 ## Regeln fragt sie bei der Sim ab (`can_attack`, `can_enter`, `can_deploy`, `are_enemies`), nie bei sich selbst.
 
 
-## Gebäude? (Entities tragen `kind`: `&"unit"` / `&"building"`.)
-static func is_building(e: Entity) -> bool:
-	return e != null and e.kind == &"building"
-
-
-static func _special(e: Entity) -> Variant:
-	return UnitDefs.UNITS.get(e.type, {}).get("special")
-
-
 static func _ids(units: Array[Unit]) -> Array[int]:
 	var ids: Array[int] = []
 	for u in units:
@@ -23,14 +14,14 @@ static func _ids(units: Array[Unit]) -> Array[int]:
 
 ## Kontextbefehl für Linksklick. `units`: ausgewählte eigene Einheiten, `target`: sichtbare Entity unter dem Zeiger
 ## (oder null), `tile`: Zeigerposition in Tile-Koordinaten.
-static func resolve_order(world: SimulationApi, player: int, units: Array[Unit], target: Entity, tile: Vector2) -> ContextOrder:
+static func resolve_order(world: SimView, player: int, units: Array[Unit], target: Entity, tile: Vector2) -> ContextOrder:
 	if units.is_empty():
 		return ContextOrder.select_entity(target) if target != null else ContextOrder.none()
 	var ids := _ids(units)
 
 	if target != null and target.owner == player:
-		if not is_building(target):
-			if units.size() == 1 and units[0].id == target.id and _special(target) == "deploy":
+		if not target.is_building:
+			if units.size() == 1 and units[0].id == target.id and units[0].is_deployer:
 				if world.can_deploy(target.id):
 					return ContextOrder.with_command(&"deploy", { "type": Protocol.Command.DEPLOY, "id": target.id }, &"move")
 				return ContextOrder.none(&"nope")
@@ -42,7 +33,7 @@ static func resolve_order(world: SimulationApi, player: int, units: Array[Unit],
 
 	if target != null and world.are_enemies(player, target.owner):
 		var capture := false
-		if is_building(target):
+		if target.is_building:
 			for u in units:
 				if world.can_enter(u.id, target.id):
 					capture = true
@@ -65,13 +56,13 @@ static func resolve_order(world: SimulationApi, player: int, units: Array[Unit],
 	var has_resource := map.resource[ty * map.w + tx] > 0 and world.is_explored(player, tx, ty)
 	if has_resource:
 		for u in units:
-			if _special(u) == "harvest":
+			if u.is_harvester:
 				return ContextOrder.with_command(&"harvest", { "type": Protocol.Command.HARVEST, "ids": ids, "x": tile.x, "y": tile.y }, &"move")
 	return ContextOrder.with_command(&"move", { "type": Protocol.Command.MOVE, "ids": ids, "x": tile.x, "y": tile.y }, &"move")
 
 
 ## Angriffsbewegung: Bodenklicks werden zu `attackMove`, Feinde wie im Normalfall.
-static func resolve_attack_move(world: SimulationApi, player: int, units: Array[Unit], target: Entity, tile: Vector2) -> ContextOrder:
+static func resolve_attack_move(world: SimView, player: int, units: Array[Unit], target: Entity, tile: Vector2) -> ContextOrder:
 	if units.is_empty():
 		return ContextOrder.none(&"nope")
 	if target != null and world.are_enemies(player, target.owner):

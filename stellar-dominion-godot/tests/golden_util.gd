@@ -51,7 +51,7 @@ static func map_hashes(map: GameMap) -> Dictionary:
 
 
 ## Kanonischer Zustandsstring wie `stateString` in tools/golden/make_traces.mjs.
-static func state_string(w: SimulationApi) -> String:
+static func state_string(w: SimView) -> String:
 	var us: Array[Unit] = []
 	us.assign(w.units)
 	us.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
@@ -72,7 +72,7 @@ static func state_string(w: SimulationApi) -> String:
 
 ## Läuft eine Mission wie make_traces.mjs und liefert `{samples:[{tick,hash,units,buildings}], events, end}`.
 static func run_trace(mission_def: Dictionary, ticks: int, stop_after_samples: int = -1) -> Dictionary:
-	var w := Sim.create_world(mission_def, { "difficulty": "normal", "aiForHuman": true })
+	var w := Sim.create_world(mission_def, { Sim.OPT_DIFFICULTY: "normal", Sim.OPT_AI_FOR_HUMAN: true })
 	var samples: Array = []
 	var events := {}
 	var end: Variant = null

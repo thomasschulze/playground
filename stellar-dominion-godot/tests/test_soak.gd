@@ -19,7 +19,7 @@ func test_ai_vs_ai_soak() -> void:
 	if not OS.get_cmdline_user_args().has("--long"):
 		return
 	for n in range(1, 9):
-		var sim := Sim.create_world(MissionDefs.mission_by_id(n), { "difficulty": "normal", "aiForHuman": true })
+		var sim := Sim.create_world(MissionDefs.mission_by_id(n), { Sim.OPT_DIFFICULTY: "normal", Sim.OPT_AI_FOR_HUMAN: true })
 		var t0 := Time.get_ticks_usec()
 		for i in SOAK_TICKS:
 			sim.step()
@@ -35,7 +35,7 @@ func test_ai_vs_ai_soak() -> void:
 		print("# M%d %s Tick %d, %d Einheiten, %d Gebäude, %.3f ms/Tick" % [n, got[0], sim.tick, got[2], got[3], avg_ms])
 
 
-func _check_invariants(sim: SimulationApi, n: int) -> void:
+func _check_invariants(sim: SimView, n: int) -> void:
 	for u in sim.units:
 		check(is_finite(u.x) and is_finite(u.y), "M%d: endliche Positionen" % n)
 		check(u.hp > 0.0 and u.hp <= u.max_hp + 1e-6, "M%d: hp im Bereich" % n)

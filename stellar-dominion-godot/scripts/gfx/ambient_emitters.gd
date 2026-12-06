@@ -6,13 +6,13 @@ extends RefCounted
 const RATE := 20.0
 
 var _fx: EffectsSystem
-var _world: SimulationApi
+var _world: SimView
 var _bank: SpriteBank
 var _time := 0.0
 var _acc := 0.0
 
 
-func _init(effects: EffectsSystem, world: SimulationApi, bank: SpriteBank) -> void:
+func _init(effects: EffectsSystem, world: SimView, bank: SpriteBank) -> void:
 	_fx = effects
 	_world = world
 	_bank = bank
@@ -66,8 +66,7 @@ func _unit(u: Unit, step: int) -> void:
 
 
 func _building(b: Building, step: int, team: String, crystal_key: String) -> void:
-	var def: Dictionary = BuildingDefs.BUILDINGS.get(b.type, {})
-	if def.is_empty() or def.get("wall", false) or b.build_progress < 1.0:
+	if b.is_wall or b.build_progress < 1.0:
 		return
 	var x := float(b.tx * Const.TILE)
 	var y := float(b.ty * Const.TILE)

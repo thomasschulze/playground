@@ -42,7 +42,7 @@ func update() -> void:
 func _find_intruder() -> Unit:
 	var own: Array[Building] = []
 	for b in world.buildings:
-		if not b.dead and b.owner == player and not b.def.get("wall", false):
+		if not b.dead and b.owner == player and not b.is_wall:
 			own.append(b)
 	if own.is_empty():
 		return null
@@ -93,13 +93,10 @@ func _launch_wave(army: Array[Unit]) -> void:
 	if target == null:
 		return
 	# Welle losschicken, den Rest als Besatzung zu Hause lassen (stabil nach max_hp absteigend)
-	var decorated: Array = []
-	for k in idle.size():
-		decorated.append([idle[k].max_hp, k, idle[k]])
-	decorated.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var by_hp := StableSort.by_key(idle, func(u: Unit) -> float: return u.max_hp, true)
 	var ids: Array = []
-	for k in mini(wave_size, decorated.size()):
-		var u: Unit = decorated[k][2]
+	for k in mini(wave_size, by_hp.size()):
+		var u: Unit = by_hp[k]
 		wave_ids[u.id] = true
 		ids.append(u.id)
 	world.issue(player, { "type": Protocol.Command.ATTACK_MOVE, "ids": ids, "x": target.x, "y": target.y })
@@ -136,7 +133,7 @@ func _choose_target(from: Vector2, nearest_only: bool = false) -> Entity:
 			return harv
 	var structures: Array = []
 	for b in world.buildings:
-		if not b.dead and world.are_enemies(player, b.owner) and not b.def.get("wall", false):
+		if not b.dead and world.are_enemies(player, b.owner) and not b.is_wall:
 			structures.append(b)
 	var s := _nearest(from, structures)
 	if s != null:

@@ -34,7 +34,7 @@ class DragState:
 		return Rect2i(rx, ry, floori(absf(x1 - x0) + 0.5), floori(absf(y1 - y0) + 0.5))
 
 
-var world: SimulationApi
+var world: SimView
 var player: int
 var camera: Camera
 var selection: Selection
@@ -57,9 +57,9 @@ var _time: float = 0.0
 var _edge_dir: String = ""
 
 
-## `issue`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler an die Sim aus.
-func _init(sim: SimulationApi, local_player: int, view_camera: Camera, sel: Selection, ui_audio: UiAudioPort,
-		ui_settings: SettingsPort, input_state: InputState, issue: Callable) -> void:
+## `issue_command`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler an die Sim aus.
+func _init(sim: SimView, local_player: int, view_camera: Camera, sel: Selection, ui_audio: UiAudioPort,
+		ui_settings: SettingsPort, input_state: InputState, issue_command: Callable) -> void:
 	world = sim
 	player = local_player
 	camera = view_camera
@@ -67,16 +67,21 @@ func _init(sim: SimulationApi, local_player: int, view_camera: Camera, sel: Sele
 	audio = ui_audio
 	settings = ui_settings
 	input = input_state
-	_issue = issue
+	_issue = issue_command
 	_mode_context = ModeContext.new()
 	_mode_context.world = sim
 	_mode_context.player = local_player
 	_mode_context.selection = sel
 	_mode_context.audio = ui_audio
-	_mode_context.issue = issue
+	_mode_context.issue = issue_command
 	_mode_context.select_entities = select
 	_mode_context.set_mode = _set_mode
 	mode = NormalMode.new(_mode_context)
+
+
+## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`).
+func issue(command: Dictionary) -> void:
+	_issue.call(command)
 
 
 # ---------------------------------------------------------------- Modi
@@ -112,7 +117,7 @@ func toggle_tool(tool: StringName) -> void:
 func select(entities: Array) -> void:
 	var own: Array[int] = []
 	for e: Entity in entities:
-		if e.owner == player and not OrderResolver.is_building(e):
+		if e.owner == player and not e.is_building:
 			own.append(e.id)
 	if not own.is_empty():
 		selection.set_ids(own)
@@ -186,7 +191,7 @@ func _visible_target(tile: Vector2) -> Entity:
 	var e := world.pick(tile.x, tile.y)
 	if e == null or e.owner == player:
 		return e
-	if OrderResolver.is_building(e):
+	if e.is_building:
 		var b := e as Building
 		return e if world.is_explored(player, b.tx + (b.w >> 1), b.ty + (b.h >> 1)) else null
 	return e if world.is_visible(player, floori(e.x), floori(e.y)) else null
@@ -279,10 +284,10 @@ func _pointer_up(ev: Dictionary) -> bool:
 		var units: Array[Entity] = []
 		var combat: Array[Entity] = []
 		for u in world.units_in_rect(a.x, a.y, b.x, b.y, player):
-			if UnitDefs.UNITS.get(u.type, {}).get("scripted", false) == true:
+			if u.is_scripted:
 				continue
 			units.append(u)
-			if UnitDefs.UNITS.get(u.type, {}).get("special") != "harvest":
+			if not u.is_harvester:
 				combat.append(u)
 		select(combat if not combat.is_empty() else units)
 		return true
@@ -297,7 +302,7 @@ func _double_click(ev: Dictionary) -> bool:
 	if not camera.contains_screen(x, y) or mode.mode_name() != &"normal":
 		return false
 	var t := _visible_target(camera.screen_to_tile(x, y))
-	if t == null or t.owner != player or OrderResolver.is_building(t):
+	if t == null or t.owner != player or t.is_building:
 		return false
 	var a := camera.screen_to_tile(0.0, 0.0)
 	var b := camera.screen_to_tile(Layout.VIEW_W, Layout.VIEW_H)
@@ -339,7 +344,7 @@ func _key(ev: Dictionary) -> bool:
 			return true
 		"KeyD":
 			for u in selection.own_units():
-				if UnitDefs.UNITS.get(u.type, {}).get("special") == "deploy":
+				if u.is_deployer:
 					if world.can_deploy(u.id):
 						_issue.call({ "type": Protocol.Command.DEPLOY, "id": u.id })
 						audio.ui_ack_move()

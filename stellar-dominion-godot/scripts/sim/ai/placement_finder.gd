@@ -22,7 +22,7 @@ func has_margin(tx: int, ty: int, w: int, h: int) -> bool:
 			if id == 0:
 				continue
 			var b := world.get_entity(id)
-			if b != null and not b.def.get("wall", false):
+			if b != null and not (b as Building).is_wall:
 				return false
 	return true
 

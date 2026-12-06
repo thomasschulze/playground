@@ -160,12 +160,12 @@ func test_build_column_options_and_scroll() -> void:
 		c.set_options(opts)
 	check(cols[0].options.size() > 0 and cols[1].options.size() > 0, "beide Spalten gefüllt")
 	for o in cols[0].options:
-		check_equal(o["category"], Protocol.Category.STRUCTURE, "Gebäudespalte")
+		check(o.is_structure(), "Gebäudespalte")
 	for o in cols[1].options:
-		check(o["category"] != Protocol.Category.STRUCTURE, "Einheitenspalte")
+		check(not o.is_structure(), "Einheitenspalte")
 	var seen_locked := false
 	for o in cols[0].options:
-		if not o["prerequisitesMet"]:
+		if not o.prerequisites_met:
 			seen_locked = true
 		else:
 			check(not seen_locked, "verfügbare Einträge zuerst")
@@ -183,9 +183,9 @@ func test_build_column_options_and_scroll() -> void:
 	var x := float(col.rect["x"]) + 5.0
 	var y := float(col.rect["y"]) + 5.0
 	check_equal(col.hit(x, y), col.options[0], "erste Zeile")
-	check(col.hit(x, float(col.rect["y"]) + BuildColumn.ICON_H + 0.5).is_empty(), "Lücke zwischen Zeilen")
-	check(col.hit(float(col.rect["x"]) - 1.0, y).is_empty(), "links daneben")
-	check(col.hit(float(col.rect["x"]) + BuildColumn.ICON_W, y).is_empty(), "rechts daneben")
+	check(col.hit(x, float(col.rect["y"]) + BuildColumn.ICON_H + 0.5) == null, "Lücke zwischen Zeilen")
+	check(col.hit(float(col.rect["x"]) - 1.0, y) == null, "links daneben")
+	check(col.hit(float(col.rect["x"]) + BuildColumn.ICON_W, y) == null, "rechts daneben")
 	check_equal(col.rect_of(col.options[1]), Rect2i(int(col.rect["x"]), int(col.rect["y"]) + int(col.rect["rowH"]), BuildColumn.ICON_W, BuildColumn.ICON_H), "Rechteck der Option")
 
 
@@ -193,41 +193,60 @@ func test_build_column_clicks_issue_commands() -> void:
 	var r := _columns_world()
 	var placed: Array[String] = []
 	var place := func(item: String) -> void: placed.append(item)
+	var issue := func(cmd: Dictionary) -> void: r.api.issue(0, cmd)
 	var power := _option(r, "barracks")
-	check(power["prerequisitesMet"], "Kaserne baubar (Kraftwerk steht)")
-	check_equal(BuildColumn.click_option(power, 0, r.api, 0, r.audio, place), BuildColumn.CLICK_BUILD, "Linksklick baut")
+	check(power.prerequisites_met, "Kaserne baubar (Kraftwerk steht)")
+	check_equal(BuildColumn.click_option(power, 0, issue, r.audio, place), BuildColumn.CLICK_BUILD, "Linksklick baut")
 	check_equal(r.audio.sounds, ["ui_click"], "Klickton")
-	check_equal(int(_option(r, "barracks")["queued"]), 1, "in der Warteschlange")
+	check_equal(_option(r, "barracks").queued, 1, "in der Warteschlange")
 	var queued := _option(r, "barracks")
-	check_equal(BuildColumn.click_option(queued, 2, r.api, 0, r.audio, place), BuildColumn.CLICK_CANCEL, "Rechtsklick bricht ab")
-	check_equal(int(_option(r, "barracks")["queued"]), 0, "abgebrochen")
+	check_equal(BuildColumn.click_option(queued, 2, issue, r.audio, place), BuildColumn.CLICK_CANCEL, "Rechtsklick bricht ab")
+	check_equal(_option(r, "barracks").queued, 0, "abgebrochen")
 	check(r.audio.sounds.has("voice:cancelled"), "Ansage")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 2, r.api, 0, r.audio, place), BuildColumn.CLICK_NONE, "nichts abzubrechen")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 1, r.api, 0, r.audio, place), BuildColumn.CLICK_NONE, "Mitteltaste ohne Wirkung")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), 2, issue, r.audio, place), BuildColumn.CLICK_NONE, "nichts abzubrechen")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), 1, issue, r.audio, place), BuildColumn.CLICK_NONE, "Mitteltaste ohne Wirkung")
 	# Voraussetzungen fehlen
 	var locked := _option(r, "refinery")
-	check_equal(BuildColumn.click_option({ "item": "x", "prerequisitesMet": false, "queued": 0, "ready": false, "canQueue": false }, 0, r.api, 0, r.audio, place), BuildColumn.CLICK_ERROR, "Fehler bei fehlenden Voraussetzungen")
-	check(locked.has("item"), "Option gelesen")
+	check(locked != null, "Option gelesen")
+	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), 0, issue, r.audio, place), BuildColumn.CLICK_ERROR, "Fehler bei fehlenden Voraussetzungen")
 	# fertiges Gebäude: platzieren
-	var ready_option := { "item": "power", "prerequisitesMet": true, "queued": 1, "ready": true, "canQueue": false }
-	check_equal(BuildColumn.click_option(ready_option, 0, r.api, 0, r.audio, place), BuildColumn.CLICK_PLACE, "Platzieren")
+	var ready_option := _fake_option("power", true, 1, true, false)
+	check_equal(BuildColumn.click_option(ready_option, 0, issue, r.audio, place), BuildColumn.CLICK_PLACE, "Platzieren")
 	check_equal(placed, ["power"], "Platzierungs-Callback")
 
 
 func test_build_column_blocked_text() -> void:
-	check_equal(BuildColumn.blocked_text({ "blockedBy": Protocol.BlockedBy.PREREQUISITES, "missing": ["barracks", "power"], "queued": 0 }),
+	var missing: Array[String] = ["barracks", "power"]
+	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.PREREQUISITES, missing, 0)),
 		"Benötigt: Kaserne, Fusionskraftwerk", "fehlende Gebäude")
-	check_equal(BuildColumn.blocked_text({ "blockedBy": Protocol.BlockedBy.QUEUE_FULL, "missing": [], "queued": 0 }), "Bauschleife voll", "Schleife voll")
-	check_equal(BuildColumn.blocked_text({ "blockedBy": Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, "missing": [], "queued": 0 }), "Ein anderes Gebäude ist in Arbeit", "in Arbeit")
-	check_equal(BuildColumn.blocked_text({ "blockedBy": Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, "missing": [], "queued": 1 }), "", "eigener Eintrag: kein Hinweis")
-	check_equal(BuildColumn.blocked_text({ "blockedBy": null, "missing": [], "queued": 0 }), "", "nicht blockiert")
+	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.QUEUE_FULL, [], 0)), "Bauschleife voll", "Schleife voll")
+	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 0)), "Ein anderes Gebäude ist in Arbeit", "in Arbeit")
+	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 1)), "", "eigener Eintrag: kein Hinweis")
+	check_equal(BuildColumn.blocked_text(_blocked_option(&"", [], 0)), "", "nicht blockiert")
 
 
-func _option(r: UiTestRig, item: String) -> Dictionary:
+func _option(r: UiTestRig, item: String) -> BuildOption:
 	for o in r.api.build_options(0):
-		if o["item"] == item:
+		if o.item == item:
 			return o
-	return {}
+	return null
+
+
+func _fake_option(item: String, prerequisites_met: bool, queued: int, ready: bool, can_queue: bool) -> BuildOption:
+	var o := BuildOption.new(item, Protocol.Category.STRUCTURE)
+	o.prerequisites_met = prerequisites_met
+	o.queued = queued
+	o.ready = ready
+	o.can_queue = can_queue
+	return o
+
+
+func _blocked_option(blocked_by: StringName, missing: Array[String], queued: int) -> BuildOption:
+	var o := BuildOption.new("x", Protocol.Category.STRUCTURE)
+	o.blocked_by = blocked_by
+	o.missing = missing
+	o.queued = queued
+	return o
 
 
 func test_structure_ready_query() -> void:

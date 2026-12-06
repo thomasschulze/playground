@@ -24,7 +24,7 @@ func _init(mission_def: Dictionary, difficulty_key: String = "normal", local_pla
 	mission = mission_def
 	player = local_player
 	difficulty = difficulty_key
-	world = existing_world if existing_world != null else Sim.create_world(mission_def, { "difficulty": difficulty_key })
+	world = existing_world if existing_world != null else Sim.create_world(mission_def, { Sim.OPT_DIFFICULTY: difficulty_key })
 
 
 ## Kamera für die Missionskarte, auf die Startzone des Spielers zentriert.

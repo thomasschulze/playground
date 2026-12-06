@@ -39,6 +39,8 @@ var is_infantry: bool
 ## Belegt das Bodenraster (eine Einheit pro Feld)
 var occupies_grid: bool
 var is_harvester: bool
+## Entfaltet sich zu einem Gebäude (MBF)
+var is_deployer: bool
 ## Von einem eigenen System gesteuert (Bestie, Landungsschiff): nie wählbar oder befehlbar
 var is_scripted: bool
 var is_beast: bool
@@ -52,7 +54,6 @@ func _init(unit_id: int, unit_type: String, unit_owner: int, px: float, py: floa
 	id = unit_id
 	type = unit_type
 	owner = unit_owner
-	kind = &"unit"
 	is_building = false
 	x = px
 	y = py
@@ -76,6 +77,7 @@ func _init(unit_id: int, unit_type: String, unit_owner: int, px: float, py: floa
 	occupies_grid = is_infantry or is_vehicle
 	var special: Variant = def.get("special")
 	is_harvester = special == "harvest"
+	is_deployer = special == "deploy"
 	is_scripted = def.get("scripted", false) == true
 	is_beast = special == "beast"
 	is_dropship = special == "dropship"

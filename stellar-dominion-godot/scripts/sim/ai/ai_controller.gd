@@ -46,7 +46,7 @@ func _deploy_mcv() -> void:
 		return
 	var mcv: Unit = null
 	for u in world.units:
-		if not u.dead and u.owner == player and u.def.get("special") == "deploy":
+		if not u.dead and u.owner == player and u.is_deployer:
 			mcv = u
 			break
 	if mcv == null or not Navigation.is_nav_idle(mcv):

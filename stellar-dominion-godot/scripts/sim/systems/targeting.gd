@@ -80,7 +80,7 @@ static func find_target(world: SimWorld, shooter: Entity, radius: float) -> Enti
 			d2 = Navigation.distance_to(shooter, b)
 		if d2 > radius:
 			continue
-		var score2 := d2 + (6.0 if b.def.get("wall", false) else 2.0) - (1.5 if b.armed else 0.0)
+		var score2 := d2 + (6.0 if b.is_wall else 2.0) - (1.5 if b.armed else 0.0)
 		if score2 < best_score:
 			best_score = score2
 			best = b
