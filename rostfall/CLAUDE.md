@@ -89,7 +89,7 @@ Signale der `GameEvents` (`game.events`). Die Darstellung liest Spielzustand und
 - Das Hosting erlaubt max. 32 MiB pro Datei und nur bekannte Endungen (kein `.pck`, kein `.gz`). `tools/export_web.sh` legt `index.wasm` und `index.pck` gzip+Base64-kodiert als `*.b64.txt` ab; ein fetch-Shim in `index.html` entpackt sie per `DecompressionStream`.
 - Preset „Web“ ohne Threads, `ensureCrossOriginIsolationHeaders=false`, `window/size/mode.web=0`. Ton startet erst nach dem ersten Klick (Browser-Regel).
 - Prüfen mit Playwright (`/opt/node-tools/node_modules/playwright`, Chromium mit `--use-gl=angle --use-angle=swiftshader`): Seite per `python3 -m http.server` aus `build/web_artifact/` ausliefern, ~20 s warten, Screenshot.
-- Live-Artifact: siehe unten (Link) – nach Änderungen neu exportieren und als neue Version veröffentlichen.
+- Live-Artifact „ROSTFALL“ (Godot-Web-Build): https://claude.ai/artifact/ENL7X2yLYxPh58nK8u9cdS (Slug `6c41333e-5bce-4637-9a95-914dccdddc0d`). Nach Änderungen neu exportieren und mit `publish_files` (alle Dateien aus `build/web_artifact/`) als neue Version veröffentlichen. Der Artifact-Viewer-Emulator hat kein WebGL: dort lässt sich nur prüfen, dass die Dateien laden und Godot startet (es meldet dann „WebGL2 fehlt“) – die Darstellung per Playwright mit SwiftShader prüfen.
 
 ## Teststand
 
