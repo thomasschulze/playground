@@ -5,29 +5,20 @@ extends Node2D
 
 const TILE := Const.TILE
 
-## Von der UI/Eingabe befüllt: {valid: Array[Vector2i], aoe: Array[Vector2i], path: Array[Vector2i], hover: Variant, color: Color, hover_actor: Variant}.
-var overlays := {"valid": [], "aoe": [], "path": [], "hover": null, "color": Color("#ffd24a"), "hover_actor": null}
-
+var _state: OverlayState  # nur lesend; geschrieben wird er vom InputController
 var _level: Level
 var _effects: Effects
 var _hatch: ImageTexture
 
 
-func _init(effects: Effects) -> void:
+func _init(effects: Effects, state: OverlayState) -> void:
 	_effects = effects
+	_state = state
 	_hatch = _make_hatch()
 
 
 func set_level(level: Level) -> void:
 	_level = level
-
-
-func clear_overlays() -> void:
-	overlays["valid"] = []
-	overlays["aoe"] = []
-	overlays["path"] = []
-	overlays["hover"] = null
-	overlays["hover_actor"] = null
 
 
 func _process(_dt: float) -> void:
@@ -88,20 +79,20 @@ func _draw_danger() -> void:
 
 
 func _draw_targets() -> void:
-	var o := overlays
-	for t: Vector2i in o["valid"]:
+	var o := _state
+	for t: Vector2i in o.valid:
 		_rect(t, Color(80.0 / 255.0, 190.0 / 255.0, 1.0, 0.16), Color(120.0 / 255.0, 210.0 / 255.0, 1.0, 0.55))
-	for t: Vector2i in o["aoe"]:
+	for t: Vector2i in o.aoe:
 		_rect(t, Color(1.0, 170.0 / 255.0, 40.0 / 255.0, 0.25), Color(1.0, 200.0 / 255.0, 80.0 / 255.0, 0.7))
-	var path: Array = o["path"]
+	var path := o.path
 	for i in path.size():
 		var t: Vector2i = path[i]
 		var last := i == path.size() - 1
 		var s := 4.0 if last else 2.0
 		draw_rect(Rect2(roundf((t.x + 0.5) * TILE - 1), roundf((t.y + 0.5) * TILE - 1), s, s), Color(1.0, 230.0 / 255.0, 120.0 / 255.0, 0.9) if last else Color(1, 1, 1, 0.5))
-	if o["hover"] != null:
-		var h: Vector2i = o["hover"]
-		var col: Color = o["color"]
+	if o.has_hover:
+		var h := o.hover
+		var col := o.color
 		var p := 0.6 + 0.4 * sin(_effects.time * 6.0)
 		var c := Color(col, p)
 		draw_rect(Rect2(h.x * TILE + 0.5, h.y * TILE + 0.5, TILE - 1, TILE - 1), c, false, 1.0)

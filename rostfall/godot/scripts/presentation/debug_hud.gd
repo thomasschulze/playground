@@ -7,7 +7,8 @@ const MAX_LOG := 8
 const LOG_COLORS := {"warn": "#ff9a6a", "hint": "#a8c8ff", "loot": "#ffd24a", "quest": "#c277ff", "story": "#e8d8b0", "boss": "#ff6a4a"}
 
 var _game: Game
-var _world: WorldView
+var _state: OverlayState
+var _scope := SignalScope.new()
 var _head := Label.new()
 var _hover := Label.new()
 var _hint := Label.new()
@@ -15,9 +16,9 @@ var _log := RichTextLabel.new()
 var _lines: Array[String] = []
 
 
-func _init(game: Game, world: WorldView) -> void:
+func _init(game: Game, state: OverlayState) -> void:
 	_game = game
-	_world = world
+	_state = state
 	layer = 10
 	for l: Label in [_head, _hover, _hint]:
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -36,7 +37,11 @@ func _init(game: Game, world: WorldView) -> void:
 	_log.add_theme_color_override("font_outline_color", Color.BLACK)
 	_log.add_theme_constant_override("outline_size", 4)
 	add_child(_log)
-	game.events.log.connect(_on_log)
+	_scope.bind(game.events.log, _on_log)
+
+
+func _exit_tree() -> void:
+	_scope.release()
 
 
 func set_hint(text: String) -> void:
@@ -58,9 +63,8 @@ func _process(_dt: float) -> void:
 	if p == null or g.level == null:
 		return
 	_head.text = "%s · Stufe %d · LP %d/%d · EP %d · Zug %d · Schrauben %d · %s" % [p.name, p.level, p.hp, p.max_hp, p.xp, g.turn, p.gold, g.level.name]
-	var ha: Variant = _world.overlay.overlays["hover_actor"]
-	if ha != null and (ha as Actor).kind == "enemy":
-		var a: Actor = ha
+	var a := _state.hover_actor
+	if a != null and a.kind == "enemy":
 		var ch := Combat.hit_chance(p, a)
 		_hover.text = "%s (Stufe %d) · LP %d/%d · Rüstung %d · Deine Trefferchance: %d %%%s" % [a.name, a.level, a.hp, a.max_hp, a.armor, ch, "  ⚠ Greift im nächsten Zug an – rote Felder meiden!" if a.pending != null else ""]
 	else:

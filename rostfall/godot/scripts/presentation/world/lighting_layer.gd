@@ -23,9 +23,15 @@ var _player_key := ""
 var _player_mask_a: ImageTexture
 var _player_mask_b: ImageTexture
 var _rng := RandomNumberGenerator.new()
+var _effects: Effects
+var _entities: EntityLayer
+var _level: Level
+var _view_size := Vector2(640, 360)
 
 
-func _init() -> void:
+func _init(effects: Effects, entities: EntityLayer) -> void:
+	_effects = effects
+	_entities = entities
 	transparent_bg = false
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_rng.randomize()
@@ -46,19 +52,28 @@ func ambient_for(biome: String) -> Color:
 
 
 func configure(vw: int, vh: int) -> void:
+	_view_size = Vector2(vw, vh)
 	size = Vector2i(vw, vh)
 	_ambient.size = Vector2(vw, vh)
 	_flash.size = Vector2(vw, vh)
 
 
 func set_level(level: Level) -> void:
+	_level = level
 	_ambient.color = ambient_for(level.biome)
 	_static_masks.clear()
 	_player_key = ""
 
 
-## Setzt die Lichter dieses Bildes. `player_pos` = animierte Weltposition der Spielerkachel (links oben), `enemy_lights` = [{pos, robot}].
-func update(cam: Vector2, time: float, level: Level, player: Actor, player_pos: Vector2, enemy_lights: Array, effects: Effects, vw: int, vh: int) -> void:
+## Setzt die Lichter dieses Bildes. `cam` = Kameraursprung in Weltpixeln, `player_view` = animierter Spieler (Stirnlampe folgt ihm).
+func update(cam: Vector2, player_view: ActorView) -> void:
+	var level := _level
+	var effects := _effects
+	var time := effects.time
+	var player := player_view.actor
+	var player_pos := Vector2(player_view.px, player_view.py)
+	var vw := _view_size.x
+	var vh := _view_size.y
 	_lights_root.position = -cam
 	_used = 0
 	# Statische Lichter
@@ -97,9 +112,12 @@ func update(cam: Vector2, time: float, level: Level, player: Actor, player_pos: 
 		if pr["kind"] == "zap" or pr["kind"] == "plasma" or pr["kind"] == "bullet":
 			var col := Color("#ff5a3a") if pr["kind"] == "plasma" else (Color("#3fe0ff") if pr["kind"] == "zap" else Color("#ffd070"))
 			_add(Vector2(pr["fx"] + (pr["tx"] - pr["fx"]) * k, pr["fy"] + (pr["ty"] - pr["fy"]) * k), 3, col, 0.7, null)
-	for e: Dictionary in enemy_lights:
-		var robot: bool = e["robot"]
-		_add(e["pos"] + Vector2(16, 14), 2, Color("#ff3a2a") if robot else Color("#6a7a5a"), 0.25 if robot else 0.08, null)
+	for a in level.actors:
+		if a.kind != "enemy" or not a.alive or not level.is_visible_at(a.x, a.y):
+			continue
+		var v := _entities.find_view(a)
+		if v != null:
+			_add(Vector2(v.px, v.py) + Vector2(16, 14), 2, Color("#ff3a2a") if a.robot else Color("#6a7a5a"), 0.25 if a.robot else 0.08, null)
 	for j in range(_used, _pool.size()):
 		_pool[j].visible = false
 	var fl2 := maxf(effects.lightning, effects.screen_flash)

@@ -17,6 +17,7 @@ signal level_baked(level: Level, millis: int)
 
 var game: Game
 var atlas: ArtAtlas
+var overlay_state: OverlayState
 var effects := Effects.new()
 var scale_factor := 2
 var vw := 640
@@ -29,7 +30,7 @@ var level: Level
 var overlay: OverlayLayer
 var entities: EntityLayer
 var fog: FogLayer
-var lighting := LightingLayer.new()
+var lighting: LightingLayer
 
 var _container := SubViewportContainer.new()
 var _viewport := SubViewport.new()
@@ -50,27 +51,28 @@ var _post := ColorRect.new()
 var _post_mat := ShaderMaterial.new()
 var _composite_mat := ShaderMaterial.new()
 var _events: WorldEvents
+var _scope := SignalScope.new()
 var _stamp_rng := RandomNumberGenerator.new()
 var _viewport_size := Vector2i.ZERO
 
 
-func _init(p_game: Game, p_atlas: ArtAtlas) -> void:
+func _init(p_game: Game, p_atlas: ArtAtlas, p_state: OverlayState) -> void:
 	game = p_game
 	atlas = p_atlas
+	overlay_state = p_state
 	_baker = TerrainBaker.new(atlas)
 	_stamp_rng.randomize()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	_events = WorldEvents.new(game, entities, effects, stamp)
-	game.events.levelchanged.connect(_on_level_changed)
-	effects.thunder.connect(func() -> void: game.events.sfx.emit("thunder"))
+	_scope.bind(game.events.levelchanged, _on_level_changed)
+	_scope.bind(effects.thunder, _on_thunder)
 
 
 func _exit_tree() -> void:
 	if _events != null:
-		_events.disconnect_all()
-	if game != null and game.events.levelchanged.is_connected(_on_level_changed):
-		game.events.levelchanged.disconnect(_on_level_changed)
+		_events.unbind()
+	_scope.release()
 
 
 func _build() -> void:
@@ -83,12 +85,13 @@ func _build() -> void:
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_viewport.handle_input_locally = false
 	_container.add_child(_viewport)
+	entities = EntityLayer.new(atlas, effects)
+	lighting = LightingLayer.new(effects, entities)
 	add_child(lighting)
 	_viewport.add_child(_back)
 	_viewport.add_child(_composite)
-	entities = EntityLayer.new(atlas, effects)
 	_ground = GroundLayer.new(atlas, effects)
-	overlay = OverlayLayer.new(effects)
+	overlay = OverlayLayer.new(effects, overlay_state)
 	_fx_layer = FxLayer.new(effects)
 	_terrain.centered = false
 	_terrain_mat.shader = TERRAIN_SHADER
@@ -103,8 +106,7 @@ func _build() -> void:
 	_viewport.add_child(fog)
 	_viewport.add_child(_front)
 	_glow = GlowLayer.new(atlas, effects, entities)
-	_ui = WorldUiLayer.new(atlas, effects, entities)
-	_ui.overlays = overlay
+	_ui = WorldUiLayer.new(atlas, effects, entities, overlay_state)
 	_front.add_child(_glow)
 	_front.add_child(_ui)
 	_viewport.add_child(_weather)
@@ -134,6 +136,10 @@ func resize_to(window_size: Vector2i) -> void:
 
 # ------------------------------------------------------------------------------- Level
 
+func _on_thunder() -> void:
+	game.events.sfx.emit("thunder")
+
+
 func _on_level_changed(p: Dictionary) -> void:
 	load_level(p["level"])
 
@@ -145,7 +151,7 @@ func load_level(lv: Level) -> void:
 	entities.load_level(lv)
 	_ground.set_level(lv)
 	overlay.set_level(lv)
-	overlay.clear_overlays()
+	overlay_state.clear_all()
 	_glow.set_level(lv)
 	_ui.set_level(lv, game.player)
 	fog.set_level(lv)
@@ -158,7 +164,6 @@ func load_level(lv: Level) -> void:
 	last_bake_ms = Time.get_ticks_msec() - t0
 	var rain := RAIN_BIOMES.has(lv.biome)
 	effects.rain_enabled = rain
-	_weather.enabled = rain
 	camera.snap_to(Vector2i(game.player.x, game.player.y), vw, vh)
 	level_baked.emit(lv, last_bake_ms)
 
@@ -179,21 +184,15 @@ func _process(dt: float) -> void:
 	effects.update(dt)
 	entities.update(dt, effects.time)
 	effects.ambient(level, camera.pos, vw, vh, dt)
-	var pv := entities.view_of(game.player)
+	var pv := entities.ensure_view(game.player)
 	camera.follow(Vector2(pv.px, pv.py), vw, vh, level, dt)
 	camera_px = camera.pixel_position(effects.shake, effects.rand)
 	_back.position = -camera_px
 	_front.position = -camera_px
 	_glow.view_rect = Rect2(camera_px, Vector2(vw, vh))
 	fog.update(dt, camera_px)
-	var enemy_lights: Array = []
-	for a in level.actors:
-		if a.kind == "enemy" and a.alive and level.is_visible_at(a.x, a.y):
-			var v: ActorView = entities.views.get(a)
-			if v != null:
-				enemy_lights.append({"pos": Vector2(v.px, v.py), "robot": a.robot})
-	lighting.update(camera_px, effects.time, level, game.player, Vector2(pv.px, pv.py), enemy_lights, effects, vw, vh)
-	_weather.advance(dt)
+	lighting.update(camera_px, pv)
+	_weather.advance(dt, effects.rain_enabled)
 	var pl := game.player
 	_post_mat.set_shader_parameter("hurt", effects.hurt_flash)
 	var low := 0.0

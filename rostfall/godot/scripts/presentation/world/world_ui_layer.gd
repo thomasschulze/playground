@@ -15,8 +15,7 @@ const SIGNS := [
 	["Schrott-Schorsch", 34, 24, "#e8c070"],
 ]
 
-var overlays: OverlayLayer
-
+var _state: OverlayState
 var _atlas: ArtAtlas
 var _effects: Effects
 var _entities: EntityLayer
@@ -24,7 +23,8 @@ var _level: Level
 var _player: Actor
 
 
-func _init(atlas: ArtAtlas, effects: Effects, entities: EntityLayer) -> void:
+func _init(atlas: ArtAtlas, effects: Effects, entities: EntityLayer, state: OverlayState) -> void:
+	_state = state
 	_atlas = atlas
 	_effects = effects
 	_entities = entities
@@ -60,11 +60,11 @@ func _outline(txt: String, pos: Vector2, col: Color, size: int = 8) -> void:
 
 
 func _draw_actor_labels() -> void:
-	var hover: Variant = overlays.overlays["hover_actor"] if overlays != null else null
+	var hover: Actor = _state.hover_actor
 	for a in _level.actors:
 		if a.kind != "enemy" or not a.alive or not _level.is_visible_at(a.x, a.y):
 			continue
-		var v: ActorView = _entities.views.get(a)
+		var v := _entities.find_view(a)
 		if v == null:
 			continue
 		var cx := v.px + 16
@@ -73,7 +73,7 @@ func _draw_actor_labels() -> void:
 		var w := 26 if a.big else 18
 		var bx := roundf(cx - w / 2.0)
 		var by := roundf(top - 3)
-		if frac < 1.0 or a.big or is_same(hover, a):
+		if frac < 1.0 or a.big or hover == a:
 			draw_rect(Rect2(bx - 1, by - 1, w + 2, 4), Color("#05060a"))
 			draw_rect(Rect2(bx, by, w, 2), Color("#4a1418"))
 			var fw := maxf(1.0, roundf(w * frac))
@@ -120,7 +120,7 @@ func _wrap(text: String, max_w: float, size: int) -> PackedStringArray:
 func _draw_barks() -> void:
 	for b: Dictionary in _effects.barks:
 		var actor: Actor = b["actor"]
-		var v: ActorView = _entities.views.get(actor)
+		var v := _entities.find_view(actor)
 		if v == null or not _level.is_visible_at(actor.x, actor.y):
 			continue
 		var lines := _wrap(b["text"], 92.0, 7)
@@ -152,7 +152,7 @@ func _draw_npc_names() -> void:
 	for a in _level.actors:
 		if a.kind != "npc":
 			continue
-		var v: ActorView = _entities.views.get(a)
+		var v := _entities.find_view(a)
 		if v == null or not v.visible or Const.dist(a, _player) > 5:
 			continue
 		_outline(a.name, Vector2(v.px + 16, v.drawn.position.y - 4), Color(a.color) if a.color != "" else Color.WHITE, 7)

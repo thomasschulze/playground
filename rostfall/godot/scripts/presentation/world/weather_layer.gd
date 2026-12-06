@@ -2,7 +2,7 @@ class_name WeatherLayer
 extends Node2D
 ## Regen (additive Striche in Bildschirmkoordinaten, Renderer.drawWeather). Blitz und Gewitter laufen über `Effects.lightning`.
 
-var enabled := false
+var _enabled := false
 var _drops: Array = []  # [{x, y, s}]
 var _size := Vector2(640, 360)
 var _rng := RandomNumberGenerator.new()
@@ -23,14 +23,16 @@ func configure(vw: int, vh: int) -> void:
 		_drops.append({"x": _rng.randf() * vw, "y": _rng.randf() * vh, "s": 0.6 + _rng.randf() * 0.8})
 
 
-func advance(dt: float) -> void:
+## Regen ein-/ausschalten kommt aus `Effects.rain_enabled` (eine Quelle der Wahrheit); zeichnet bei Bedarf neu.
+func advance(dt: float, rain_enabled: bool) -> void:
 	_dt = dt
-	if enabled:
+	_enabled = rain_enabled
+	if _enabled:
 		queue_redraw()
 
 
 func _draw() -> void:
-	if not enabled:
+	if not _enabled:
 		return
 	var wind := 0.28
 	var col := Color(150.0 / 255.0, 180.0 / 255.0, 230.0 / 255.0, 0.28)

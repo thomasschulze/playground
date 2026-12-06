@@ -8,6 +8,7 @@ var world: WorldView
 var input: InputController
 var hud: DebugHud
 var atlas: ArtAtlas
+var overlay_state := OverlayState.new()
 ## Startoptionen (überschreiben die Kommandozeile), z. B. von tools/shot.gd gesetzt.
 var start_args := {}
 
@@ -17,18 +18,18 @@ func _ready() -> void:
 	args.merge(start_args, true)
 	atlas = ArtAtlas.load_default()
 	game = Game.new()
-	world = WorldView.new(game, atlas)
+	world = WorldView.new(game, atlas, overlay_state)
 	add_child(world)
-	input = InputController.new(game, world)
+	input = InputController.new(game, world, overlay_state)
 	add_child(input)
-	hud = DebugHud.new(game, world)
+	hud = DebugHud.new(game, overlay_state)
 	add_child(hud)
 	input.hint_changed.connect(hud.set_hint)
 	get_window().size_changed.connect(_on_resize)
 	_on_resize()
 	game.new_game({"classId": args.get("class", "brecher"), "name": "Rostfall", "seed": int(args.get("seed", 0)), "difficulty": args.get("difficulty", "normal")})
 	if args.has("level"):
-		game.enter_level(args["level"], "spawn" if not args["level"].contains(":") else "stairs", "lager")
+		game.enter_level(args["level"], "stairs" if args["level"].contains(":") else "spawn", "lager")
 
 
 func _on_resize() -> void:

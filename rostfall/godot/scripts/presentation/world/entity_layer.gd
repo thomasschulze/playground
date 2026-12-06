@@ -35,7 +35,8 @@ func load_level(level: Level) -> void:
 		add_child(pv)
 
 
-func view_of(actor: Actor) -> ActorView:
+## View eines Akteurs; legt ihn bei Bedarf an (Befehl mit Seiteneffekt).
+func ensure_view(actor: Actor) -> ActorView:
 	var v: ActorView = views.get(actor)
 	if v == null:
 		v = ActorView.new(actor, _atlas, _effects)
@@ -44,13 +45,18 @@ func view_of(actor: Actor) -> ActorView:
 	return v
 
 
+## View eines Akteurs oder null, wenn es keinen gibt (legt nichts an).
+func find_view(actor: Actor) -> ActorView:
+	return views.get(actor)
+
+
 func has_view(actor: Actor) -> bool:
 	return views.has(actor)
 
 
 ## Entfernt den View eines gestorbenen Gegners und blendet ihn als Geist aus.
 func start_ghost(actor: Actor) -> void:
-	var v: ActorView = views.get(actor)
+	var v := find_view(actor)
 	if v == null:
 		return
 	var art := _atlas.actor(_atlas.actor_key(actor))
@@ -61,7 +67,7 @@ func start_ghost(actor: Actor) -> void:
 
 
 func remove_view(actor: Actor) -> void:
-	var v: ActorView = views.get(actor)
+	var v := find_view(actor)
 	if v != null:
 		views.erase(actor)
 		v.queue_free()
@@ -71,7 +77,7 @@ func update(dt: float, time: float) -> void:
 	for a in _level.actors:
 		if not a.alive and a.kind != "player":
 			continue
-		view_of(a).update(dt, time, _level)
+		ensure_view(a).update(dt, time, _level)
 	for pv in _prop_views:
 		var pr := pv.prop
 		var shown: bool = not pr.get("dead", false) and _level.is_explored_at(pr["x"], pr["y"])

@@ -58,7 +58,7 @@ func test_terrain_bake_speed_and_content() -> void:
 			best = mini(best, Time.get_ticks_msec() - t0)
 			if attempt == 0:
 				check_equal(img.get_size(), Vector2i(L.w * 32, L.h * 32), "%s: Bildgröße" % id)
-				check_equal(tex.get_size(), Vector2i(L.w * 2, L.h * 2), "%s: Variationstextur" % id)
+				check_equal(Vector2i(tex.get_size()), Vector2i(L.w * 2, L.h * 2), "%s: Variationstextur" % id)
 				var painted := 0
 				for ty in L.h:
 					for tx in L.w:
@@ -103,7 +103,7 @@ func test_scene_boots_and_view_tracks_level() -> void:
 	check(w.scale_factor >= 2 and w.scale_factor <= 4, "ganzzahliger Faktor 2–4")
 	check(w.last_bake_ms < BAKE_LIMIT_MS * 2, "Level-Bake beim Laden")
 	_frames(main, 30)
-	var p := main.game.player
+	var p: Actor = main.game.player
 	check(w.fog.alpha_at(p.x, p.y) < 0.05, "Spielerfeld ist nebelfrei")
 	check(w.entities.views.has(p), "Spieler hat einen View")
 	main.game.enter_level("ruinen:0", "stairs", "lager")
@@ -184,10 +184,10 @@ func test_events_create_effects() -> void:
 	check_equal(fx.floats[fx.floats.size() - 1]["text"], "7", "Schadenstext")
 	g.events.miss.emit({"attacker": g.player, "target": foe})
 	check_equal(fx.floats[fx.floats.size() - 1]["text"], "daneben", "Fehlschlag-Text")
-	var view: ActorView = main.world.entities.view_of(foe)
+	var view: ActorView = main.world.entities.ensure_view(foe)
 	g.events.attack.emit({"attacker": g.player, "target": foe, "kind": "ranged", "projectile": null, "element": "physisch"})
 	check(not fx.projectiles.is_empty(), "Fernangriff erzeugt ein Projektil")
-	check(main.world.entities.view_of(g.player).lunge != null, "Angreifer macht einen Ausfallschritt")
+	check(main.world.entities.ensure_view(g.player).is_lunging(), "Angreifer macht einen Ausfallschritt")
 	_frames(main, 12)  # Verzögerter Treffer-Blitz läuft ab
 	check(view.flash > 0.0 or fx.particles.count() > 0, "Treffer-Blitz oder Partikel")
 	foe.hp = 0
@@ -196,3 +196,40 @@ func test_events_create_effects() -> void:
 	main.queue_free()
 	tree.root.remove_child(main)
 	main.free()
+
+
+func test_ranged_kill_does_not_touch_freed_view() -> void:
+	# Fernkampf-Treffer blitzt den Treffer erst nach der Flugzeit auf; stirbt das Ziel dazwischen, ist sein View schon weg.
+	var main := _boot("ruinen:0", 7)
+	var g: Game = main.game
+	var fx: Effects = main.world.effects
+	_frames(main, 3)
+	var foe: Actor = null
+	for a in g.level.actors:
+		if a.kind == "enemy" and a.alive:
+			foe = a
+			break
+	main.world.entities.ensure_view(foe)
+	g.events.attack.emit({"attacker": g.player, "target": foe, "kind": "ranged", "projectile": null, "element": "physisch"})
+	g.events.hit.emit({"source": g.player, "target": foe, "dmg": 99, "absorbed": 0, "crit": false, "element": "physisch", "dot": false, "delay": 0.0})
+	foe.hp = 0
+	g.events.death.emit({"actor": foe, "killer": g.player})
+	check(main.world.entities.find_view(foe) == null, "View des getöteten Ziels ist weg")
+	_frames(main, 20)  # verzögerter Blitz läuft gegen den entfernten View: darf nichts auslösen
+	check(fx.particles.count() > 0, "Treffer-Partikel trotz entferntem View")
+	main.queue_free()
+	tree.root.remove_child(main)
+	main.free()
+
+
+func test_signal_scope_releases_only_own_connections() -> void:
+	var g := Game.new()
+	var hits := [0]
+	var other := func(_p: Dictionary) -> void: hits[0] += 1
+	g.events.hit.connect(other)
+	var scope := SignalScope.new()
+	scope.bind(g.events.hit, func(_p: Dictionary) -> void: pass)
+	scope.release()
+	g.events.hit.emit({})
+	check_equal(hits[0], 1, "fremder Abonnent bleibt nach release verbunden")
+	check_equal(g.events.hit.get_connections().size(), 1, "nur noch eine Verbindung")

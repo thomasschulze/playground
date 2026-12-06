@@ -55,8 +55,24 @@ func glow_texture() -> Texture2D:
 	return _art["glow"][pose if lunge == null else "attack"]
 
 
-func is_shown() -> bool:
-	return visible
+## Weißer Treffer-Blitz (läuft in `update` ab).
+func hit_flash(duration: float = 0.16) -> void:
+	flash = duration
+
+
+## "!"-Symbol über dem Kopf einblenden (läuft in `update` ab).
+func show_alert() -> void:
+	alert = 1.0
+
+
+## Blickrichtung zur Seite des Ziels drehen (dx < 0 links, dx > 0 rechts, 0 = unverändert).
+func face_toward(dx: int) -> void:
+	if dx != 0:
+		facing = 1 if dx > 0 else -1
+
+
+func is_lunging() -> bool:
+	return lunge != null
 
 
 ## Weltposition der Sprite-Oberkante (Mitte oben) für Lebensbalken.

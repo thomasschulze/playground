@@ -61,7 +61,7 @@ func _draw() -> void:
 	for a in _level.actors:
 		if not a.alive:
 			continue
-		var v: ActorView = _entities.views.get(a)
+		var v := _entities.find_view(a)
 		if v == null or not v.visible:
 			continue
 		var gl: Texture2D = v.glow_texture()
