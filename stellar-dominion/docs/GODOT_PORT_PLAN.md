@@ -2,8 +2,8 @@
 
 ## 0. Auftrag in einem Satz
 
-Portiere das Browser-RTS `stellar-dominion/` (JavaScript, Canvas, Web Audio, etwa 17.000 Zeilen) als
-**neues Godot-4.5-Projekt in `stellar-dominion-godot/`** (Repo `thomasschulze/playground`). Spielregeln,
+Portiere das Browser-RTS `stellar-dominion-js/` (JavaScript, Canvas, Web Audio, etwa 17.000 Zeilen) als
+**neues Godot-4.5-Projekt in `stellar-dominion/`** (Repo `thomasschulze/playground`). Spielregeln,
 Kampagne, Look (640×360-Pixel-Art) und deutsche Oberfläche bleiben **1:1** erhalten. Das JS-Projekt bleibt
 unverändert. Es dient als Referenz, Bake-Quelle für Grafik und Ton und als Orakel für Golden-Trace-Tests.
 
@@ -11,9 +11,9 @@ unverändert. Es dient als Referenz, Bake-Quelle für Grafik und Ton und als Ora
 
 ## 1. Pflichtlektüre vor dem Start
 
-1. `stellar-dominion/CLAUDE.md`: Spiel, Steuerung, Befehle, offene Punkte
-2. `stellar-dominion/src/data/CONTRACT.md`: **verbindlicher Schichtvertrag**, Read-Model, Sim-API, Events, gfx/audio-API
-3. `stellar-dominion/src/data/protocol.js`, `readModel.js`, `constants.js`
+1. `stellar-dominion-js/CLAUDE.md`: Spiel, Steuerung, Befehle, offene Punkte
+2. `stellar-dominion-js/src/data/CONTRACT.md`: **verbindlicher Schichtvertrag**, Read-Model, Sim-API, Events, gfx/audio-API
+3. `stellar-dominion-js/src/data/protocol.js`, `readModel.js`, `constants.js`
 4. `chronos7/CLAUDE.md`, `chronos7/project.godot`, `chronos7/tests/run_tests.gd` + `test_case.gd`, `chronos7/tools/export_web.sh`
    (Godot-Konventionen dieses Repos: GDScript, `gl_compatibility`, eigener Test-Runner, Web-Export unter 32 MiB pro Datei)
 
@@ -35,7 +35,7 @@ unverändert. Es dient als Referenz, Bake-Quelle für Grafik und Ton und als Ora
 ## 3. Zielstruktur
 
 ```
-stellar-dominion-godot/
+stellar-dominion/
   project.godot  export_presets.cfg  CLAUDE.md  README.md
   scripts/
     data/        # Port von src/data: constants, protocol, units, buildings, weapons, terrain, biomes, factions, missions, options
@@ -52,7 +52,7 @@ stellar-dominion-godot/
     audio/sfx/ audio/music/ audio/voice/
   tests/         # run_tests.gd + test_case.gd (nach chronos7), test_*.gd, golden/*.json
   tools/
-    bake/        # Node-Skripte, die stellar-dominion/src/gfx + src/audio importieren und Assets erzeugen
+    bake/        # Node-Skripte, die stellar-dominion-js/src/gfx + src/audio importieren und Assets erzeugen
     golden/      # Node-Skript, das mit der JS-Sim Golden Traces erzeugt
     export_web.sh
 ```
@@ -99,12 +99,12 @@ app ──► ui ──► gfx ──► data
   `xvfb-run` für Screenshots.
 - `project.godot` (Name, 640×360, Stretch, Nearest, Snap, `gl_compatibility`, InputMap für alle C&C-Tasten), Autoload `App`,
   leere Szenen, Test-Runner aus chronos7 übernehmen und anpassen.
-- `stellar-dominion-godot/CLAUDE.md` anlegen (Befehle, Architektur, Port-Regeln aus §4).
-- **Abnahme:** `godot --headless --path stellar-dominion-godot -s tests/run_tests.gd` läuft mit einem Dummy-Test grün, und das Projekt startet ein schwarzes 640×360-Fenster.
+- `stellar-dominion/CLAUDE.md` anlegen (Befehle, Architektur, Port-Regeln aus §4).
+- **Abnahme:** `godot --headless --path stellar-dominion -s tests/run_tests.gd` läuft mit einem Dummy-Test grün, und das Projekt startet ein schwarzes 640×360-Fenster.
 
 ### Phase 2: data und Golden-Trace-Werkzeug
 - `src/data/*.js` → `scripts/data/*.gd` (const Dictionaries/Arrays, Namen und Werte identisch).
-- `tools/golden/make_traces.mjs` (Node, importiert `../../stellar-dominion/src/sim/index.js`). Ausgabe pro Mission 1–8:
+- `tools/golden/make_traces.mjs` (Node, importiert `../../stellar-dominion-js/src/sim/index.js`). Ausgabe pro Mission 1–8:
   - `map`: Hashes (FNV-1a) über `terrain`, `resource`, `springs`, `decor`, `zones`
   - `trace`: Lauf mit `difficulty:'normal'`, `aiForHuman:true` über 10.800 Ticks (3 min). Alle 60 Ticks ein Hash über
     (tick, sortierte Units: id/type/owner/x,y auf 1e-4 gerundet/hp, Buildings: id/type/owner/hp, Credits aller Spieler)
@@ -130,7 +130,7 @@ Reihenfolge, jeweils mit portierten Tests:
 
 ### Phase 4: Asset-Bake aus dem JS-Code
 `tools/bake/*.mjs` (Node + Playwright, Chromium ist vorinstalliert; Laden per `createRequire(import.meta.url)('playwright')`).
-Die Seite importiert `stellar-dominion/src/gfx/**` direkt. Vorlage ist `stellar-dominion/tools/gfx-preview/shoot.cjs`.
+Die Seite importiert `stellar-dominion-js/src/gfx/**` direkt. Vorlage ist `stellar-dominion-js/tools/gfx-preview/shoot.cjs`.
 - Fahrzeuge und Flieger: 16 Facings × Frames × Teamfarben (blau, rot, orange, lila; Neutral/Bestie) inklusive Erntefahrzeug-Füllstände und Geschütztürme (`HEAD_MODELS`)
 - Infanterie: 8 Facings × 6 Frames (0–3 Gehen, 4 Feuer, 5 Idle) × Teamfarben, alle Trupp-Typen
 - Gebäude (inklusive Bauzustände und Varianten, die `buildingPainters.js`/`WorldRenderer.js` nutzen, prüfen), Mauern (Nachbarschaftsvarianten), Kristalle, Quellen, Bestie, Projektile, Explosionen (Größe 1–4), Rauch, Brandflecken, Decals, Doodads
@@ -176,12 +176,12 @@ Die Seite importiert `stellar-dominion/src/gfx/**` direkt. Vorlage ist `stellar-
 
 ### Phase 8: Export, Doku, Abschluss
 - `tools/export_web.sh` nach dem Vorbild von chronos7 (Preset Web ohne Threads, gzip+Base64-Shim, max. 32 MiB pro Datei), dazu Linux- und Windows-Export
-- `stellar-dominion-godot/CLAUDE.md` vervollständigen: Befehle, Architektur, Abweichungen vom JS-Original, offene Punkte
+- `stellar-dominion/CLAUDE.md` vervollständigen: Befehle, Architektur, Abweichungen vom JS-Original, offene Punkte
 - Abschluss-Review mit `arxitect:architecture-review`. Kritische Befunde beheben.
 - **Abnahme:** Der Web-Build lädt im headless Chromium ohne Konsolenfehler und Mission 1 lässt sich spielen. Alle Tests sind grün. Das Review ist freigegeben.
 
 ### Danach (nicht Teil des Ports)
-Offene Punkte aus `stellar-dominion/CLAUDE.md` angehen: Balance, Produktion pausieren, Infanterie überrollen, WASD, API-017
+Offene Punkte aus `stellar-dominion-js/CLAUDE.md` angehen: Balance, Produktion pausieren, Infanterie überrollen, WASD, API-017
 (`issue()` mit Ablehnungsgrund), OO-008 (`WeaponMount`), String-Vokabulare als Enums. Erst danach dürfen die Golden Traces neu erzeugt werden.
 
 ## 6. Parallelisierbarkeit
@@ -203,7 +203,7 @@ Phase 5 braucht 3 und 4, Phase 7 braucht 3, 5 und 6.
 ## 8. Arbeitsregeln
 
 - Auf dem vorgegebenen Session-Branch arbeiten, kleine Commits pro Teilphase; vor jedem Commit alle Godot-Tests grün.
-  Am JS-Projekt keine Änderungen, nur neue Werkzeuge unter `stellar-dominion-godot/tools/`.
+  Am JS-Projekt keine Änderungen, nur neue Werkzeuge unter `stellar-dominion/tools/`.
 - Commits mit den Attribution-Zeilen laut Session-Vorgabe, keine Modellbezeichner in Code oder Commits.
 - Spieltexte deutsch, Bezeichner englisch (snake_case nach GDScript-Stil).
-- Nach jeder Phase `stellar-dominion-godot/CLAUDE.md` aktualisieren (Stand, offene Punkte).
+- Nach jeder Phase `stellar-dominion/CLAUDE.md` aktualisieren (Stand, offene Punkte).
