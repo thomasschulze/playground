@@ -41,7 +41,8 @@ var minions := 0
 var summoned := false
 var stun_immune := 0
 var enraged := false
-var cd := 0
+var cd := {}  # Boss-Abklingzeiten {name: Züge}
+var summoned_by := -1
 # NPC
 var npc := ""
 var color := ""

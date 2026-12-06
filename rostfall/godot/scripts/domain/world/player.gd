@@ -15,6 +15,7 @@ var totals := {}
 var spell: Array = [0, 0]
 var weapon_cat := "melee"
 var resting := false
+var regen_acc := 0.0  # angesammelte natürliche Regeneration (Bruchteile von LP)
 
 
 func _init() -> void:
