@@ -8,7 +8,19 @@ const rp = (c, n = 4) => makeRamp(c, n);
 class Sprite {
   constructor(w, h) { this.w = w; this.h = h; this.b = new PixelBuffer(w, h); this.g = new PixelBuffer(w, h); }
   glow(x, y, c, a = 255) { this.b.set(x, y, c, a); this.g.set(x, y, c, a); }
+  /** Automatisches Licht: Kanten zur Lichtquelle (oben links) heller, abgewandte Kanten dunkler – gibt jedem Sprite Volumen. */
+  rim() {
+    const b = this.b, src = b.d.slice(), A = (x, y) => (x < 0 || y < 0 || x >= b.w || y >= b.h ? 0 : src[(y * b.w + x) * 4 + 3]);
+    for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) {
+      const i = (y * b.w + x) * 4;
+      if (src[i + 3] < 200) continue;
+      const lit = A(x, y - 1) < 40 || A(x - 1, y) < 40, dark = A(x, y + 1) < 40 || A(x + 1, y) < 40;
+      if (lit && !dark) for (let k = 0; k < 3; k++) b.d[i + k] = Math.min(255, src[i + k] * 1.2 + 10);
+      else if (dark && !lit) for (let k = 0; k < 3; k++) b.d[i + k] = src[i + k] * 0.8;
+    }
+  }
   finish() {
+    this.rim();
     this.b.outline({ strength: 0.3 });
     return this;
   }
@@ -87,10 +99,45 @@ function humanoid(o, pose = {}) {
   else if (hg === 'officer') { b.shade(Mask.ellipse(w, 32, 16, hy - 2, 5, 2.8).subtract(Mask.rect(w, 32, 0, hy + 0, 32, 20)), rp('#3a4036', 4), { depth: 2 }); b.hline(11, hy - 0, 11, '#1a1e18'); b.rect(15, hy - 3, 3, 1, '#d8b040'); }
   else if (hg === 'bandana') { b.rect(12, hy - 3, 9, 2, '#a02a2a'); b.rect(12, hy - 1, 9, 1, '#701818'); b.rect(20, hy - 2, 3, 1, '#a02a2a'); }
   else if (hg === 'bowler') { b.shade(Mask.ellipse(w, 32, 16, hy - 2, 4.2, 3.2).subtract(Mask.rect(w, 32, 0, hy + 1, 32, 20)), rp('#5a4a3a', 4), { depth: 2 }); b.hline(10, hy + 1, 13, '#3a2a1c'); }
+  humanDetail(sp, o, { skin, cloth, pants, boots, trim, hair }, { bob, lyL, lyR, lxL, lxR, hy, tAdj, rx, ry });
   // --- Waffe / Nebenhand
   drawWeapon(sp, o.weapon, rx + 1, ry + 8, lunge, bob);
   drawOffhand(sp, o.offhand, 9, 18 + bob);
   return sp.finish();
+}
+
+/** Feinarbeit: Gesicht, Stoffdetails, Hände, Gürtel, Stiefel. Nur Pixel-Akzente, die Silhouette bleibt. */
+function humanDetail(sp, o, c, g) {
+  const b = sp.b, { skin, cloth, pants, boots, trim, hair } = c, { bob, lyL, lyR, lxL, lxR, hy, tAdj, rx, ry } = g;
+  const plain = o.eyes === 'normal' && !o.mask && !['moto', 'goggles', 'weld', 'combat'].includes(o.head);
+  if (plain) {
+    b.set(13, hy, '#e8e2d8'); b.set(19, hy, '#e8e2d8');               // Augenweiß
+    b.hline(13, hy - 1, 2, hair[1], 210); b.hline(18, hy - 1, 2, hair[1], 210); // Brauen
+    b.set(16, hy + 1, skin[0], 170); b.set(16, hy + 2, skin[2], 255);  // Nase
+    b.hline(15, hy + 3, 3, '#7a3a34', 190);                            // Mund
+    b.set(11, hy, skin[0]); b.set(21, hy, skin[0]);                   // Ohren
+  }
+  b.hline(14, hy + 5, 4, skin[0], 200);                               // Hals im Schatten
+  if (!o.bald && ['short', 'long', 'cap'].includes(o.hairStyle) && !o.head) { b.hline(14, hy - 4, 4, hair[3], 190); b.set(13, hy - 3, hair[3], 150); }
+  // Kragen, Naht, Taschen, Knöpfe
+  b.hline(14, 13 + bob, 4, cloth[3], 200); b.set(16, 14 + bob, skin[1]); b.set(15, 14 + bob, cloth[2]); b.set(17, 14 + bob, cloth[2]);
+  b.vline(16, 15 + bob, 6, cloth[0], 130);
+  b.rect(13, 16 + bob, 3, 2, cloth[0], 150); b.hline(13, 16 + bob, 3, cloth[3], 140);
+  b.set(12, 18 + bob, cloth[0], 150); b.set(13, 19 + bob, cloth[0], 120); b.set(19, 17 + bob, cloth[0], 130); b.set(18, 18 + bob, cloth[0], 120);
+  for (const yy of [16, 18, 20]) b.set(16, yy + bob, trim[3], 200);
+  b.hline(11, 13 + bob, 3, cloth[3], 160);                           // Schulterlicht
+  // Gürtel: Schnalle & Tasche
+  b.rect(15, 21 + bob, 3, 2, trim[3]); b.set(16, 21 + bob, '#fff0b0'); b.set(16, 22 + bob, trim[1]);
+  b.rect(19 + tAdj, 21 + bob, 2, 2, boots[1]); b.hline(19 + tAdj, 21 + bob, 2, boots[3], 180);
+  // Ärmel: Bündchen, Hände mit Fingerschatten
+  b.hline(9 - tAdj, 20 + bob, 3, trim[1], 230); b.hline(rx, ry + 6, 3, trim[1], 230);
+  b.set(9 - tAdj, 22 + bob, skin[0]); b.set(10 - tAdj, 23 + bob, skin[0], 200); b.set(rx + 2, ry + 8, skin[0]);
+  b.vline(9 - tAdj, 14 + bob, 6, cloth[3], 120);
+  // Hose: Mittelspalt, Kniefalten, Naht
+  b.vline(16, 23 + bob, 4, '#0c0e14', 150);
+  for (const [lx, ly] of [[lxL, lyL], [lxR, lyR]]) { b.hline(lx, 24 + ly, 4, pants[0], 150); b.hline(lx, 25 + ly, 2, pants[3], 120); b.vline(lx, 22 + bob, 3, pants[3], 110); }
+  // Stiefel: Sohle, Kappe, Schnürung
+  for (const [lx, ly, ow] of [[lxL - 1, lyL, 6], [lxR, lyR, 6]]) { b.hline(lx, 29 + ly, ow, boots[0]); b.set(lx, 27 + ly, boots[3]); b.hline(lx + 1, 27 + ly, 4, boots[2], 160); b.set(lx + 2, 28 + ly, '#c8c0b0', 150); b.set(lx + 3, 28 + ly, '#c8c0b0', 110); }
 }
 
 const steel = rp('#9aa4b4', 4);
@@ -151,6 +198,17 @@ function endoSkeleton(pose = {}, gun = false) {
   b.rect(14, 11 + bob, 6, 2, dk[1]); for (let x = 14; x < 20; x += 2) b.vline(x, 11 + bob, 2, dk[0]);
   b.rect(13, 7 + bob, 3, 2, '#14080a'); b.rect(18, 7 + bob, 3, 2, '#14080a');
   sp.glow(14, 8 + bob, '#ff2a2a'); sp.glow(19, 8 + bob, '#ff2a2a'); sp.g.set(14, 7 + bob, [255, 60, 60]); sp.g.set(19, 7 + bob, [255, 60, 60]);
+  // Feinarbeit: Schlüsselbein, Wangenknochen, Kabel, Gelenke, Kolben, Brandspuren
+  b.hline(12, 13 + bob, 10, ch[4], 190); b.hline(13, 6 + bob, 8, ch[4], 200); b.set(13, 9 + bob, ch[4]); b.set(20, 9 + bob, ch[4]);
+  b.set(17, 5 + bob, dk[0]); b.set(18, 6 + bob, dk[0]); b.set(16, 9 + bob, dk[1], 200); b.set(17, 9 + bob, dk[1], 200);
+  b.line(15, 13 + bob, 13, 18 + bob, '#d8a02a', 1, 200); b.line(18, 13 + bob, 20, 18 + bob, '#2a8ad0', 1, 200);
+  b.rect(15, 16 + bob, 3, 3, '#1a1014'); sp.glow(16, 17 + bob, '#ff3030', 220);
+  for (const [ex, ey] of [[10, 18], [22, 18]]) { b.disc(ex, ey + bob, 1.6, dk[2]); b.set(ex, ey + bob, '#e8eef6'); }
+  b.vline(10, 19 + bob, 3, '#e8eef6', 170); b.vline(22, 19 + bob, 3, '#e8eef6', 170);
+  b.set(9, 22 + bob, ch[3]); b.set(10, 23 + bob, ch[3]); b.set(23, 22 + bob, ch[3]); b.set(22, 23 + bob, ch[3]);
+  for (const kx of [lx, rx]) { b.disc(kx, 25, 1.4, dk[2]); b.set(kx, 25, '#e8eef6'); b.line(kx + 1, 22 + bob, kx, 28, '#e8eef6', 1, 150); }
+  b.rect(14, 23 + bob, 5, 1, dk[0]); b.set(15, 20 + bob, '#14080a', 200); b.set(18, 19 + bob, '#14080a', 200); b.set(13, 16 + bob, '#14080a', 170);
+  sp.g.set(13, 8 + bob, [255, 40, 40], 120); sp.g.set(20, 8 + bob, [255, 40, 40], 120);
   if (gun) { b.shadeRect(21, 18 + bob, 10, 4, rp('#3a4458', 4), { depth: 1 }); sp.glow(24, 19 + bob, '#3fb0ff'); sp.glow(27, 19 + bob, '#3fb0ff'); sp.glow(30, 19 + bob, '#bfeaff'); }
   return sp.finish();
 }
@@ -169,6 +227,14 @@ function ratSprite(pose = {}) {
   // Beine
   const l = step ? 1 : 0;
   b.rect(11 - l, 27 + bob, 2, 2 + (1 - bob), fur[1]); b.rect(18 + l, 27 + bob, 2, 2 + (1 - bob), fur[1]); b.rect(21, 27, 2, 2, fur[1]); b.rect(9, 27, 2, 2, fur[1]);
+  // Fellsträhnen, Schnurrhaare, Zähne, Schwanzringe
+  b.hline(10, 21 + bob, 9, fur[3], 190); b.hline(10, 26 + bob, 8, fur[0], 170);
+  for (const [x, y] of [[13, 22], [16, 23], [18, 24]]) b.set(x, y + bob, fur[0], 160);
+  b.line(25 + lunge * 2, 22 + bob, 29 + lunge * 2, 21 + bob, '#d8c8c0', 1, 170); b.line(25 + lunge * 2, 23 + bob, 29 + lunge * 2, 24 + bob, '#d8c8c0', 1, 170);
+  b.set(25 + lunge * 2, 24 + bob, '#fff'); b.set(24 + lunge * 2, 24 + bob, '#fff');
+  for (const [x, y] of [[6, 24], [5, 23], [4, 22], [3, 21]]) b.set(x, y + bob, '#a87a6a', 220);
+  b.set(12, 20 + bob, '#fff0c0'); b.set(14, 20 + bob, '#ffb04a');
+  sp.g.set(24 + lunge * 2, 22 + bob, [255, 40, 40], 120);
   return sp.finish();
 }
 function dogSprite(pose = {}) {
@@ -184,6 +250,15 @@ function dogSprite(pose = {}) {
   for (const x of [10, 13, 18, 21]) b.set(x, 19 + bob, '#ffb04a');
   b.shadeRect(9, 24 + bob, 3, 5 - bob, dk, { depth: 1 }); b.shadeRect(19 + (step ? 1 : 0), 24 + bob, 3, 5 - bob, dk, { depth: 1 });
   b.shadeRect(12 - (step ? 1 : 0), 24 + bob, 3, 5 - bob, dk, { depth: 1 }); b.shadeRect(23, 24 + bob, 3, 5 - bob, dk, { depth: 1 });
+  // Panzerplatten, Rippen, Zähne, Krallen
+  b.hline(8, 17 + bob, 12, m[3], 190); b.hline(9, 22 + bob, 10, dk[0], 170);
+  for (const x of [11, 14, 17]) { b.vline(x, 19 + bob, 3, dk[0], 150); }
+  for (const [x, y] of [[9, 18], [16, 17], [20, 19]]) b.set(x, y + bob, '#e8eef6');
+  for (let i = 0; i < 3; i++) b.set(26 + lunge * 2 + i, 22 + bob, '#fff');
+  for (const x of [9, 12 - (step ? 1 : 0), 19 + (step ? 1 : 0), 23]) { b.hline(x, 29 - bob, 3, '#c8d0dc'); }
+  b.set(23 + lunge * 2, 16 + bob, m[3]); b.set(27 + lunge * 2, 18 + bob, dk[0]);
+  sp.g.set(24 + lunge * 2, 17 + bob, [255, 40, 40], 120); sp.g.set(26 + lunge * 2, 17 + bob, [255, 40, 40], 120);
+  b.line(6, 17 + bob, 4, 14, '#ffb04a', 1, 220);
   return sp.finish();
 }
 function bulldozerSprite(pose = {}) {
@@ -228,6 +303,12 @@ function droneSprite(pose = {}) {
   b.vline(9, y0 - 3, 3, '#2a2e3a'); b.vline(22, y0 - 3, 3, '#2a2e3a');
   b.disc(16 + lunge, y0 + 4, 2.4, '#1a0a0a'); sp.glow(16 + lunge, y0 + 4, '#ff2a2a'); sp.glow(15 + lunge, y0 + 4, '#ff6a6a'); sp.glow(16 + lunge, y0 + 3, '#ff6a6a');
   b.rect(12, y0 + 7, 9, 1, '#2a2e3a'); b.set(11, y0 + 5, '#ffe36b'); sp.glow(21, y0 + 5, '#3fe0ff');
+  // Linsenring, Panelnähte, Rotorunschärfe, Düsen
+  for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]) b.set(16 + lunge + dx, y0 + 4 + dy, '#8a94a4');
+  b.hline(10, y0 + 1, 12, m[0], 150); b.vline(16, y0 - 1, 2, m[3]);
+  b.hline(4, y0 - 5, 8, '#c8d0dc', 90); b.hline(20, y0 - 5, 8, '#c8d0dc', 90);
+  b.set(8, y0 - 6, '#e8eef6'); b.set(23, y0 - 6, '#e8eef6');
+  sp.glow(12, y0 + 8, '#3fb0ff', 170); sp.glow(20, y0 + 8, '#3fb0ff', 170); b.set(14, y0 + 2, m[3]); b.set(19, y0 + 2, m[3]);
   return sp.finish();
 }
 function zombieSprite(pose = {}) {
