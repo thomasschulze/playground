@@ -1,0 +1,10 @@
+{
+  "name": "stellar-dominion-music-lab",
+  "private": true,
+  "type": "module",
+  "description": "Weboberfläche zum Anpassen, Hören und Exportieren des prozeduralen STELLAR-DOMINION-Musikgenerators",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  }
+}
