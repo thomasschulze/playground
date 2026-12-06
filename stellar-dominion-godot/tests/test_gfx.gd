@@ -47,3 +47,16 @@ func test_palette_complete() -> void:
 func test_planet_span() -> void:
 	check_equal(PlanetSprite.span_for(64), 80, "64 px → 80")
 	check_equal(PlanetSprite.span_for(34), 44, "34 px → 44")
+
+
+func test_cursors_have_all_kinds_and_phases() -> void:
+	var atlas := SpriteAtlas.load_atlas("cursors")
+	for kind in ["default", "select", "move", "attack", "enter", "deploy", "harvest", "sell", "repair", "nope", "place",
+			"scroll-n", "scroll-ne", "scroll-e", "scroll-se", "scroll-s", "scroll-sw", "scroll-w", "scroll-nw"]:
+		for pulse in 2:
+			check(atlas.has_frame("%s/%d" % [kind, pulse]), "Cursor %s/%d" % [kind, pulse])
+
+
+func test_ui_palette_colors() -> void:
+	check_equal(UiPainter.col("amber"), Color("#f2b544"), "amber")
+	check_equal(UiPainter.col("edgeDark"), Color("#080a0e"), "edgeDark")
