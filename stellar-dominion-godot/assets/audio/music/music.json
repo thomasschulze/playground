@@ -1,0 +1,373 @@
+{
+ "version": 1,
+ "tracks": {
+  "menu": {
+   "loop": true,
+   "bpm": 80,
+   "bar_seconds": 3,
+   "bars": 28,
+   "length_seconds": 84,
+   "sample_rate": 24000,
+   "level": 0.6,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/menu_base.ogg"
+    }
+   ]
+  },
+  "galaxy": {
+   "loop": true,
+   "bpm": 68,
+   "bar_seconds": 3.5294,
+   "bars": 24,
+   "length_seconds": 84.7059,
+   "sample_rate": 24000,
+   "level": 0.75,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/galaxy_base.ogg"
+    }
+   ]
+  },
+  "briefing": {
+   "loop": true,
+   "bpm": 96,
+   "bar_seconds": 2.5,
+   "bars": 16,
+   "length_seconds": 40,
+   "sample_rate": 24000,
+   "level": 0.55,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/briefing_base.ogg"
+    }
+   ]
+  },
+  "desert": {
+   "loop": true,
+   "bpm": 100,
+   "bar_seconds": 2.4,
+   "bars": 28,
+   "length_seconds": 67.2,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/desert_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/desert_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/desert_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/desert_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "ice": {
+   "loop": true,
+   "bpm": 88,
+   "bar_seconds": 2.7273,
+   "bars": 28,
+   "length_seconds": 76.3636,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/ice_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/ice_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/ice_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/ice_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "jungle": {
+   "loop": true,
+   "bpm": 112,
+   "bar_seconds": 2.1429,
+   "bars": 28,
+   "length_seconds": 60,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/jungle_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/jungle_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/jungle_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/jungle_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "moon": {
+   "loop": true,
+   "bpm": 76,
+   "bar_seconds": 3.1579,
+   "bars": 28,
+   "length_seconds": 88.421,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/moon_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/moon_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/moon_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/moon_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "lava": {
+   "loop": true,
+   "bpm": 126,
+   "bar_seconds": 1.9048,
+   "bars": 28,
+   "length_seconds": 53.3333,
+   "sample_rate": 24000,
+   "level": 0.43,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/lava_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/lava_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/lava_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/lava_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "toxic": {
+   "loop": true,
+   "bpm": 104,
+   "bar_seconds": 2.3077,
+   "bars": 28,
+   "length_seconds": 64.6154,
+   "sample_rate": 24000,
+   "level": 0.6,
+   "default_intensity": 0.4,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/toxic_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/toxic_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/toxic_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/toxic_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "ashen": {
+   "loop": true,
+   "bpm": 116,
+   "bar_seconds": 2.069,
+   "bars": 28,
+   "length_seconds": 57.931,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 0.5,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/ashen_base.ogg"
+    },
+    {
+     "name": "drums_calm",
+     "file": "music/ashen_drums_calm.ogg",
+     "gate": {
+      "max": 0.6
+     }
+    },
+    {
+     "name": "drums_battle",
+     "file": "music/ashen_drums_battle.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    },
+    {
+     "name": "lead",
+     "file": "music/ashen_lead.ogg",
+     "gate": {
+      "min": 0.6
+     }
+    }
+   ]
+  },
+  "battle": {
+   "loop": true,
+   "bpm": 132,
+   "bar_seconds": 1.8182,
+   "bars": 16,
+   "length_seconds": 29.0909,
+   "sample_rate": 24000,
+   "level": 0.4,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "base",
+     "file": "music/battle_base.ogg"
+    }
+   ]
+  },
+  "victory": {
+   "loop": false,
+   "bpm": 104,
+   "bar_seconds": 2.3077,
+   "bars": 5,
+   "length_seconds": 11.7885,
+   "sample_rate": 24000,
+   "level": 0.6,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "full",
+     "file": "music/victory_full.ogg"
+    }
+   ]
+  },
+  "defeat": {
+   "loop": false,
+   "bpm": 66,
+   "bar_seconds": 3.6364,
+   "bars": 5,
+   "length_seconds": 18.4318,
+   "sample_rate": 24000,
+   "level": 0.5,
+   "default_intensity": 1,
+   "fade_seconds": 1.5,
+   "stems": [
+    {
+     "name": "full",
+     "file": "music/defeat_full.ogg"
+    }
+   ]
+  }
+ }
+}
