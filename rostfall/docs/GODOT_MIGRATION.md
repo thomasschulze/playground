@@ -478,7 +478,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 |---|---|---|
 | 0 Werkzeuge/Gerüst | **fertig** (2026-12-06) | Godot 4.5.1 headless installiert, `rostfall/godot/` mit `project.godot` (GL Compatibility, Nearest, Pixel-Snap, 1280×720, InputMap mit physischen Tasten: WASD/Pfeile/Numpad/QEZYC, 1–6, Leertaste/./Num5, F/Enter, R, X, H, G, I/K/J, Esc), Pixelify Sans + OFL (von `raw.githubusercontent.com`, `github.com/.../raw` liefert 403 am Proxy), `theme.tres`, Testrunner + `test_case.gd` aus chronos7 kopiert. Tests: 3/3 grün (Dummy-Tests). Export-Templates bewusst noch nicht geladen (Phase 8). |
 | 1 Brückenwerkzeuge | **fertig** (2026-12-06) | `tools/godot/`: `export_data.mjs` (9 Datenmodule → `scripts/data/*.gd`, `xpForLevel` bleibt von Hand), `export_golden.mjs`, `bake_art.mjs` (+ `bake_entry.js`), `bake_audio.mjs` (+ `bake_audio_entry.js`). Alle laufen deterministisch (zweiter Lauf ändert nichts) **außer** den WAVs: vereinzelt weichen Samples um 1 LSB ab (Chromium-Float-Rundung), siehe Abweichungen. `npm test` grün. Details siehe unten. |
-| 2 Kern/Daten | offen | |
+| 2 Kern/Daten | **fertig** (2026-12-06) | `scripts/core/{js_math,rng,noise,grid,stable_sort,const}.gd` (Klassen `JsMath`, `Rng`, `ValueNoise`, `GridOps`, `StableSort`, `Const`), `scripts/data/progression.gd` (`Progression.xp_for_level`). Tests: **24/24 grün** (`test_js_math`, `test_rng_noise` inkl. 6 Seeds × 1000 Werte exakt, hash2/vnoise/fbm mit großen und negativen Werten, `test_grid` mit exakter FOV-Besuchsreihenfolge, A*-Pfaden und BFS auf generierten Leveln, `test_data`). Grid-Tests laufen über `tests/support/golden_level.gd` (Level-Stub aus den Dumps); mit der echten `Level`-Klasse in Phase 3 zusätzlich wiederholen. |
 | 3 Welt/Generatoren | offen | |
 | 4 Spiellogik | offen | |
 | 5 Welt-Darstellung | offen | |
@@ -522,6 +522,19 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
   Alle anderen Werkzeuge sind bitgleich.
 - **Pfad `rostfall/` Brückenwerkzeuge nutzen `playwright`:** `require('playwright')` funktioniert im Container, Fallback ist
   `/opt/node-tools/node_modules/playwright`.
+
+### Phase-2-Notizen (Stolpersteine, gelten für alle weiteren Phasen)
+
+- **`hash2` rechnet mit Doubles:** Bei Seeds > ~4 Mio. überschreitet `s * 2147483647` die 2^53-Grenze, JS rundet dann. `Rng.hash2` nutzt
+  deshalb `float`-Arithmetik und `JsMath.to_int32(float)` (Modulo 2^32 in float). Wer Ganzzahlen verwendet, bricht die Parität bei großen Seeds.
+- **Namen:** Rng-Methoden heißen `int_in`, `float_in` (statt `int`/`float`), `chance`, `pick`, `shuffle`, `weighted`; Zustand `s`.
+  `Noise` ist in Godot eine eingebaute Klasse, deshalb `ValueNoise`. Preload-Konstanten dürfen keine nativen Klassennamen tragen (`TileData` → Fehler).
+- **GDScript hat kein `trunc`/`truncf`:** `f - fmod(f, 1.0)` verwenden bzw. `int(f)` (schneidet zur 0 hin ab, wie `| 0`, nur im int64-Bereich).
+- **`Godot-JSON`** parst Dezimalzahlen nicht exakt (letzte Stellen) und liefert alle Zahlen als `float`: RNG-Werte über `roundi(v * 2^32)` und
+  Zähler (`Rng.s`) vergleichen, andere Floats mit 1e-12.
+- **Compiler-Eigenheit:** Ein Ternary auf einer `const`-Dictionary (`Tiles.T["X"] if Tiles.T.has("X") else 0`) ließ das Parsen ewig hängen. Solche Konstrukte vermeiden.
+- `JsMath.num_str` gibt Anzeigezahlen wie JS aus (ganze Zahlen ohne `.0`); volle JS-Rundreise (`0.1+0.2`) wird nicht nachgebildet (`str(float)` hat ~14 Stellen).
+- Ein hängender `godot --headless -s`-Lauf ist fast immer ein Parse-Problem: mit `timeout 60` starten.
 
 ---
 

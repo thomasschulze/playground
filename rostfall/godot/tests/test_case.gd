@@ -21,3 +21,7 @@ func check_equal(actual: Variant, expected: Variant, message := "") -> bool:
 
 func check_contains(text: String, fragment: String, message := "") -> bool:
 	return check(text.contains(fragment), "%s – „%s“ nicht in „%s“" % [message, fragment, text])
+
+
+func check_close(actual: float, expected: float, tolerance := 1e-12, message := "") -> bool:
+	return check(absf(actual - expected) <= tolerance, "%s – erwartet %s, erhalten %s" % [message, expected, actual])
