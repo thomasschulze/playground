@@ -29,6 +29,20 @@ func test_manifest_loads() -> void:
 	check(not m.voice.is_empty(), "Stimmen-Einträge vorhanden")
 
 
+func test_unreadable_manifest_names_the_path() -> void:
+	var good := _load()
+	check_equal(good.load_error, "", "kein Fehlertext bei geladenem Manifest")
+	var missing := AudioManifest.new()
+	check(not missing.load_from("res://gibt_es_nicht/manifest.json", AudioManifest.MUSIC_META_PATH), "fehlendes Manifest wird nicht geladen")
+	check(not missing.loaded, "loaded bleibt false")
+	check(missing.load_error.begins_with("Audio-Manifest nicht lesbar: "), "Meldung beginnt mit dem Grund (%s)" % missing.load_error)
+	check(missing.load_error.contains("res://gibt_es_nicht/manifest.json"), "Meldung nennt den fehlenden Pfad")
+	check(not missing.load_error.contains(AudioManifest.MUSIC_META_PATH), "intakte Datei wird nicht genannt")
+	var both := AudioManifest.new()
+	both.load_from("res://nein_a.json", "res://nein_b.json")
+	check(both.load_error.contains("nein_a.json") and both.load_error.contains("nein_b.json"), "beide Pfade genannt")
+
+
 func test_every_sfx_key_has_files() -> void:
 	var m := _load()
 	for sfx_name: String in REFERENCED_SFX:
@@ -449,8 +463,8 @@ func test_voice_priorities_and_queue() -> void:
 	check_equal(v.say(VoiceLines.CONSTRUCTION_COMPLETE), VoiceAnnouncer.SayResult.SPOKEN, "Wichtiges (2) unterbricht Info (1)")
 	check_equal(backend.cancelled, 1, "Unterbrechung bricht das Backend ab")
 	check_equal(v.say(VoiceLines.INSUFFICIENT_FUNDS), VoiceAnnouncer.SayResult.QUEUED, "Info (1) wird eingereiht")
-	check(VoiceAnnouncer.is_accepted(VoiceAnnouncer.SayResult.QUEUED) and not VoiceAnnouncer.is_accepted(VoiceAnnouncer.SayResult.COOLDOWN),
-		"is_accepted: gesprochen/eingereiht ja, Cooldown nein")
+	check(VoiceAnnouncer.is_spoken_or_queued(VoiceAnnouncer.SayResult.QUEUED) and not VoiceAnnouncer.is_spoken_or_queued(VoiceAnnouncer.SayResult.COOLDOWN),
+		"is_spoken_or_queued: gesprochen/eingereiht ja, Cooldown nein")
 	check_equal(backend.spoken.size(), 2, "eingereihte Zeile noch nicht gesprochen")
 	backend.on_end.call()
 	check_equal(backend.spoken.back(), ["insufficient_funds", "Nicht genug Credits"], "eingereihte Zeile folgt")
@@ -512,13 +526,13 @@ func test_service_sfx_music_and_buses() -> void:
 	tree.root.add_child(service)
 	service.setup()
 	check(service.manifest.loaded, "Dienst lädt das Manifest")
-	for bus_name in ["Master", "Music", "SFX", "Voice"]:
+	for bus_name: StringName in [AudioService.BUS_MASTER, AudioService.BUS_MUSIC, AudioService.BUS_SFX, AudioService.BUS_VOICE]:
 		check(AudioServer.get_bus_index(bus_name) >= 0, "Bus %s existiert" % bus_name)
-	check(AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Master")) >= 2, "Master mit Kompressor und Limiter")
+	check(AudioServer.get_bus_effect_count(AudioServer.get_bus_index(AudioService.BUS_MASTER)) >= 2, "Master mit Kompressor und Limiter")
 
 	service.set_volumes(Volumes.new(0.8, 0.3, 0.5, 0.9))
 	check_equal(service.get_volumes().music, 0.3, "Musiklautstärke")
-	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), linear_to_db(0.5)), "SFX-Bus-Pegel")
+	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(AudioService.BUS_SFX)), linear_to_db(0.5)), "SFX-Bus-Pegel")
 	service.set_muted(true)
 	check_equal(service.effective_volume(Volumes.Channel.VOICE), 0.0, "stumm = 0")
 	service.set_muted(false)

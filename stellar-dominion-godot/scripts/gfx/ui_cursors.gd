@@ -61,7 +61,7 @@ static func atlas_key(kind: Kind) -> String:
 	return _ATLAS_KEYS[kind]
 
 
-## Zeichnet den Zeiger mit dem Hotspot auf `pos`; `t` (Sekunden) wählt die Puls-Phase wie `Math.floor(t*6) % 2`.
-func draw(canvas: CanvasItem, kind: Kind, pos: Vector2, t: float = 0.0) -> void:
-	var pulse := int(floorf(t * 6.0)) % 2
+## Zeichnet den Zeiger mit dem Hotspot auf `pos`; `time` (Sekunden) wählt die Puls-Phase wie `Math.floor(t*6) % 2`.
+func draw(canvas: CanvasItem, kind: Kind, pos: Vector2, time: float = 0.0) -> void:
+	var pulse := int(floorf(time * 6.0)) % 2
 	_atlas.frame("%s/%d" % [atlas_key(kind), pulse]).draw(canvas, pos)

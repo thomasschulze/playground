@@ -16,4 +16,4 @@ func _tool_cursor() -> UiCursors.Kind:
 
 
 func _command_for(target: Building) -> Dictionary:
-	return UiCommands.set_repair(target.id, not target.repairing)
+	return Commands.set_repair(target.id, not target.repairing)

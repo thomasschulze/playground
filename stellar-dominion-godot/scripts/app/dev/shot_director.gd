@@ -76,7 +76,7 @@ func _shot_planet() -> void:
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	var planet := PlanetSprite.create(biome, 64, PlanetOptions.with_seed(13))
+	var planet := PlanetSprite.create(biome, 64, PlanetOptions.for_mission(1))
 	planet.position = Vector2(span / 2, span / 2)
 	planet.rotation_angle = 0.7
 	vp.add_child(planet)
@@ -141,10 +141,10 @@ func _run_game_steps(model: GameScreenModel, steps: String) -> void:
 			"deploy":
 				for u in model.world.units:
 					if u.type == "mcv" and u.owner == GameScreenModel.PLAYER:
-						model.session.issue(UiCommands.deploy(u.id))
+						model.session.issue(Commands.deploy(u.id))
 						break
 			"build":
-				model.session.issue(UiCommands.build(parts[1]))
+				model.session.issue(Commands.build(parts[1]))
 			"select":
 				var ids: Array[int] = []
 				for u in model.world.units:

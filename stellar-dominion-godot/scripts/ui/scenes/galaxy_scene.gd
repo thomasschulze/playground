@@ -39,7 +39,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		var g: Dictionary = m["galaxy"]
 		var node := MapNode.new(m, GfxMath.js_round(40.0 + float(g["x"]) * 560.0), GfxMath.js_round(MAP_TOP + 36.0 + float(g["y"]) * 240.0),
 				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
-		node.planet = add_planet(String(m["biome"]), node.size, PlanetOptions.with_seed(int(m["id"]) * 13))
+		node.planet = add_planet(String(m["biome"]), node.size, PlanetOptions.for_mission(int(m["id"])))
 		nodes.append(node)
 	selected = _node_for(services.ports.progress.next_mission_id())
 	if selected == null:

@@ -143,7 +143,7 @@ func test_hotkeys_reach_controller() -> void:
 	r.selection.clear()
 	m.handle_input(_key(KEY_2))
 	check_equal(r.selection.id_list(), [tank.id], "Shift+2 speichert")
-	r.controller.note_alert(50, 50)
+	r.controller.note_alert(Vector2(50, 50))
 	m.handle_input(_key(KEY_SPACE))
 	check(r.camera.x > 0.0, "Leertaste springt zum Alarm")
 	m.handle_input(_key(KEY_HOME))
@@ -191,7 +191,7 @@ func test_paused_and_blocked() -> void:
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	r.selection.set_ids([tank.id])
 	m.set_blocked(InputMapper.BLOCK_PAUSE, true, InputMapper.BlockScope.GAME)
-	check(not m.is_blocked() and m.is_game_blocked(), "Pause sperrt nur die Spielsteuerung")
+	check(not m.is_fully_blocked() and m.is_game_blocked(), "Pause sperrt nur die Spielsteuerung")
 	m.handle_input(_key(KEY_S))
 	check(r.issued.is_empty(), "pausiert: keine Spielbefehle")
 	m.handle_input(_key(KEY_P))
@@ -199,7 +199,7 @@ func test_paused_and_blocked() -> void:
 	m.set_blocked(InputMapper.BLOCK_PAUSE, false)
 	check(not m.is_game_blocked(), "Pause aufgehoben")
 	m.set_blocked(&"test", true)
-	check(m.is_blocked() and m.is_game_blocked(), "volle Sperre betrifft auch die Spielsteuerung")
+	check(m.is_fully_blocked() and m.is_game_blocked(), "volle Sperre betrifft auch die Spielsteuerung")
 	m.handle_input(_key(KEY_P))
 	m.handle_input(_key(KEY_S))
 	check_equal(seen.size(), 1, "blockiert: nichts")
@@ -211,20 +211,20 @@ func test_pause_is_one_more_blocking_owner() -> void:
 	m.set_blocked(InputMapper.BLOCK_PAUSE, true, InputMapper.BlockScope.GAME)
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, false)
-	check(m.is_game_blocked() and not m.is_blocked(), "Missionsende freigeben lässt die Pause bestehen")
+	check(m.is_game_blocked() and not m.is_fully_blocked(), "Missionsende freigeben lässt die Pause bestehen")
 	m.set_blocked(InputMapper.BLOCK_PAUSE, false)
 	check(not m.is_game_blocked(), "Pause freigeben: alles frei")
 
 
 func test_blocking_has_one_owner_per_source() -> void:
 	var m := InputMapper.new()
-	check(not m.is_blocked(), "anfangs frei")
+	check(not m.is_fully_blocked(), "anfangs frei")
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, true)
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, false)
-	check(m.is_blocked(), "die Überblendung sperrt weiter, auch wenn das Missionsende freigibt")
+	check(m.is_fully_blocked(), "die Überblendung sperrt weiter, auch wenn das Missionsende freigibt")
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, false)
-	check(not m.is_blocked(), "ohne Sperrbesitzer frei")
+	check(not m.is_fully_blocked(), "ohne Sperrbesitzer frei")
 
 
 func test_bind_and_unbind_reset_scene_state_atomically() -> void:
@@ -236,9 +236,9 @@ func test_bind_and_unbind_reset_scene_state_atomically() -> void:
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, true)
 	m.bind_game(r.controller)
-	check(m.is_blocked(), "die Überblendung gehört dem SceneManager und bleibt")
+	check(m.is_fully_blocked(), "die Überblendung gehört dem SceneManager und bleibt")
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, false)
-	check(not m.is_blocked() and not m.is_game_blocked(), "Missionsende- und Pause-Sperre der alten Szene sind weg")
+	check(not m.is_fully_blocked() and not m.is_game_blocked(), "Missionsende- und Pause-Sperre der alten Szene sind weg")
 	m.handle_input(_key(KEY_P))
 	check_equal(seen, [InputMapper.SceneKey.PAUSE], "Szenentasten an")
 	var got: Array[UiInputEvent] = []

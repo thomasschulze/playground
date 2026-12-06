@@ -12,4 +12,4 @@ func _tool_cursor() -> UiCursors.Kind:
 
 
 func _command_for(target: Building) -> Dictionary:
-	return UiCommands.sell(target.id)
+	return Commands.sell(target.id)

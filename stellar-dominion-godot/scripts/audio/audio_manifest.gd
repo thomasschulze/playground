@@ -16,11 +16,16 @@ var music: Dictionary = {}
 ## Musik (Laufzeit-Metadaten): Track → { loop, bpm, bars, length_seconds, default_intensity, fade_seconds, stems: [{ name, file, gate? }] }
 var music_meta: Dictionary = {}
 var loaded := false
+## Leer, solange `loaded`; sonst der Grund (mit den betroffenen Pfaden), z. B. „Audio-Manifest nicht lesbar: res://…“.
+var load_error := ""
 
 
+## Lädt die Standarddateien. Ein unlesbares Manifest meldet genau einmal `push_error` (Pfad im Text) und liefert ein
+## Manifest mit `loaded == false` (der Audiodienst bleibt dann stumm statt abzustürzen).
 static func load_default() -> AudioManifest:
 	var m := AudioManifest.new()
-	m.load_from(MANIFEST_PATH, MUSIC_META_PATH)
+	if not m.load_from(MANIFEST_PATH, MUSIC_META_PATH):
+		push_error(m.load_error)
 	return m
 
 
@@ -32,6 +37,17 @@ func load_from(manifest_path: String, music_path: String) -> bool:
 	music = data.get("music", {})
 	music_meta = meta.get("tracks", {})
 	loaded = not sfx.is_empty() and not music_meta.is_empty()
+	var unreadable := PackedStringArray()
+	if data.is_empty():
+		unreadable.append(manifest_path)
+	if meta.is_empty():
+		unreadable.append(music_path)
+	if loaded:
+		load_error = ""
+	elif not unreadable.is_empty():
+		load_error = "Audio-Manifest nicht lesbar: %s" % ", ".join(unreadable)
+	else:
+		load_error = "Audio-Manifest nicht lesbar: keine Effekte/Tracks in %s und %s" % [manifest_path, music_path]
 	return loaded
 
 

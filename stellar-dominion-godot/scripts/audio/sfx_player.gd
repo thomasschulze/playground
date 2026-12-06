@@ -8,7 +8,7 @@ const SLOT_COUNT := 24
 const SLOT_BUS_PREFIX := "SfxSlot"
 
 var _manifest: AudioManifest
-var _target_bus: StringName = &"SFX"
+var _target_bus: StringName = AudioService.BUS_SFX
 var _slots: Array[AudioStreamPlayer] = []
 var _panners: Array[AudioEffectPanner] = []
 var _slot_name: Array[String] = []
@@ -17,12 +17,12 @@ var _last_start: Dictionary = {}
 var _streams: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _clock: Callable = Callable()
-var _unknown_warned: Dictionary = {}
+var _unknown := WarnOnce.new()
 
 
 ## Erzeugt einen einsatzbereiten Player mit seinen Stimmen-Plätzen. `target_bus` muss existieren; `clock` liefert Sekunden
 ## (Standard: Engine-Zeit), austauschbar für Tests.
-static func create(manifest: AudioManifest, target_bus: StringName = &"SFX", clock: Callable = Callable()) -> SfxPlayer:
+static func create(manifest: AudioManifest, target_bus: StringName = AudioService.BUS_SFX, clock: Callable = Callable()) -> SfxPlayer:
 	var player := SfxPlayer.new()
 	player._configure(manifest, target_bus, clock)
 	return player
@@ -72,9 +72,7 @@ func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float =
 		return false
 	var entry: Dictionary = _manifest.sfx_entry(sfx_name)
 	if entry.is_empty():
-		if not _unknown_warned.has(sfx_name):
-			_unknown_warned[sfx_name] = true
-			push_warning("SfxPlayer: unbekannter Effekt '%s'" % sfx_name)
+		_unknown.warn(sfx_name, "SfxPlayer: unbekannter Effekt '%s'" % sfx_name)
 		return false
 	if volume <= 0.001 or _slots.is_empty() or not is_inside_tree():
 		return false
@@ -124,9 +122,7 @@ func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float =
 
 ## Namen, die angefragt wurden, dem Manifest aber fehlen (je einmal; für Tests und Diagnose).
 func unknown_names() -> Array[String]:
-	var out: Array[String] = []
-	out.assign(_unknown_warned.keys())
-	return out
+	return _unknown.keys()
 
 
 ## Anzahl gerade klingender Effekte (für Tests und Diagnose).

@@ -45,28 +45,23 @@ var _jitter: Vector2 = Vector2.ZERO
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services)
 	backdrop = Backdrop.new(31, 30.0, 120)
-	_background = DrawLayerNode.new()
-	_background.painter = _paint_background_layer
-	add_child(_background)
-	_foreground = DrawLayerNode.new()
-	_foreground.painter = _paint_foreground
-	_foreground.z_index = Z_FOREGROUND
-	add_child(_foreground)
+	_background = DrawLayerNode.attach(self, _paint_background_layer)
+	_foreground = DrawLayerNode.attach(self, _paint_foreground, Z_FOREGROUND)
 	mission_id = MissionParams.from_dict(params).mission_id
 	mission = services.mission(mission_id)
-	_sky = SKY.get(String(mission["biome"]), SKY["desert"])
+	var biome := String(mission["biome"])
+	if not SKY.has(biome):
+		push_error("LandingScene: kein Himmel für Biom '%s' (desert genutzt)" % biome)
+	_sky = SKY.get(biome, SKY["desert"])
 	for i in 70:
 		_streaks.append(_new_streak(true))
 	for i in 7:
 		_clouds.append({ "x": _rng.randf() * Layout.SCREEN_W, "y": Layout.SCREEN_H + i * 70.0, "w": 60.0 + _rng.randf() * 120.0, "s": 0.6 + _rng.randf() * 0.6 })
 	_build_planet_viewport()
-	_glow_layer = DrawLayerNode.new()
-	_glow_layer.painter = _paint_glow
-	_glow_layer.z_index = Z_FOREGROUND + 1
+	_glow_layer = DrawLayerNode.attach(self, _paint_glow, Z_FOREGROUND + 1)
 	var glow := CanvasItemMaterial.new()
 	glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	_glow_layer.material = glow
-	add_child(_glow_layer)
 
 
 ## Der Planet wird mit 160 px in einem eigenen Viewport gerendert und mit Nearest-Filter vergrößert (klobige Pixel wie im JS).
@@ -77,7 +72,7 @@ func _build_planet_viewport() -> void:
 	_planet_viewport.transparent_bg = true
 	_planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_planet_viewport)
-	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, PlanetOptions.with_seed(mission_id * 13))
+	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, PlanetOptions.for_mission(mission_id))
 	_planet_sprite.position = Vector2(span, span) / 2.0
 	_planet_viewport.add_child(_planet_sprite)
 

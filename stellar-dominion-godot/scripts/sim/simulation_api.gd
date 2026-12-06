@@ -3,8 +3,8 @@ extends SimView
 ## Das einzige Steuerungsgesicht der Sim (CONTRACT.md §1–§2): die lesende `SimView` plus Takt, Befehle und Ereignisse.
 ##
 ## Umhüllt eine SimWorld und leitet nur Read-Model-Felder sowie die Vertragsabfragen/-befehle weiter. Nur Code, der
-## die Sim antreibt (GameSession, GameScreenModel, ShotDirector, Soak-/Replay-Tests), hält eine `SimulationApi`; alle Leser
-## (gfx, Auswahl, Hover, Kamera, Anzeigen) bekommen dieselbe Instanz als `SimView`.
+## die Sim antreibt (`GameSession` – privat –, ShotDirector, Soak-/Replay-Tests), hält eine `SimulationApi`; alle Leser
+## (GameScreenModel, gfx, Auswahl, Hover, Kamera, Anzeigen) bekommen dieselbe Instanz als `SimView` (`GameSession.view`).
 
 
 func _init(world: SimWorld) -> void:

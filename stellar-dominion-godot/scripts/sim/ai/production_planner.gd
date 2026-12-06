@@ -41,8 +41,8 @@ func update() -> void:
 		if harvesters == 0 and vitems.size() > 0 and vitems[0] != "harvester":
 			# gar kein Einkommen: Ernter an die Spitze
 			for item: String in vitems.duplicate():
-				world.issue(player, { "type": Protocol.Command.CANCEL, "item": item })
-		world.issue(player, { "type": Protocol.Command.BUILD, "item": "harvester" })
+				world.issue(player, Commands.cancel(item))
+		world.issue(player, Commands.build("harvester"))
 		return
 	if harvesters == 0 and refineries > 0:
 		return
@@ -58,4 +58,4 @@ func update() -> void:
 				choices.append([item, AiProfile.UNIT_WEIGHTS[item]])
 		var pick: Variant = world.rng.weighted(choices)
 		if pick != null:
-			world.issue(player, { "type": Protocol.Command.BUILD, "item": pick })
+			world.issue(player, Commands.build(String(pick)))

@@ -78,11 +78,11 @@ func test_scene_manager_fades_and_swaps() -> void:
 	h.start(SceneNames.TITLE)
 	h.scenes.go_to(SceneNames.CREDITS, BackParams.to_params(SceneNames.TITLE))
 	check(h.scenes.is_transitioning(), "Übergang läuft")
-	check(h.mapper.is_blocked(), "Eingabe ist während der Abblendung gesperrt")
+	check(h.mapper.is_fully_blocked(), "Eingabe ist während der Abblendung gesperrt")
 	check_equal(h.scene_name(), SceneNames.TITLE, "noch die alte Szene")
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.CREDITS, "danach die neue Szene")
-	check(not h.mapper.is_blocked(), "Eingabe wieder frei")
+	check(not h.mapper.is_fully_blocked(), "Eingabe wieder frei")
 	check_equal(h.scenes.fade_alpha(), 0.0, "klar")
 	h.dispose()
 
@@ -106,12 +106,29 @@ func test_scene_manager_leaves_unknown_scenes_to_the_builder() -> void:
 		manager.update(0.02)
 	check_equal(asked, [SceneNames.TITLE, &"nope"] as Array[StringName], "der Builder wurde nach beiden Namen gefragt")
 	check(manager.current == title and manager.current_name == SceneNames.TITLE, "Builder scheitert: die alte Szene bleibt stehen")
-	check(not manager.is_transitioning() and not h.mapper.is_blocked(), "Übergang beendet, Eingabe frei")
+	check(not manager.is_transitioning() and not h.mapper.is_fully_blocked(), "Übergang beendet, Eingabe frei")
 	manager.go_to_immediately(&"nope")
 	check(manager.current == title, "sofortiger Wechsel auf eine unbekannte Szene ändert nichts")
 	if manager.current != null:
 		manager.current.exit()
 	host.free()
+	h.dispose()
+
+
+func test_game_with_unknown_mission_is_not_built_and_the_old_scene_stays() -> void:
+	var h := UiHarness.new(tree)
+	check(SceneFactory.create(SceneNames.GAME, MissionParams.to_params(99), h.services) == null, "unbekannte Mission: keine Spielszene")
+	var built := SceneFactory.create(SceneNames.GAME, MissionParams.to_params(2), h.services)
+	check(built != null, "bekannte Mission wird gebaut")
+	if built != null:
+		built.free()
+	var title := h.start(SceneNames.TITLE)
+	h.scenes.go_to_immediately(SceneNames.GAME, MissionParams.to_params(99))
+	check(h.scenes.current == title and h.scenes.current_name == SceneNames.TITLE, "die alte Szene bleibt stehen")
+	h.scenes.go_to(SceneNames.GAME, MissionParams.to_params(99))
+	for i in 60:
+		h.scenes.update(0.02)
+	check(h.scenes.current == title and not h.scenes.is_transitioning() and not h.mapper.is_fully_blocked(), "auch nach der Abblendung: alte Szene, Eingabe frei")
 	h.dispose()
 
 

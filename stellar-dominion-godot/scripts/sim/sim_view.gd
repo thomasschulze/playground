@@ -34,7 +34,7 @@ var projectiles: Array[Projectile]:
 	get: return _w.projectiles
 var mission: MissionState:
 	get: return _w.mission
-## Je Spieler die Zähler (`unitsBuilt`, `unitsLost`, … `harvested`).
+## Je Spieler die Zähler (`PlayerStats`: `units_built`, `units_lost`, … `harvested`; `to_dict()` liefert die JS-Schlüssel).
 var stats: Array[PlayerStats]:
 	get: return _w.stats
 

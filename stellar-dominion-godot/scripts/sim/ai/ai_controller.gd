@@ -50,11 +50,11 @@ func _deploy_mcv() -> void:
 	if mcv == null or not Navigation.is_nav_idle(mcv):
 		return
 	if world.can_deploy(mcv.id):
-		world.issue(player, { "type": Protocol.Command.DEPLOY, "id": mcv.id })
+		world.issue(player, Commands.deploy(mcv.id))
 		return
 	var spot: Variant = _find_deploy_spot(mcv)
 	if spot != null:
-		world.issue(player, { "type": Protocol.Command.MOVE, "ids": [mcv.id], "x": (spot as Vector2).x, "y": (spot as Vector2).y })
+		world.issue(player, Commands.move([mcv.id], (spot as Vector2).x, (spot as Vector2).y))
 
 
 ## Nächstes Feld (Mitte, Tile-Koordinaten) im Umkreis von 9, auf dem die MBF entfalten könnte, oder null.

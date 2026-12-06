@@ -25,6 +25,15 @@ func test_unit_atlas_covers_every_unit_and_team() -> void:
 	check(f != null and f.size().x > 8 and f.size().y > 8, "Panzer-Sprite hat Größe")
 
 
+func test_unreadable_atlas_is_empty_and_shows_the_placeholder() -> void:
+	check(SpriteAtlas.load_atlas("units").loaded, "vorhandener Atlas ist geladen")
+	var broken := SpriteAtlas.load_atlas("gibt_es_nicht")
+	check(not broken.loaded, "fehlende Datei: Atlas bleibt leer (push_error statt assert)")
+	check(not broken.has_frame("v/tank/blue/0/0/0"), "leerer Atlas hat keine Rahmen")
+	check(broken.frame("v/tank/blue/0/0/0") == SpriteAtlas.placeholder(), "leerer Atlas liefert den Platzhalter")
+	check_equal(broken.missing_keys(), ["v/tank/blue/0/0/0"], "der Platzhalter wird gemeldet")
+
+
 func test_building_atlas_covers_every_building() -> void:
 	var atlas := SpriteAtlas.load_atlas("buildings")
 	for type: String in BuildingDefs.BUILDINGS:

@@ -10,7 +10,7 @@ func _rig_with_yard() -> UiTestRig:
 
 
 func test_mode_virtuals() -> void:
-	var ctx := ModeContext.new()
+	var ctx := UiTestRig.new().new_context(func(_cmd: Dictionary) -> bool: return true)
 	var normal := NormalMode.new(ctx)
 	check(normal.is_default() and normal.allows_drag_select() and not normal.on_cancel(), "Normalmodus: Standard, Rahmen erlaubt, nichts abzubrechen")
 	check_equal(normal.kind(), InteractionMode.Kind.NORMAL, "Art Normal")
@@ -26,7 +26,7 @@ func test_mode_virtuals() -> void:
 
 
 func test_cancel_returns_to_normal_through_context_signal() -> void:
-	var ctx := ModeContext.new()
+	var ctx := UiTestRig.new().new_context(func(_cmd: Dictionary) -> bool: return true)
 	var requests := [0]
 	ctx.normal_requested.connect(func() -> void: requests[0] += 1)
 	var attack := AttackMoveMode.new(ctx)
@@ -60,12 +60,15 @@ func test_drag_select_only_in_modes_that_allow_it() -> void:
 
 func test_toggle_tool_switches_and_toggles_off() -> void:
 	var r := UiTestRig.new()
-	r.controller.toggle_tool(InteractionMode.Kind.SELL)
+	r.controller.toggle_sell()
 	check_equal(r.controller.mode_kind(), InteractionMode.Kind.SELL, "Verkaufen")
-	r.controller.toggle_tool(InteractionMode.Kind.REPAIR)
+	r.controller.toggle_repair()
 	check_equal(r.controller.mode_kind(), InteractionMode.Kind.REPAIR, "Wechsel direkt zu Reparieren")
-	r.controller.toggle_tool(InteractionMode.Kind.REPAIR)
+	r.controller.toggle_repair()
 	check(r.controller.mode.is_default(), "gleiches Werkzeug nochmal: zurück zum Standardmodus")
+	r.controller.toggle_sell()
+	r.controller.toggle_sell()
+	check(r.controller.mode.is_default(), "Verkaufen zweimal: zurück zum Standardmodus")
 
 
 func test_select_takes_typed_entities() -> void:
@@ -153,7 +156,7 @@ func test_sidebar_pings_expire_and_tooltip_for_widgets() -> void:
 	var rig := UiTestRig.new()
 	rig.world.add_building("cyard", 0, 4, 4, true)
 	var sidebar := Sidebar.new(rig.controller, rig.camera, rig.selection, rig.ports)
-	sidebar.ping(10.0, 12.0)
+	sidebar.ping(Vector2(10.0, 12.0))
 	check_equal(sidebar.pings.size(), 1, "ein Ping")
 	sidebar.update(Sidebar.PING_TIME + 0.1)
 	check(sidebar.pings.is_empty(), "Ping läuft ab")
@@ -186,16 +189,16 @@ func test_pause_menu_signals() -> void:
 	menu.resume_requested.connect(func() -> void: got.append("resume"))
 	menu.restart_requested.connect(func() -> void: got.append("restart"))
 	menu.abandon_requested.connect(func() -> void: got.append("abandon"))
-	menu.show_menu()
+	menu.open()
 	menu.escape()
 	check_equal(got, ["resume"], "Esc im Hauptmenü setzt fort")
-	menu.show_menu()
+	menu.open()
 	UiHarness.find_button(menu.current_widgets(), "Mission neu starten").activate()
 	check_equal(menu.page, PauseMenu.Page.CONFIRM, "Rückfrage")
 	check_equal(menu.confirm_action, PauseMenu.Confirm.RESTART, "Neustart")
 	UiHarness.find_button(menu.current_widgets(), "Ja").activate()
 	check_equal(got, ["resume", "restart"], "Neustart bestätigt")
-	menu.show_menu()
+	menu.open()
 	UiHarness.find_button(menu.current_widgets(), "Aufgeben").activate()
 	UiHarness.find_button(menu.current_widgets(), "Nein").activate()
 	check_equal(menu.page, PauseMenu.Page.MAIN, "Nein führt zurück")
@@ -230,7 +233,7 @@ func test_pause_menu_opens_on_requested_page() -> void:
 	var rig := UiTestRig.new()
 	rig.ports.painter = UiPainter.new(PixelFont.new())
 	var menu := PauseMenu.new(rig.ports.painter, rig.ports.sounds, rig.ports.settings, rig.api)
-	menu.show_menu(PauseMenu.Page.HELP)
+	menu.open(PauseMenu.Page.HELP)
 	check_equal(menu.page, PauseMenu.Page.HELP, "Startseite Steuerung")
 	menu.escape()
 	check_equal(menu.page, PauseMenu.Page.MAIN, "Esc führt zum Hauptmenü")

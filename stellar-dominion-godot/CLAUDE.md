@@ -38,16 +38,18 @@ scenes ──► game ──► input ──► ports          ports  = Schnitts
 ```
 
 Auch `scripts/sim` hat eine azyklische Ordnung seiner Unterordner (`SIM_PACKAGES` im Architekturtest, samt Vollständigkeits-/Zyklentest):
-`core`, `entities` sind Blätter; `map` ► `core`; `path` ► `core`, `map`; `systems` ► `core`, `entities`; `commands`, `ai` ► `systems` (+ `core`, `entities`);
-`setup` ► alles bis auf `commands`. Die Wurzel (`Sim`, `SimView`, `SimulationApi`, `SimWorld`) steht darüber; einzige Rückkante ist bewusst `SimWorld`
-(Aggregatwurzel: hält Karte, Entities und Systeme, die ihrerseits die Welt bekommen; `SIM_HUB_CLASSES`) – `Sim`/`SimView`/`SimulationApi` darf kein Unterordner nennen.
+`core`, `entities` sind Blätter; `map` ► `core`; `path` ► `core`, `map`; `systems` ► `core`, `entities`, `map`, `path` (über `world.map`/`world.pathfinder`; die Typnamen `GameMap`/`Pathfinder` stehen dort nicht);
+`commands`, `ai` ► `systems` (+ `core`, `entities`; `map`/`path` mittelbar); `setup` ► alles bis auf `commands`. Die Wurzel (`Sim`, `SimView`, `SimulationApi`, `SimWorld`) steht darüber; einzige Rückkante ist bewusst `SimWorld`
+(Aggregatwurzel: hält Karte, Entities und Systeme, die ihrerseits die Welt bekommen; `SIM_HUB_CLASSES`) – nur `systems`, `ai`, `commands`, `setup` dürfen sie nennen (Positivliste `SIM_HUB_USERS`; die Blätter `core`, `entities`, `map`, `path` nie);
+`Sim`/`SimView`/`SimulationApi` darf kein Unterordner nennen.
 
 `app/dev/` (ShotDirector, Beispieldaten der Nachbesprechung) ist per `exclude_filter` aus allen Exporten ausgeschlossen; `Boot` lädt es nur dynamisch über den Pfad, wenn es existiert (`--shot`, `--scene=debrief`). Kein anderes Skript benennt `ShotDirector` (Test).
 
 `gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
-(`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von GameSession/GameScreenModel/ShotDirector/Tests); die UI gibt Befehle
-nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**` (dort liegen außer den generierten Tabellen die handgepflegten Schlüsselkonstanten `SfxNames`/`VoiceLines`): kein `Node`,
-`Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload`. Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat).
+(`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von `GameSession` (privat, Leser bekommen `GameSession.view: SimView`; `GameScreenModel` hält nur `SimView`)/ShotDirector/Tests;
+auch `Sim` (Weltbau) kennen gfx/audio nicht); die UI gibt Befehle nur über den `issue`-Callable des `GameController` aus (einziger Aufruf: `ModeContext.issue_command`); `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**` (dort liegen außer den generierten Tabellen die handgepflegten Schlüsselkonstanten `SfxNames`/`VoiceLines`): kein `Node`,
+`Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload` (Test über beide Schichten; die Erkennung selbst hat Gegenproben mit synthetischem Quelltext, jeder Scan-Test zählt seine Dateien).
+Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat, jedes Export-Preset `scripts/app/dev/*` ausschließt und Befehls-Dictionaries nur `Commands` baut).
 
 ## Port-Regeln Simulation (Determinismus)
 
@@ -163,7 +165,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   **Nacharbeit Runde 2** (nach 3b; kleine Befunde der zweiten Review-Runde, 236 Tests, Bilder unverändert): siehe „Offene Punkte“ – dort steht, was behoben und was bewusst offen ist.
   **Nacharbeit Paket 4** (API-Design, bildgleich zu vorher, 248 Tests; Sim unberührt):
   *Enums statt Tags*: `UiCursors.Kind` ist ein echtes `enum` (`UiCursors.atlas_key(kind)` liefert den Atlas-Schlüssel; `CameraScroller.has_edge_cursor()` statt leerem Namen), `ContextOrder.Ack { NONE, MOVE, ATTACK }`,
-  `PauseMenu.Page` (`show_menu`/`open_menu(start_page)`), `Layout.Column` für `grid_column`, `MessageLog` nur mit `Protocol.MessageKind.*` (`INFO`/`VOICE` dort ergänzt, die Sim sendet sie nie).
+  `PauseMenu.Page` (`open(start_page)`/`close()`, seit Paket 7), `Layout.Column` für `grid_column`, `MessageLog` nur mit `Protocol.MessageKind.*` (`INFO`/`VOICE` dort ergänzt, die Sim sendet sie nie).
   *Datensätze*: `MinimapLayout` (origin, size, scale) statt Dictionary, `Minimap.to_tile`/`WorldViewPort.radar_tile` liefern `Vector2` und `NO_TILE` (`WorldViewPort.has_tile`), `ChoiceOption` (UiChoice), `SliderSpec` (OptionsPanel),
   `MessageEntry` (text, kind, time_left, lines, `alpha()`), `PlanetOptions` (`with_seed`, `Clouds`, `atmosphere`) statt Dictionary für `PlanetSprite.create`.
   *Stille Rückfälle*: `PlanetSprite.create` warnt bei unbekanntem Biom; `SettingsPort`-Setter lassen bei ungültigem Wert den bisherigen stehen und warnen (`try_coerce` → `null` bei ungültig, `coerce` = Standard für das Laden und prüft den Schlüssel);
@@ -197,7 +199,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   `AlliancePalette` (ui/common) benennt die Rohfarben des Allianzblaus (Galaxie, Missionswahl, Nachbesprechung, Abspann).
 
   **Nacharbeit Paket 5b** (ui/app-Struktur, OO-001/002/005/006/008/009/010; Sim-Verhalten unberührt, Golden Traces grün, bildgleich: alle 11 Szenen und 30 Zusatzbilder – Spiel Mission 1/4/6 mit `select:tank`, `place:power` gültig/ungültig, Bau-Tooltip Gebäude/Einheit, Pausenmenü, Pause (P), Nachbesprechung Sieg/Niederlage, Landung, Briefing, Galaxie, Abspann u. a. – pixelgleich zu `git archive HEAD` mit gleichem ShotDirector, 0 abweichende Pixel; Soak `--long` grün; 279 Tests):
-  *Befehle/Klick (OO-001)*: `UiCommands` (ui/game) ist die einzige Fabrik der Befehls-Dictionaries der UI (`move/attack_move/attack/harvest/enter/stop/deploy/build/cancel/place/sell/set_repair`, gleiche Schlüssel und Reihenfolge wie `CommandHandler`/CONTRACT_GODOT.md, `test_game_parts`
+  *Befehle/Klick (OO-001)*: `UiCommands` (seit Paket 7: `Commands` in `scripts/data`, auch für die Sim-KI) ist die einzige Fabrik der Befehls-Dictionaries (`move/attack_move/attack/harvest/enter/stop/deploy/build/cancel/place/sell/set_repair`, gleiche Schlüssel und Reihenfolge wie `CommandHandler`/CONTRACT_GODOT.md, `test_game_parts`
   prüft die Formen und dass die Sim sie annimmt); `OrderResolver`, Modi, `GameController` und `ShotDirector` benutzen sie. Die Klicklogik der Bau-Icons liegt im `GameController.click_build_option(option, button) -> BuildClick` (inkl. Platzierungs-Gültigkeit);
   `BuildColumn` ist nur noch Zustand/Treffer. Die Felder des Controllers (`world/player/camera/selection/sounds/announcer/input`) sind privat; `Sidebar(controller, camera, selection, ports)`.
   *Modell (OO-002)*: `GameScreenModel(ports, session)` (die Sitzung erzeugt nur `GameScene`; `settings.difficulty` einmalig dort) ist nur noch Aufbau, Eingabebindung, Pause/Menü und Zeitablauf. Ausgelagert: `MissionEndTracker` (Stand, Zeit, Verlustgrund, Bewertung,
@@ -210,6 +212,19 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   *Modi/Ereignisse (OO-009)*: `StructureToolMode` ist die Basis von `SellMode`/`RepairMode`; `ContextOrder.execute(ctx)` gibt Befehle samt Quittung aus (Normal- und Angriffsbewegungsmodus); `SimEvent` (scripts/data: `type`, `owner(key)` mit `NO_OWNER = -99`, `is_owned_by`, `pos()`, `number`, `text`) ersetzt die doppelte Besitzer-/Positionslesart in `SoundDirector` und Router.
   *Eingabe (OO-010)*: `InputState` hat nur lesende Eigenschaften (Zuweisung ist ein Parserfehler), geschrieben wird über `move_to/set_shift/leave_window/set_button/set_action_held/clear_held`; die Pause ist ein weiterer Sperrbesitzer des `InputMapper` (`BLOCK_PAUSE` mit `BlockScope.GAME`: nur die Spielsteuerung ruht,
   Szenentasten wirken weiter, damit P die Pause beenden kann; `BlockScope.ALL` für Überblendung/Missionsende), `paused` entfällt. `ShotDirector` kennt zusätzlich die Schritte `place:<item>`, `pointer:<x>:<y>`, `pause`, `halt`.
+
+  **Nacharbeit Paket 7** (Warnungen und einfache Vorschläge der 3. Review-Runde; Sim-Regeln, Hashes, Golden Traces unberührt, Soak `--long` grün, bildgleich: alle 11 Szenen und 30 Zusatzbilder pixelgleich zu `git archive HEAD`; 286 Tests):
+  *Architekturtest*: `SIM_HUB_USERS` (Positivliste für `SimWorld`), Matrix `systems` ► `map`, `path`; Reinheit gilt für `sim` **und** `data`; `Sim` in `SIM_CONTROL_TYPES` (gfx/audio und ui/app außer `GameSession` kennen es nicht);
+  `_strip_source` (zeichenweise über Zeilen, auch `"""`-Texte), `_token_regex(token)` (Punkt/Klammer escaped, Wortgrenze) mit Gegenproben (`OS.get_ticks_msec()`/`print(` erkannt, Kommentar/Zeichenkette nicht, `preload(` ≠ `load(`);
+  Scan-Tests zählen ihre Dateien; Export-Test prüft alle Presets; `Protocol.Command` nur in `Commands`/`Protocol`/`CommandHandler`; ein einziger Aufruf des UI-Befehlswegs.
+  *Befehlsfabrik (OO-014)*: `Commands` (scripts/data, ersetzt `UiCommands`) wird von UI, ShotDirector, Sim-KI (`AIController`, `ArmyCommander`, `BasePlanner`, `ProductionPlanner`: alle 14 Literale) und `CommandHandler._attack` benutzt; Schlüssel und Reihenfolge unverändert,
+  `ids` sind `Array[int]`. Koordinaten bleiben `x, y` als `float`: ein `Vector2` (float32) würde die Doppel-Genauigkeit der KI-Ziele kürzen und die Traces ändern (API-022 deshalb nicht umgesetzt).
+  *Namen/APIs*: `PlanetOptions.for_mission(id)` (einzige Stelle mit `* 13`), `PlanetSprite.BIOME_SEEDS` vs. `PlanetOptions.USE_BIOME_SEED`, `place_at(…, angle)`; `VoiceAnnouncer.is_spoken_or_queued`; `InputMapper.is_fully_blocked()` (nur `BlockScope.ALL`);
+  `AudioManifest.load_default` meldet einmal `push_error("Audio-Manifest nicht lesbar: <Pfade>")` (`load_error`); `SpriteAtlas.load_atlas` ohne `assert`: `push_error` und leerer Atlas (`loaded == false`, nur Platzhalter);
+  `GameController.toggle_sell()/toggle_repair()`; `ServiceDirectorSink(…, music_player, …)`; `MusicPlayer.TRACK_DEFAULT_INTENSITY`; `GameScreenModel.paused`/`PauseMenu.is_open` nur lesbar; `note_alert`/`Sidebar.ping` nehmen `Vector2`;
+  Parameter `message`/`time`, `TextStyle._SCALE_KEY_BASE` privat, Busnamen aus `AudioService.BUS_*`; `run_tests.gd` endet ohne gefundene Tests mit Exitcode 1; `LandingScene` meldet ein unbekanntes Biom.
+  *Struktur*: `GameSession.world` privat, Leser über `GameSession.view`; `ModeContext` mit Pflichtparametern und `issue_command`; `SceneFactory.create` liefert für das Spiel ohne Geländedateien `null` (alte Szene bleibt); `Sim.category_of` entfernt;
+  `UnitVisuals` ohne `flying` (WorldView nutzt `u.is_air`); `DrawLayerNode.attach(parent, painter, z)` statt fünf Kopien; `WarnOnce` (scripts/data) statt sechs Kopien „einmal je Schlüssel melden“.
 
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
@@ -246,11 +261,17 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
 `GameScreenModel.world` ist `SimView`, `ModeContext` bekommt alles im Konstruktor, `WorldView.create` meldet fehlende Geländedateien per `push_error` + `null` (kein `assert`), `CampaignProgress.is_unlocked` ist für unbekannte Ids `false`, Literal im `SoundDirector`, Volumes-Kommentar.
 Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
 - *Clean Architecture*: `GameScreenPorts.painter` ist weiter der konkrete `UiPainter` (Pausenmenü zeichnet damit); `HudView`/`SidebarView` bekommen `UiPainter` direkt und messen über `painter.font` (Zeichnen und Messen liegen dort in denselben Zeilen);
-  die Wurzelklasse `SimWorld` ist als Aggregatwurzel von `SIM_PACKAGES` ausgenommen (Rückkante systems/ai/commands/setup ► `SimWorld` und `SimWorld` ► Systeme bleibt ein Hub-Zyklus; echt auflösen würde Schnittstellen für alle Systeme erfordern).
-- *OO*: (Paket 5b erledigt: OO-001, -002, -005, -006, -008, -009, -010.) Offen bleibt: `EventEffects` (gfx) liest Ereignis-Dictionaries weiter direkt (je Schuss und Ereignis, Hotpath; er braucht die Schlüssel ohnehin und kennt die Konvention „Besitzer fehlt“ nicht);
+  die Wurzelklasse `SimWorld` ist als Aggregatwurzel von `SIM_PACKAGES` ausgenommen (Rückkante systems/ai/commands/setup ► `SimWorld`, jetzt per Positivliste `SIM_HUB_USERS` auf diese vier begrenzt; `SimWorld` ► Systeme bleibt ein Hub-Zyklus; echt auflösen würde Schnittstellen für alle Systeme erfordern).
+- *OO*: (Paket 5b erledigt: OO-001, -002, -005, -006, -008, -009, -010; Paket 7: OO-013, -014, -015, -018, -020.) Offen bleibt: `EventEffects` (gfx) liest Ereignis-Dictionaries weiter direkt (je Schuss und Ereignis, Hotpath; er braucht die Schlüssel ohnehin und kennt die Konvention „Besitzer fehlt“ nicht);
   `SimEvent` nutzen `SoundDirector` und `GameEventRouter`.
-- *API*: `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
+- *API*: `x, y` neben `Vector2` an einigen Stellen (`note_alert`/`Sidebar.ping` seit Paket 7 mit `Vector2`; `Commands` bewusst `x, y` als Doppelwert); `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
   `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
+
+**3. Review-Runde, Rest nach Paket 7** (bewusst offen, jeweils ohne Regeländerung möglich):
+- *OO-016* `MissionState` typisieren (Missionsdaten laufen weiter als Dictionary durch `Services.missions`/Szenenparameter; ein typisiertes `MissionInfo` fehlt); *OO-017* `PlayerStats` an die Szenen durchreichen (heute `to_dict()` in `DebriefParams`);
+  *OO-021* `SimView` → `FogSystem` verlagern (Sichtbarkeitsregel liegt in `SimView.can_see`).
+- *S3* gfx-Unterordner (Zeichner, Planet, Minimap …) – gfx bleibt flach. *API-021*: nicht umgesetzt (kein eindeutiger, trivialer Umbau). *API-022*: `Commands`-Koordinaten bleiben `x, y` (Vector2 = float32, siehe Paket 7).
+- *API-024* nur teilweise: neue `push_error`-Meldungen für Audio-Manifest und Landungs-Himmel; `GfxPalette.team_color_of` (generierte Datei) fällt weiter still auf Blau zurück. `MusicPlayer._step_track(t, …)` heißt noch `t` (Spurobjekt, nicht Zeit).
 
 Betrieb:
 - Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), echte Sprachausgabe (keine deutsche Stimme headless), `AudioStreamSynchronized`/`HardLimiter` im Web-Build.

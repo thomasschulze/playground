@@ -10,10 +10,10 @@ var _clock: Callable
 var _get_view_tiles: Callable
 
 
-func _init(sfx_player: SfxPlayer, announcer: VoiceAnnouncer, play_musicer: MusicPlayer, clock: Callable, get_view_tiles: Callable) -> void:
+func _init(sfx_player: SfxPlayer, announcer: VoiceAnnouncer, music_player: MusicPlayer, clock: Callable, get_view_tiles: Callable) -> void:
 	_sfx = sfx_player
 	_announcer = announcer
-	_music = play_musicer
+	_music = music_player
 	_clock = clock
 	_get_view_tiles = get_view_tiles
 
@@ -31,7 +31,7 @@ func play_sfx_at(sfx_name: String, volume: float, pan: float) -> bool:
 
 
 func say(key: String) -> bool:
-	return VoiceAnnouncer.is_accepted(_announcer.say(key))
+	return VoiceAnnouncer.is_spoken_or_queued(_announcer.say(key))
 
 
 func play_music(key: String, fade: float) -> void:

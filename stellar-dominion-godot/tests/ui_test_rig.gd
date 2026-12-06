@@ -129,6 +129,11 @@ func _init(map_size: int = 64) -> void:
 		return true)
 
 
+## Ein Modus-Kontext auf Welt, Auswahl und den Klang-Rekordern; Befehle gehen an `issue_command`.
+func new_context(issue_command: Callable) -> ModeContext:
+	return ModeContext.new(api, 0, selection, audio.ui, audio.announcer, issue_command)
+
+
 ## Ein weiterer Controller auf derselben Kamera/Auswahl, dessen Befehle an `issue_command` gehen.
 func new_controller(issue_command: Callable) -> GameController:
 	return GameController.new(camera, selection, ports, issue_command)

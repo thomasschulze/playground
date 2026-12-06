@@ -17,11 +17,15 @@ enum Confirm { NONE, RESTART, ABANDON }
 ## Seiten des Menüs.
 enum Page { MAIN, OPTIONS, OBJECTIVES, HELP, CONFIRM }
 
-var is_open: bool = false
+## Ist das Menü offen? (nur lesbar; `open`/`close` ändern es)
+var is_open: bool:
+	get:
+		return _open
 var page: Page = Page.MAIN
 ## Aktion der Rückfrage (Seite `Page.CONFIRM`)
 var confirm_action: Confirm = Confirm.NONE
 
+var _open := false
 var _painter: UiPainter
 var _sounds: UiSounds
 var _settings: SettingsPort
@@ -44,14 +48,15 @@ func _init(painter: UiPainter, sounds: UiSounds, settings: SettingsPort, world: 
 	}
 
 
-func show_menu(start_page: Page = Page.MAIN) -> void:
-	is_open = true
+## Öffnet das Menü auf `start_page` (mit Bestätigungsklang).
+func open(start_page: Page = Page.MAIN) -> void:
+	_open = true
 	page = start_page
 	_sounds.confirm()
 
 
-func hide_menu() -> void:
-	is_open = false
+func close() -> void:
+	_open = false
 
 
 ## Widgets der aktuellen Seite (Tests klicken darauf).

@@ -176,7 +176,7 @@ func test_model_with_existing_session_starts_and_shuts_down_cleanly() -> void:
 	var rig := UiTestRig.RecordingAudio.new()
 	var view := RecordingView.new()
 	var model := _model(rig, view)
-	check(model.world == model.session.world, "Welt der übergebenen Sitzung")
+	check(model.world == model.session.view, "Welt der übergebenen Sitzung")
 	check_equal(rig.mission.begun, 0, "Konstruktor beginnt keinen Klang")
 	check(rig.sounds.is_empty(), "Konstruktor spielt keine Musik")
 	check_equal(rig.mission.line_spoken.get_connections().size(), 0, "keine Verbindung vor start()")

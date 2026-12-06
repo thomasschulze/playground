@@ -29,5 +29,5 @@ func click(hover: HoverInfo) -> void:
 	if not _valid(hover.target):
 		ctx.sounds.error()
 		return
-	ctx.issue.call(_command_for(hover.target as Building))
+	ctx.issue_command(_command_for(hover.target as Building))
 	ctx.sounds.click()

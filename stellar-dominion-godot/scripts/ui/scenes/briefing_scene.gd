@@ -21,7 +21,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 21, 2.0, 50)
 	var id := MissionParams.from_dict(params).mission_id
 	mission = services.mission(id)
-	_planet = add_planet(String(mission["biome"]), 150, PlanetOptions.with_seed(id * 13))
+	_planet = add_planet(String(mission["biome"]), 150, PlanetOptions.for_mission(id))
 	_layout_text()
 	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.ports.scenes.go_to(SceneNames.GALAXY))
 	escape_target = SceneNames.GALAXY

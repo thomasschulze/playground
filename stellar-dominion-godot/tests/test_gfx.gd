@@ -187,7 +187,7 @@ func test_minimap_layout_and_tile_lookup() -> void:
 
 func test_planet_options_and_unknown_biome() -> void:
 	var plain := PlanetSprite.create("jungle", 30)
-	check_equal((plain.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEED["jungle"], "ohne Optionen: Startwert des Bioms")
+	check_equal((plain.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEEDS["jungle"], "ohne Optionen: Startwert des Bioms")
 	check_equal((plain.material as ShaderMaterial).get_shader_parameter("clouds"), true, "Dschungel hat Wolken")
 	plain.free()
 	var options := PlanetOptions.with_seed(99)
@@ -203,8 +203,11 @@ func test_planet_options_and_unknown_biome() -> void:
 	check_equal((desert.material as ShaderMaterial).get_shader_parameter("clouds"), true, "Wolken erzwungen")
 	desert.free()
 	var unknown := PlanetSprite.create("gibt_es_nicht", 30)
-	check_equal((unknown.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEED["desert"], "unbekanntes Biom zeigt desert")
+	check_equal((unknown.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEEDS["desert"], "unbekanntes Biom zeigt desert")
 	unknown.free()
+	check_equal(PlanetOptions.for_mission(5).seed_value, 65, "Planet einer Mission: Startwert mission_id * 13")
+	check_equal(PlanetOptions.for_mission(1).seed_value, 13, "Mission 1: Startwert 13")
+	check_equal(PlanetOptions.new().seed_value, PlanetOptions.USE_BIOME_SEED, "ohne Angabe gilt der Startwert des Bioms")
 
 
 func test_unknown_ui_color_is_visible() -> void:

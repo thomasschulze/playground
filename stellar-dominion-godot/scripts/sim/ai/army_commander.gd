@@ -64,7 +64,7 @@ func _defend(army: Array[Unit]) -> void:
 	if intruder == null:
 		return
 	var base := world.base_center(player)
-	var ids: Array = []
+	var ids: Array[int] = []
 	for u in army:
 		if wave_ids.has(u.id) and Geometry.distance(u.x, u.y, base.x, base.y) >= DEFENCE_RADIUS + 6.0:
 			continue
@@ -75,7 +75,7 @@ func _defend(army: Array[Unit]) -> void:
 			continue
 		ids.append(u.id)
 	if not ids.is_empty():
-		world.issue(player, { "type": Protocol.Command.ATTACK, "ids": ids, "targetId": intruder.id })
+		world.issue(player, Commands.attack(ids, intruder.id))
 
 
 func _launch_wave(army: Array[Unit]) -> void:
@@ -94,12 +94,12 @@ func _launch_wave(army: Array[Unit]) -> void:
 		return
 	# Welle losschicken, den Rest als Besatzung zu Hause lassen (stabil nach max_hp absteigend)
 	var by_hp := StableSort.by_key(idle, func(u: Unit) -> float: return u.max_hp, true)
-	var ids: Array = []
+	var ids: Array[int] = []
 	for k in mini(wave_size, by_hp.size()):
 		var u: Unit = by_hp[k]
 		wave_ids[u.id] = true
 		ids.append(u.id)
-	world.issue(player, { "type": Protocol.Command.ATTACK_MOVE, "ids": ids, "x": target.x, "y": target.y })
+	world.issue(player, Commands.attack_move(ids, target.x, target.y))
 	waves += 1
 	next_wave = world.time + profile.wave_interval
 	wave_size = mini(profile.max_wave, wave_size + profile.wave_growth)
@@ -115,10 +115,10 @@ func _push_waves(army: Array[Unit]) -> void:
 		return
 	var target := _choose_target(Vector2(stalled[0].x, stalled[0].y), true)
 	if target != null:
-		var ids: Array = []
+		var ids: Array[int] = []
 		for u in stalled:
 			ids.append(u.id)
-		world.issue(player, { "type": Protocol.Command.ATTACK_MOVE, "ids": ids, "x": target.x, "y": target.y })
+		world.issue(player, Commands.attack_move(ids, target.x, target.y))
 
 
 ## Manchmal Ernter, sonst die nächste feindliche Struktur.

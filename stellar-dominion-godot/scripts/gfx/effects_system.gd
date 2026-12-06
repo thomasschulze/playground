@@ -213,11 +213,11 @@ func plasma_burst(x: float, y: float) -> void:
 
 
 ## Schwebender Text; `owner` = nur für diesen Spieler sichtbar (-1 = für alle).
-func text(x: float, y: float, str: String, color: Color = Color("#6ee26a"), owner: int = -1) -> void:
+func text(x: float, y: float, message: String, color: Color = Color("#6ee26a"), owner: int = -1) -> void:
 	var p := _new(&"text", x, y, 0.0, 1.3)
 	p.moving = true
 	p.vz = 14.0
-	p.text = str
+	p.text = message
 	p.color = color
 	p.text_style = TextStyle.new(color, HORIZONTAL_ALIGNMENT_CENTER, Color.BLACK)
 	p.owner = owner

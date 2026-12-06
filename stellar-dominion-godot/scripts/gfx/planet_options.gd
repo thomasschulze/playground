@@ -6,16 +6,26 @@ extends RefCounted
 ## Wolken: Vorgabe des Bioms, immer oder nie.
 enum Clouds { BIOME_DEFAULT, ON, OFF }
 
-## Startwert des Musters; `BIOME_SEED` = der feste Wert des Bioms
-const BIOME_SEED := -1
+## Platzhalter für `seed_value`: der feste Startwert des Bioms (`PlanetSprite.BIOME_SEEDS`) gilt.
+const USE_BIOME_SEED := -1
 
-var seed_value: int = BIOME_SEED
+var seed_value: int = USE_BIOME_SEED
 var clouds: Clouds = Clouds.BIOME_DEFAULT
 var atmosphere: bool = true
 
 
-## Optionen mit eigenem Startwert (die Szenen wählen `mission_id * 13`).
+## Faktor, der aus der Missionsnummer den Startwert des Planetenmusters macht (die einzige Stelle, die ihn kennt).
+const MISSION_SEED_FACTOR := 13
+
+
+## Optionen mit eigenem Startwert.
 static func with_seed(value: int) -> PlanetOptions:
 	var o := PlanetOptions.new()
 	o.seed_value = value
 	return o
+
+
+## Optionen des Planeten einer Mission: Galaxie, Missionswahl, Briefing, Landung, Nachbesprechung und Abspann zeigen
+## denselben Planeten (Startwert `mission_id * 13`).
+static func for_mission(mission_id: int) -> PlanetOptions:
+	return with_seed(mission_id * MISSION_SEED_FACTOR)

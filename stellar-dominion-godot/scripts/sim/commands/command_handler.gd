@@ -130,7 +130,9 @@ func _attack(player: int, cmd: Dictionary) -> bool:
 		return false
 	if not world.are_enemies(player, target.owner):
 		if target.is_building:
-			return _enter(player, { "ids": cmd["ids"], "targetId": target.id })
+			var ids: Array[int] = []
+			ids.assign(cmd["ids"])
+			return _enter(player, Commands.enter(ids, target.id))
 		_assign_group_destinations(units, target.x, target.y, Orders.MOVE)
 		return true
 	var movers: Array[Unit] = []

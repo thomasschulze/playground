@@ -108,8 +108,8 @@ func set_blocked(source: StringName, on: bool, scope: BlockScope = BlockScope.AL
 		_blockers.erase(source)
 
 
-## Lässt irgendeine Sperre gar nichts durch (`BlockScope.ALL`)?
-func is_blocked() -> bool:
+## Lässt eine Sperre gar nichts durch (`BlockScope.ALL`: Überblendung, Missionsende)? Die Pause allein zählt nicht (`is_game_blocked`).
+func is_fully_blocked() -> bool:
 	return _blockers.values().has(BlockScope.ALL)
 
 
@@ -165,7 +165,7 @@ func _to_game(p: Vector2) -> Vector2:
 
 ## Verteilt ein Ereignis in der Reihenfolge der Spielszene: Szenentasten, (bei ruhender Spielsteuerung Schluss), Vorab-Handler, Empfänger.
 func _emit(ev: UiInputEvent) -> bool:
-	if is_blocked():
+	if is_fully_blocked():
 		return false
 	if ev.kind == UiInputEvent.Kind.KEY_DOWN and _scene_keys_enabled and _scene_key(ev):
 		return true
