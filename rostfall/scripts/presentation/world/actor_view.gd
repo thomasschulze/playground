@@ -4,6 +4,10 @@ extends Node2D
 ## Treffer-Blitz, Alert-Symbol, Animationsposen, Schatten, Statusschimmer. Besitzt keine Spiellogik, liest nur den Akteur.
 
 const TILE := Const.TILE
+## Dauer eines Schritts; entspricht dem Wiederholtakt der Tastatur (InputController.REPEAT_MS), damit Laufen gleichmäßig gleitet.
+const STEP_SECONDS := 0.12
+## Folgt ein Schritt innerhalb dieser Zeit auf den vorigen, läuft er linear (kein Abbremsen/Anfahren pro Kachel).
+const CHAIN_WINDOW := 0.08
 const FLASH_SHADER := preload("res://assets/shaders/flash.gdshader")
 
 var actor: Actor
@@ -32,6 +36,7 @@ var _shadow_center := Vector2.ZERO
 var _shadow_radii := Vector2(9, 3.2)
 var _shield := false
 var _last_actor_facing := 1
+var _idle := 1.0  # Sekunden seit dem Ende des letzten Schritts
 
 
 func _init(p_actor: Actor, p_atlas: ArtAtlas, p_effects: Effects) -> void:
@@ -81,7 +86,7 @@ func top_center() -> Vector2:
 
 
 func enqueue_move(from: Vector2i, to: Vector2i, fast: bool) -> void:
-	queue.append({"fx": from.x * TILE, "fy": from.y * TILE, "tx": to.x * TILE, "ty": to.y * TILE, "t": 0.0, "dur": 0.09 if fast else 0.13})
+	queue.append({"fx": from.x * TILE, "fy": from.y * TILE, "tx": to.x * TILE, "ty": to.y * TILE, "t": 0.0, "dur": 0.09 if fast else STEP_SECONDS})
 	if queue.size() > 4:
 		queue.pop_front()
 		for q in queue:
@@ -107,11 +112,14 @@ func update(dt: float, time: float, level: Level) -> void:
 		facing = a.facing
 	if cur == null and not queue.is_empty():
 		cur = queue.pop_front()
+		cur["linear"] = _idle < CHAIN_WINDOW
+	if cur == null:
+		_idle += dt
 	if cur != null:
 		var c: Dictionary = cur
 		c["t"] += dt * (1.0 + queue.size() * 0.8)
 		var k := minf(1.0, c["t"] / c["dur"])
-		var e := k * k * (3.0 - 2.0 * k)
+		var e := k if c.get("linear", false) else k * k * (3.0 - 2.0 * k)
 		px = c["fx"] + (c["tx"] - c["fx"]) * e
 		py = c["fy"] + (c["ty"] - c["fy"]) * e
 		walk += dt
@@ -119,6 +127,7 @@ func update(dt: float, time: float, level: Level) -> void:
 			px = c["tx"]
 			py = c["ty"]
 			cur = null
+			_idle = 0.0
 	elif queue.is_empty():
 		px = a.x * TILE
 		py = a.y * TILE

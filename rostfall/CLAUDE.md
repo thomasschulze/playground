@@ -42,8 +42,8 @@ godot --headless --path . --export-release Linux build/linux/rostfall.x86_64   #
   - Auto-Erkunden (X), Reisen per Mausklick, Warten (Leertaste).
 - **Zugsystem:** Energie/Speed-Ticks (Gegner `speed` 75–135, Spieler 100). Abklingzeiten (`cd`) in Zügen.
 - **Persistenz:** `Store` (`presentation/persistence/store.gd`): atomares Speichern nach `user://`, Autosave, Export-/Import-Code (`SaveCodec`, importiert auch die Codes der JS-Version), Optionen. Wenn das Save-Format sich ändert: Format-Version erhöhen und alten Import weiter unterstützen.
-- **Optionen:** Lautstärken (Master/SFX/Musik), Stumm, „Weniger Effekte“ (kein Bloom, Regen, Wackeln, Blitze; halb so viele Partikel).
-- **Steuerung:** Maus (Reisen/Angreifen) oder WASD/Pfeile/Numpad, 1–6 Fertigkeiten, F Interagieren, X Auto-Erkunden, Leertaste Warten, H Schnellheilen, R Rasten, G Aufheben, I/K/J Inventar/Charakter/Quests, Esc Menü. Aktionen in `project.godot` (InputMap, physische Tasten).
+- **Optionen** (Menü → Einstellungen, `Store`/`DisplaySettings`): Anzeige Fenster/Vollbild, Fenstergröße, Oberflächengröße (Klein…Riesig, Standard „Groß“ = 1,25), Weltzoom (Auto/2×–4×), VSync, „Wenig Effekte“ (kein Bloom, Regen, Wackeln, Blitze; halb so viele Partikel), Lautstärken, Ton aus. Die Oberfläche skaliert über Godots Stretch-Modus `canvas_items` (+ `content_scale_factor`); das Weltbild wird in `WorldView.resize_to` immer ganzzahlig auf Fensterpixel vergrößert (kein Flimmern bei gebrochenem UI-Faktor).
+- **Steuerung:** Maus (Reisen/Angreifen) oder WASD/Pfeile/Numpad, 1–6 Fertigkeiten, F Interagieren, X Auto-Erkunden, Leertaste Warten, H Schnellheilen, R Rasten, G Aufheben, I/K/J Inventar/Charakter/Quests, Esc Menü. Laufen: Taste halten = gleichmäßiger Schritt-Takt (`InputController._poll_movement`, Abfrage per `Input.is_physical_key_pressed`, 45 ms Wartezeit für Diagonalen aus zwei Tasten, danach 230 ms/120 ms); Schritte gleiten linear, wenn sie direkt aufeinander folgen (`ActorView`).
 
 ## Architektur
 

@@ -17,6 +17,7 @@ var tip: TooltipLayer
 var director: UiDirector
 var audio: AudioDirector
 var overlay_state := OverlayState.new()
+var _zoom := 0
 ## Startoptionen (überschreiben die Kommandozeile), z. B. von tools/shot.gd oder Tests gesetzt.
 var start_args := {}
 
@@ -87,10 +88,16 @@ func _on_hover_tip(bbcode: String, screen_pos: Vector2) -> void:
 func _on_options_changed(options: Dictionary) -> void:
 	audio.apply_options(options)
 	world.set_reduced_effects(bool(options.get("reduced", false)))
+	_zoom = DisplaySettings.world_zoom(options)
+	DisplaySettings.apply(get_window(), options)
+	_on_resize()
 
 
 func _on_resize() -> void:
-	world.resize_to(get_window().size)
+	var win := get_window()
+	var logical := win.get_visible_rect().size
+	var factor := float(win.size.x) / logical.x if logical.x > 0.0 else 1.0
+	world.resize_to(win.size, factor, _zoom)
 
 
 func _notification(what: int) -> void:
