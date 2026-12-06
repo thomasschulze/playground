@@ -5,6 +5,7 @@ extends SceneTree
 ## Optionen: --shot=<lager|ruinen:0|fabrik:1|kern:1|…> --seed=N --class=brecher|spaeher|hacker --out=pfad.png
 ##           --lineup (alle Gegner-Sprites in Reihen um den Spieler, Lesbarkeitsprüfung auf dem Boden des Bioms)
 ##           --wait=N (Frames, Standard 90) --explore=N (Auto-Erkunden-Schritte vor dem Foto) --danger (Gefahrenfeld-Test: Gegner kündigt Angriff an)
+##           --window=title|inventory|character|quests|menu|dialog:<npc> (öffnet das Fenster vor dem Foto)
 
 const MAIN_SCENE := "res://scripts/presentation/main.tscn"
 
@@ -19,7 +20,9 @@ func _initialize() -> void:
 			var eq := a.find("=")
 			_args[a.substr(2, eq - 2) if eq > 0 else a.substr(2)] = a.substr(eq + 1) if eq > 0 else "1"
 	_main = (load(MAIN_SCENE) as PackedScene).instantiate()
-	var start := {"seed": _args.get("seed", "7"), "class": _args.get("class", "brecher")}
+	var start := {"seed": _args.get("seed", "7"), "save_path": "/tmp/rostfall_shot_save.json", "options_path": "/tmp/rostfall_shot_options.json"}
+	if _args.get("window", "") != "title":
+		start["class"] = _args.get("class", "brecher")
 	var shot: String = _args.get("shot", "lager")
 	if shot != "lager":
 		start["level"] = shot
@@ -47,6 +50,23 @@ func _prepare(g: Game) -> void:
 		_stage_danger(g)
 	if _args.has("lineup"):
 		_stage_lineup(g)
+	if _args.has("window"):
+		_open_window(g, String(_args["window"]))
+
+
+## Öffnet ein Fenster: title, inventory, character, quests, menu oder dialog:<npc> (z. B. dialog:schorsch).
+func _open_window(g: Game, id: String) -> void:
+	if id == "title":
+		return  # der Titel wird von main.gd selbst geöffnet
+	if id.begins_with("dialog:"):
+		var npc_id := id.substr(7)
+		var actor: Actor = null
+		for a in g.level.actors:
+			if a.kind == "npc" and a.npc == npc_id:
+				actor = a
+		g.events.dialog.emit({"npc": npc_id, "actor": actor})
+	else:
+		_main.director.toggle(id)
 
 
 ## Stellt einen Gegner neben den Spieler, der einen Angriff ankündigt (prüft die Sichtbarkeit der Gefahrenfelder).

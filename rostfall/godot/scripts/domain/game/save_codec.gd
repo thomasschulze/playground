@@ -5,6 +5,8 @@ extends RefCounted
 ## Der Code ist Base64 über UTF-8-JSON (wie `btoa(unescape(encodeURIComponent(json)))`).
 
 const VERSION := 3
+## Rückgabe von `validate` und `load_into` bei Erfolg (sonst die Fehlermeldung).
+const OK := ""
 const DifficultyTable = preload("res://scripts/data/difficulties.gd")
 
 ## Akteursfelder: [JS-Name, GDScript-Name, Typ]. Typ: int | float | bool | str | any | vec (Vector2i ↔ {x, y} oder null).
@@ -139,14 +141,25 @@ static func encode(d: Dictionary) -> String:
 
 ## Gegenstück zu `encode`; liefert das Dictionary oder null bei kaputtem Code.
 static func decode(code: String) -> Variant:
-	var rx := RegEx.create_from_string("^[A-Za-z0-9+/=\\s]+$")
-	if rx.search(code) == null:
+	var b64 := ""
+	for ch in code.split(" ", false):  # Leerraum innerhalb des Codes ignorieren (wie atob in JS)
+		b64 += ch
+	b64 = b64.replace("\n", "").replace("\r", "").replace("\t", "")
+	if RegEx.create_from_string("^[A-Za-z0-9+/]*={0,2}$").search(b64) == null or b64.length() % 4 == 1:
 		return null
-	var text := Marshalls.base64_to_utf8(code.strip_edges())
+	while b64.length() % 4 != 0:
+		b64 += "="
+	return parse_json(Marshalls.base64_to_utf8(b64))
+
+
+## JSON-Text → Spielstand-Dictionary (Gegenstück zu `to_json`); null bei kaputtem Text.
+static func parse_json(text: String) -> Variant:
 	if text == "":
 		return null
-	var d: Variant = JSON.parse_string(text)
-	return _norm(d) if d is Dictionary else null
+	var json := JSON.new()  # JSON.parse_string würde bei kaputtem Text einen Engine-Fehler loggen
+	if json.parse(text) != Error.OK or not json.data is Dictionary:
+		return null
+	return _norm(json.data)
 
 
 # ------------------------------------------------------------ Laden
@@ -224,7 +237,6 @@ static func _load_level(d: Dictionary) -> Level:
 	return L
 
 
-const OK := ""  ## Rückgabe von `validate` und `load_into` bei Erfolg.
 const _REQUIRED := {"seed": TYPE_INT, "rngState": TYPE_INT, "turn": TYPE_INT, "diffId": TYPE_STRING, "stats": TYPE_DICTIONARY, "flags": TYPE_DICTIONARY,
 	"quests": TYPE_DICTIONARY, "player": TYPE_DICTIONARY, "levelId": TYPE_STRING, "levels": TYPE_ARRAY}
 const _REQUIRED_LEVEL := {"id": TYPE_STRING, "name": TYPE_STRING, "biome": TYPE_STRING, "w": TYPE_INT, "h": TYPE_INT, "tiles": TYPE_ARRAY, "explored": TYPE_ARRAY,
@@ -260,7 +272,7 @@ static func validate(d: Variant) -> String:
 	return OK
 
 
-## Lädt einen Spielstand ins Spiel. Gibt OK ("") bei Erfolg zurück, sonst die Fehlermeldung; bei einem Fehler bleibt das Spiel unverändert.
+## Lädt einen Spielstand ins Spiel. Gibt OK ("") bei Erfolg zurück, sonst die Fehlermeldung. Der Aufbau wird vorab geprüft (`validate`); tiefer verschachtelte Fehler in manipulierten Codes sind noch nicht abgefangen (siehe Phase-6-Notizen: zweiphasiges Laden).
 static func load_into(g: Game, d: Variant) -> String:
 	var err := validate(d)
 	if err != OK:
@@ -294,9 +306,9 @@ static func load_into(g: Game, d: Variant) -> String:
 	g.player = p
 	g.level = g.levels[d["levelId"]]
 	g.level.actors.append(p)
-	g.set_mode("play")
+	g.set_mode(Game.MODE_PLAY)
 	g.reset_runtime_state()
 	g.update_visibility()
 	g.events.levelchanged.emit({"level": g.level})
 	g.events.ui_update.emit({})
-	return ""
+	return OK

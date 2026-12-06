@@ -1,10 +1,11 @@
 class_name InputController
 extends Node
 ## Maus und Tastatur → Spielbefehle (src/ui/input.js): Schritte, Warten, Rasten, Heilen, Interagieren, Fertigkeiten mit Zielmodus,
-## Klick-Reise, Anlaufen und Ansprechen, Auto-Erkunden. Setzt Overlays der Weltansicht (Pfad, Ziele, Hover).
-## Fenster (Inventar, Dialoge, Menü) kommen in Phase 6: bis dahin sperrt nur `enabled`.
+## Klick-Reise, Anlaufen und Ansprechen, Auto-Erkunden. Schreibt den OverlayState (Pfad, Ziele, Hover).
+## Eingabemodus: Fenster offen (sperrt alles außer Esc und den Fenstertasten) > Zielmodus > Spiel.
 
 const SkillTable = preload("res://scripts/data/skills.gd")
+const ItemTable = preload("res://scripts/data/items.gd")
 const ClassTable = preload("res://scripts/data/classes.gd")
 const TileTable = preload("res://scripts/data/tiles.gd")
 
@@ -16,18 +17,30 @@ const KEY_MOVES := {
 	KEY_Q: Vector2i(-1, -1), KEY_KP_7: Vector2i(-1, -1), KEY_E: Vector2i(1, -1), KEY_KP_9: Vector2i(1, -1),
 	KEY_Y: Vector2i(-1, 1), KEY_Z: Vector2i(-1, 1), KEY_KP_1: Vector2i(-1, 1), KEY_C: Vector2i(1, 1), KEY_KP_3: Vector2i(1, 1),
 }
+const WINDOW_KEYS := {KEY_I: "inventory", KEY_K: "character", KEY_J: "quests"}
+const THROW_RADIUS := 6
 const REPEAT_MS := 90
 
 signal hint_changed(text: String)
+## Der Spieler möchte ein Fenster umschalten ("inventory", "character", "quests").
+signal window_requested(window_id: String)
+## Esc ohne laufenden Zielmodus: Fenster schließen oder Menü öffnen.
+signal escape_pressed
+## Tooltip für das Feld unter dem Zeiger ("" = ausblenden), Position in Fensterkoordinaten.
+signal hover_tip_changed(bbcode: String, screen_pos: Vector2)
+## Skill im Zielmodus ("" = keiner).
+signal targeting_changed(skill_id: String)
 
-## Zielmodus einer Fertigkeit: Skill-ID, gültige Zielfelder und Radius der Fläche (0 = Einzelziel).
+## Zielmodus einer Fertigkeit oder eines Wurfs: gültige Zielfelder und Radius der Fläche (0 = Einzelziel).
 class Targeting:
-	var skill_id: String
+	var skill_id: String  # leer beim Werfen
+	var throw_uid: String  # leer bei Fertigkeiten
 	var valid: Array[Vector2i]
 	var aoe_radius: int
 
-	func _init(p_skill_id: String, p_valid: Array[Vector2i], p_aoe_radius: int) -> void:
+	func _init(p_skill_id: String, p_throw_uid: String, p_valid: Array[Vector2i], p_aoe_radius: int) -> void:
 		skill_id = p_skill_id
+		throw_uid = p_throw_uid
 		valid = p_valid
 		aoe_radius = p_aoe_radius
 
@@ -41,11 +54,10 @@ class Followup:
 		return Vector2i(actor.x, actor.y) if actor != null else Vector2i(prop["x"], prop["y"])
 
 
-var enabled := true
-
 var _game: Game
 var _world: WorldView
 var _state: OverlayState
+var _windows: WindowManager
 var _scope := SignalScope.new()
 var _targeting: Targeting = null
 var _exploring := false
@@ -54,10 +66,11 @@ var _timer := 0.0
 var _last_key_ms := 0
 
 
-func _init(game: Game, world: WorldView, state: OverlayState) -> void:
+func _init(game: Game, world: WorldView, state: OverlayState, windows: WindowManager) -> void:
 	_game = game
 	_world = world
 	_state = state
+	_windows = windows
 	_scope.bind(game.events.levelchanged, _on_level_changed)
 	_scope.bind(game.events.hit, _on_hit)
 	_scope.bind(game.events.spotted, _on_spotted)
@@ -90,7 +103,7 @@ func is_exploring() -> bool:
 
 
 func _accepts_input() -> bool:
-	return enabled and _game.mode == Game.MODE_PLAY
+	return _game.mode == Game.MODE_PLAY and not _windows.is_open()
 
 
 ## Bricht Reise, Auto-Erkunden und eine vorgemerkte Interaktion ab.
@@ -115,11 +128,20 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_key(e: InputEventKey) -> void:
-	if not _accepts_input():
-		return
 	var k := e.physical_keycode
 	if k == KEY_ESCAPE:
+		if _targeting != null:
+			cancel_targeting()
+		else:
+			escape_pressed.emit()
+		return
+	if _game.mode != Game.MODE_PLAY:
+		return
+	if WINDOW_KEYS.has(k):
 		cancel_targeting()
+		window_requested.emit(WINDOW_KEYS[k])
+		return
+	if not _accepts_input():
 		return
 	stop_auto()
 	if KEY_MOVES.has(k):
@@ -143,14 +165,27 @@ func _on_key(e: InputEventKey) -> void:
 		KEY_F, KEY_ENTER, KEY_KP_ENTER:
 			_game.interact()
 		KEY_R:
-			if not _game.rest_step():
-				_game.log_text("Nicht mit Gegnern in Sicht." if not _game.hostiles_visible(true).is_empty() else "Du bist fit genug (Rasten bis 70 % LP).", "hint")
+			perform("rest")
 		KEY_X:
-			start_explore()
+			perform("explore")
 		KEY_H:
-			_game.quick_heal()
+			perform("heal")
 		KEY_G:
 			_game.pickup_here()
+
+
+## Leistenaktionen ("heal", "rest", "explore"), per Taste oder Klick auf die Leiste.
+func perform(action: String) -> void:
+	if not _accepts_input():
+		return
+	match action:
+		"heal":
+			_game.quick_heal()
+		"rest":
+			if not _game.rest_step():
+				_game.log_text("Nicht mit Gegnern in Sicht." if not _game.hostiles_visible(true).is_empty() else "Du bist fit genug (Rasten bis 70 % LP).", "hint")
+		"explore":
+			start_explore()
 
 
 func start_explore() -> void:
@@ -184,10 +219,35 @@ func begin_skill(id: String) -> void:
 		_game.log_text("Kein Ziel in Reichweite." if def["target"] == "enemy" else "Kein gültiges Zielfeld.", "warn")
 		_game.events.sfx.emit("deny")
 		return
-	_targeting = Targeting.new(id, valid, int(def.get("aoe", 0)))
+	_targeting = Targeting.new(id, "", valid, int(def.get("aoe", 0)))
 	_state.valid = valid
 	_state.color = OverlayState.COLOR_TARGET
 	hint_changed.emit("%s: Ziel wählen (Klick) · Esc/Rechtsklick bricht ab" % def["name"])
+	targeting_changed.emit(id)
+
+
+## Zielmodus für einen werfbaren Gegenstand (Granate, Brandsatz …): sichtbare Felder mit Sichtlinie im Umkreis.
+func begin_throw(item: Dictionary) -> void:
+	if not _accepts_input():
+		return
+	var g := _game
+	var p := g.player
+	var L := g.level
+	var radius: int = ItemTable.BASES[item["base"]]["use"]["throw"]["r"]
+	var valid: Array[Vector2i] = []
+	for dy in range(-THROW_RADIUS, THROW_RADIUS + 1):
+		for dx in range(-THROW_RADIUS, THROW_RADIUS + 1):
+			var x := p.x + dx
+			var y := p.y + dy
+			if (dx == 0 and dy == 0) or not L.in_bounds(x, y) or not L.is_visible_at(x, y) or L.is_wall(x, y):
+				continue
+			if GridOps.has_los(L, p.x, p.y, x, y):
+				valid.append(Vector2i(x, y))
+	cancel_targeting()
+	_targeting = Targeting.new("", item["uid"], valid, radius)
+	_state.valid = valid
+	_state.color = OverlayState.COLOR_TARGET
+	hint_changed.emit("%s werfen: Zielfeld wählen · Esc bricht ab" % item["name"])
 
 
 ## Beendet den Zielmodus (falls aktiv) und räumt Zielmarkierungen weg.
@@ -197,6 +257,7 @@ func cancel_targeting() -> void:
 	_targeting = null
 	_state.clear_targeting()
 	hint_changed.emit("")
+	targeting_changed.emit("")
 
 
 # ------------------------------------------------------------------------------- Maus
@@ -206,14 +267,19 @@ func _tile_under_mouse() -> Variant:
 	return t if _game.level != null and _game.level.in_bounds(t.x, t.y) else null
 
 
+func _clear_hover() -> void:
+	_state.clear_hover(_targeting != null)
+	hover_tip_changed.emit("", Vector2.ZERO)
+
+
 func _on_mouse_move() -> void:
 	if not _accepts_input():
-		_state.clear_hover(_targeting != null)
+		_clear_hover()
 		return
 	var L := _game.level
 	var t: Variant = _tile_under_mouse()
 	if t == null or not L.is_explored_at(t.x, t.y):
-		_state.clear_hover(_targeting != null)
+		_clear_hover()
 		return
 	var tile: Vector2i = t
 	var hovered: Actor = L.actor_at(tile.x, tile.y) if L.is_visible_at(tile.x, tile.y) else null
@@ -236,6 +302,7 @@ func _on_mouse_move() -> void:
 		if path != null:
 			typed.assign(path)
 		_state.path = typed
+	hover_tip_changed.emit(HoverText.for_tile(_game, tile.x, tile.y), get_viewport().get_mouse_position())
 
 
 func _on_click() -> void:
@@ -249,11 +316,15 @@ func _on_click() -> void:
 	var p := g.player
 	if _targeting != null:
 		if not _targeting.valid.has(t):
-			g.log_text("Ungültiges Ziel.", "warn")
+			g.log_text("Dort kannst du nicht hinzielen.", "warn")
+			g.events.sfx.emit("deny")
 			return
-		var id := _targeting.skill_id
+		var target := _targeting
 		cancel_targeting()
-		g.use_skill(id, t)
+		if target.throw_uid != "":
+			g.use_item(target.throw_uid, t)
+		else:
+			g.use_skill(target.skill_id, t)
 		return
 	stop_auto()
 	if not L.is_explored_at(t.x, t.y):
