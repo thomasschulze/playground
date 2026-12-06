@@ -1,6 +1,6 @@
 class_name InputMapper
 extends RefCounted
-## Übersetzt Godot-`InputEvent`s (Maus, Tasten, Touch) in die Spielereignisse des `GameController`
+## Übersetzt Godot-`InputEvent`s (Maus, Tasten, Touch) in die Spielereignisse des `InputReceiver` (`GameController`)
 ## (Port von ui/input/InputRouter.js, ohne Node und ohne Browser-Listener). Die Szene ruft aus `_input(event)`
 ## `handle_input(event)` auf und pro Frame `update(delta)` (für Langdrücken).
 ##
@@ -67,9 +67,9 @@ const KEY_CODES := {
 }
 
 ## Eingabezustand (Zeiger, gehaltene Tasten) für den Controller.
-var state: InputState = InputState.new()
-## Empfänger der Spielfeld-Ereignisse (darf fehlen: dann nur Zustand und Signale).
-var controller: GameController
+var state: InputState
+## Empfänger der Spielfeld-Ereignisse, im Spiel der `GameController` (darf fehlen: dann nur Zustand und Signale).
+var controller: InputReceiver
 ## Optionaler Vorab-Handler (z. B. Seitenleiste): `(ev: Dictionary) -> bool`, true = verbraucht.
 var pre_handler: Callable
 ## Zeitquelle in Sekunden (für Doppelklick); in Tests ersetzbar.
@@ -93,8 +93,10 @@ var _long_press_pos: Vector2 = Vector2.ZERO
 var _panning: bool = false
 
 
-func _init(game_controller: GameController = null) -> void:
-	controller = game_controller
+## `receiver`: Empfänger der Spielfeld-Ereignisse; `input_state`: geteilter Zeigerzustand (Standard: ein eigener).
+func _init(receiver: InputReceiver = null, input_state: InputState = null) -> void:
+	controller = receiver
+	state = input_state if input_state != null else InputState.new()
 
 
 ## Vollständiges Ereignis mit Standardwerten.
@@ -147,12 +149,12 @@ func update(delta: float) -> void:
 
 
 ## Fenster verliert den Fokus: gehaltene Tasten und Tasten loslassen.
-func focus_lost() -> void:
+func on_focus_lost() -> void:
 	state.clear_held()
 
 
 ## Zeiger hat das Spielfenster verlassen (Kantenscrollen endet).
-func pointer_left() -> void:
+func on_pointer_left() -> void:
 	state.inside = false
 
 
@@ -166,12 +168,12 @@ func _update_pointer(p: Vector2, type: String) -> void:
 	state.x = p.x
 	state.y = p.y
 	state.type = type
-	state.inside = p.x >= 0.0 and p.y >= 0.0 and p.x < Layout.SCREEN_W and p.y < Layout.SCREEN_H
+	state.inside = p.x >= 0.0 and p.y >= 0.0 and p.x < Const.SCREEN_W and p.y < Const.SCREEN_H
 
 
 func _sync_shift(shift_pressed: bool) -> void:
 	if shift_pressed:
-		if not state.has_key("ShiftLeft") and not state.has_key("ShiftRight"):
+		if not state.is_key_down("ShiftLeft") and not state.is_key_down("ShiftRight"):
 			state.set_key("ShiftLeft", true)
 	else:
 		state.set_key("ShiftLeft", false)
@@ -338,7 +340,7 @@ func _touch_up(index: int, cancelled: bool) -> bool:
 
 
 ## Touch abgebrochen (z. B. Systemgeste).
-func touch_cancelled(index: int) -> void:
+func on_touch_cancelled(index: int) -> void:
 	_touch_up(index, true)
 
 

@@ -16,7 +16,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		var m: Dictionary = services.missions[i]
 		var id := int(m["id"])
 		var rect := Rect2i(60 + (i % 2) * 264, 70 + (i >> 1) * 46, 256, 40)
-		var b := add_button(rect, "", func() -> void: services.scenes.go(SceneNames.BRIEFING, { "missionId": id }))
+		var b := add_button(rect, "", func() -> void: services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		b.enabled_when = func() -> bool: return progress.is_unlocked(id)
 		var planet := add_planet(String(m["biome"]), 28, { "seed": id * 13 })
 		_entries.append({ "mission": m, "button": b, "planet": planet })
@@ -24,21 +24,22 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	field.placeholder = "CODE"
 	ui.add(field)
 	add_button(Rect2i(346, 274, 80, 16), "Eingeben", func() -> void: _redeem(field.value))
-	add_button(Rect2i(8, 334, 100, 18), "Zurück", func() -> void: services.scenes.go(SceneNames.TITLE))
+	add_button(Rect2i(8, 334, 100, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.TITLE))
+	escape_target = SceneNames.TITLE
 	_update_planets()
 
 
 func _redeem(code: String) -> void:
-	var id := services.progress.redeem_code(code)
-	if id < 0:
+	var id := services.progress.try_redeem_code(code)
+	if id == ProgressPort.NO_MISSION:
 		feedback = "Ungültiger Code."
 		feedback_ok = false
-		services.audio.ui_error()
+		services.sounds.error()
 		return
 	var m := services.mission(id)
 	feedback = "Freigeschaltet bis Mission %d: %s" % [id, m["planet"]]
 	feedback_ok = true
-	services.audio.ui_confirm()
+	services.sounds.confirm()
 	field.value = ""
 
 
@@ -83,9 +84,3 @@ func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
 	if services.progress.is_conquered(id):
 		font.draw(canvas, "EROBERT", b.x + 250, b.y + 8, Color("#5c9ee8"), HORIZONTAL_ALIGNMENT_RIGHT)
 
-
-func on_unhandled_event(ev: Dictionary) -> bool:
-	if String(ev.get("kind", "")) == "keydown" and String(ev.get("code", "")) == "Escape":
-		services.scenes.go(SceneNames.TITLE)
-		return true
-	return false

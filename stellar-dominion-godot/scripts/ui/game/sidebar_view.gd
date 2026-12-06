@@ -6,10 +6,13 @@ extends RefCounted
 var _painter: UiPainter
 var _column_view: BuildColumnView
 var _cursors: UiCursors
+var _minimap: Minimap
 
 
-func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: Sidebar) -> void:
+## `minimap`: die Radarkarte der Weltansicht (nur die Darstellung kennt sie; das `Sidebar`-Modell nicht).
+func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: Sidebar, minimap: Minimap) -> void:
 	_painter = painter
+	_minimap = minimap
 	_cursors = cursors
 	_column_view = BuildColumnView.new(painter, icons)
 	sidebar.repair_button.icon_painter = _cursor_icon(UiCursors.Kind.REPAIR)
@@ -49,7 +52,7 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	var r := Layout.RADAR
 	_painter.panel(canvas, r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4, UiPainter.PanelStyle.INSET)
 	var radar_on := sb.radar_on()
-	sb.minimap.draw(canvas, Rect2(r), sb.player, Rect2(sb.camera.view_pixels()), radar_on)
+	_minimap.draw(canvas, Rect2(r), sb.player, Rect2(sb.camera.view_pixels()), radar_on)
 	if radar_on:
 		_draw_pings(canvas, sb)
 	else:
@@ -82,7 +85,7 @@ func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
 
 
 func _draw_pings(canvas: CanvasItem, sb: Sidebar) -> void:
-	var l := sb.minimap.layout_for(Rect2(Layout.RADAR))
+	var l := _minimap.layout_for(Rect2(Layout.RADAR))
 	var scale: float = l["scale"]
 	for pg in sb.pings:
 		var t: float = pg["t"]

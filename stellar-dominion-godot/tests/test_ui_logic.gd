@@ -193,25 +193,25 @@ func test_build_column_clicks_issue_commands() -> void:
 	var r := _columns_world()
 	var placed: Array[String] = []
 	var place := func(item: String) -> void: placed.append(item)
-	var issue := func(cmd: Dictionary) -> void: r.api.issue(0, cmd)
+	var issue := func(cmd: Dictionary) -> bool: return r.api.issue(0, cmd)
 	var power := _option(r, "barracks")
 	check(power.prerequisites_met, "Kaserne baubar (Kraftwerk steht)")
-	check_equal(BuildColumn.click_option(power, 0, issue, r.audio, place), BuildColumn.CLICK_BUILD, "Linksklick baut")
-	check_equal(r.audio.sounds, ["ui_click"], "Klickton")
+	check_equal(BuildColumn.click_option(power, 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_BUILD, "Linksklick baut")
+	check_equal(r.audio.sounds, ["click"], "Klickton")
 	check_equal(_option(r, "barracks").queued, 1, "in der Warteschlange")
 	var queued := _option(r, "barracks")
-	check_equal(BuildColumn.click_option(queued, 2, issue, r.audio, place), BuildColumn.CLICK_CANCEL, "Rechtsklick bricht ab")
+	check_equal(BuildColumn.click_option(queued, 2, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_CANCEL, "Rechtsklick bricht ab")
 	check_equal(_option(r, "barracks").queued, 0, "abgebrochen")
 	check(r.audio.sounds.has("voice:cancelled"), "Ansage")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 2, issue, r.audio, place), BuildColumn.CLICK_NONE, "nichts abzubrechen")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 1, issue, r.audio, place), BuildColumn.CLICK_NONE, "Mitteltaste ohne Wirkung")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), 2, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_NONE, "nichts abzubrechen")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), 1, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_NONE, "Mitteltaste ohne Wirkung")
 	# Voraussetzungen fehlen
 	var locked := _option(r, "refinery")
 	check(locked != null, "Option gelesen")
-	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), 0, issue, r.audio, place), BuildColumn.CLICK_ERROR, "Fehler bei fehlenden Voraussetzungen")
+	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_ERROR, "Fehler bei fehlenden Voraussetzungen")
 	# fertiges Gebäude: platzieren
 	var ready_option := _fake_option("power", true, 1, true, false)
-	check_equal(BuildColumn.click_option(ready_option, 0, issue, r.audio, place), BuildColumn.CLICK_PLACE, "Platzieren")
+	check_equal(BuildColumn.click_option(ready_option, 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_PLACE, "Platzieren")
 	check_equal(placed, ["power"], "Platzierungs-Callback")
 
 
@@ -300,7 +300,19 @@ func test_mission_rating() -> void:
 	check_equal(MissionRating.rank_title(7), "", "unbekannt")
 
 
-func test_scene_names() -> void:
-	check_equal(SceneNames.MISSION_SELECT, &"missionSelect", "Wert wie im JS")
-	check_equal(SceneNames.ALL.size(), 11, "elf Szenen")
-	check(SceneNames.is_scene(&"game") and not SceneNames.is_scene(&"nope"), "Prüfung")
+func test_scene_names_and_registry() -> void:
+	check_equal(SceneNames.MISSION_SELECT, &"mission_select", "einheitliche Schreibweise")
+	# Jede Konstante von SceneNames ist in der Fabrik eingetragen und umgekehrt (eine einzige Pflegestelle).
+	var constants: Dictionary = (SceneNames as GDScript).get_script_constant_map()
+	var declared: Array[StringName] = []
+	for key: String in constants:
+		declared.append(constants[key])
+	check_equal(declared.size(), 11, "elf Szenen")
+	for scene_name in declared:
+		check(SceneFactory.has_scene(scene_name), "%s ist registriert" % scene_name)
+	for scene_name in SceneFactory.scene_names():
+		check(declared.has(scene_name), "%s steht in SceneNames" % scene_name)
+	check(SceneFactory.has_scene(&"game") and not SceneFactory.has_scene(&"nope"), "Prüfung")
+	check_equal(SceneFactory.resolve("missionSelect"), SceneNames.MISSION_SELECT, "alte CLI-Schreibweise")
+	check_equal(SceneFactory.resolve("mission_select"), SceneNames.MISSION_SELECT, "neue CLI-Schreibweise")
+	check_equal(SceneFactory.resolve("nope"), &"", "unbekannt")

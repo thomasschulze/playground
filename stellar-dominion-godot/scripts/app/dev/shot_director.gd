@@ -7,6 +7,10 @@ extends Node
 ## Eine komplette Oberflächenszene (640×360), `--time` Sekunden in 1/60-Schritten vorgerückt. Schritte (nur Spiel):
 ## `ff:N` Ticks vorspulen, `deploy` MBF entfalten, `build:<item>` Bau einreihen, `select:<typ>` eigene Einheiten dieses Typs wählen.
 ## Aufruf: `godot --path . --rendering-driver opengl3 -- --shot=…`
+##
+## Entwicklungswerkzeug: Der Ordner `scripts/app/dev` ist per `exclude_filter` aus allen Exporten ausgeschlossen (`export_presets.cfg`);
+## `Boot` lädt diese Datei nur dynamisch, wenn sie existiert. Darum darf es auch Testdaten (`res://tests/golden`) lesen, und
+## kein anderes Skript darf `ShotDirector` direkt benennen.
 
 var _args: Dictionary
 
@@ -26,6 +30,15 @@ func _ready() -> void:
 		_:
 			printerr("Unbekannte Shot-Szene: %s" % _args.get("shot", ""))
 	get_tree().quit()
+
+
+## Erfundene Beispieldaten für die Nachbesprechung (`--scene=debrief`, `--lost` für Niederlage).
+static func demo_debrief_params(args: Dictionary) -> Dictionary:
+	var stats := {
+		"unitsBuilt": 24, "unitsLost": 6, "unitsKilled": 31, "buildingsBuilt": 12, "buildingsLost": 1, "buildingsKilled": 7,
+		"harvested": 12400.0,
+	}
+	return DebriefParams.new(int(args.get("mission", 1)), not args.has("lost"), stats, 2, 754.0, "").to_dict()
 
 
 func _shot_game() -> void:
@@ -93,8 +106,12 @@ func _shot_planet() -> void:
 ## Komplette Oberflächenszene als Bild (siehe Kopfkommentar).
 func _shot_scene() -> void:
 	App.set_process(false)
-	var scene_name := StringName(String(_args.get("scene", SceneNames.TITLE)))
-	App.start(scene_name, App.scene_params(_args, scene_name))
+	var scene_name := SceneFactory.resolve(String(_args.get("scene", SceneNames.TITLE)))
+	if scene_name == &"":
+		printerr("Unbekannte Szene: %s (erlaubt: %s)" % [_args.get("scene"), ", ".join(SceneFactory.scene_names())])
+		return
+	var params := demo_debrief_params(_args) if scene_name == SceneNames.DEBRIEF else App.scene_params(_args, scene_name)
+	App.start(scene_name, params, true)
 	var scene := App.scenes.current
 	if scene == null:
 		printerr("Szene nicht startbar: %s" % scene_name)

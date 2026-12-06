@@ -9,7 +9,7 @@ func test_key_s_issues_stop_for_selected_own_units() -> void:
 	r.selection.set_ids([tank.id])
 	check(r.key("KeyS"), "S verbraucht")
 	check_equal(r.issued, [{ "type": Protocol.Command.STOP, "ids": [tank.id] }], "Stopp-Befehl")
-	check_equal(r.audio.sounds, ["ui_ack_move"], "Ton")
+	check_equal(r.audio.sounds, ["ack_move"], "Ton")
 	r.selection.set_ids([enemy.id])
 	r.key("KeyS")
 	check_equal(r.issued.size(), 1, "fremde Auswahl: nichts zu stoppen")
@@ -21,7 +21,7 @@ func test_key_d_deploys_mcv_when_sim_allows() -> void:
 	r.selection.set_ids([mcv.id])
 	check(r.key("KeyD"), "D verbraucht")
 	check_equal(r.issued, [{ "type": Protocol.Command.DEPLOY, "id": mcv.id }], "Entfalten")
-	check_equal(r.audio.sounds, ["ui_ack_move"], "Ton")
+	check_equal(r.audio.sounds, ["ack_move"], "Ton")
 
 	var r2 := UiTestRig.new()
 	var mcv2 := r2.world.add_unit("mcv", 0, 20.5, 20.5)
@@ -29,7 +29,7 @@ func test_key_d_deploys_mcv_when_sim_allows() -> void:
 	r2.selection.set_ids([mcv2.id])
 	r2.key("KeyD")
 	check_equal(r2.issued.size(), 0, "nicht entfaltbar: kein Befehl")
-	check_equal(r2.audio.sounds, ["ui_error"], "Fehlerton")
+	check_equal(r2.audio.sounds, ["error"], "Fehlerton")
 
 
 func test_key_a_enters_attack_move_and_escape_leaves() -> void:
@@ -54,7 +54,7 @@ func test_attack_move_click_issues_command_and_returns_to_normal() -> void:
 	check_equal(r.issued.size(), 1, "ein Befehl")
 	check_equal(r.issued[0]["type"], Protocol.Command.ATTACK_MOVE, "attackMove")
 	check_equal(r.controller.mode_name(), &"normal", "Modus beendet")
-	check_equal(r.audio.sounds, ["ui_ack_attack"], "Ton")
+	check_equal(r.audio.sounds, ["ack_attack"], "Ton")
 
 
 func test_control_groups_home_and_alert() -> void:
@@ -63,7 +63,7 @@ func test_control_groups_home_and_alert() -> void:
 	var b := r.world.add_unit("infantry", 0, 32.5, 30.5)
 	r.selection.set_ids([a.id, b.id])
 	r.key("Digit1", { "ctrl": true })
-	check_equal(r.audio.sounds, ["ui_confirm"], "Gruppe gespeichert")
+	check_equal(r.audio.sounds, ["confirm"], "Gruppe gespeichert")
 	r.selection.clear()
 	r.key("Digit1")
 	var ids := r.selection.id_list()
@@ -138,12 +138,12 @@ func test_left_click_selects_then_moves() -> void:
 	var tank := r.world.add_unit("tank", 0, 6.5, 6.5)
 	r.click_at_tile(6.5, 6.5)
 	check_equal(r.selection.id_list(), [tank.id], "Klick auf Einheit wählt sie")
-	check_equal(r.audio.sounds, ["ui_select"], "Auswahlton")
+	check_equal(r.audio.sounds, ["select"], "Auswahlton")
 	r.click_at_tile(12.5, 9.5)
 	check_equal(r.issued.size(), 1, "Bodenklick bewegt")
 	check_equal(r.issued[0]["type"], Protocol.Command.MOVE, "move")
 	check_equal(r.issued[0]["ids"], [tank.id], "Einheiten")
-	check_equal(r.audio.sounds, ["ui_select", "ui_ack_move"], "Bewegungston")
+	check_equal(r.audio.sounds, ["select", "ack_move"], "Bewegungston")
 
 
 func test_right_click_deselects_and_cancels_mode() -> void:
@@ -205,11 +205,11 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	r.controller.update(0.1)
 	check(r.camera.x < x1, "Kantenscrollen links")
 	check_equal(r.controller.cursor(), &"scroll-w", "Scrollzeiger")
-	r.settings.set_value("edgeScroll", false)
+	r.settings.edge_scroll = false
 	x1 = r.camera.x
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "Kantenscrollen abschaltbar")
-	r.settings.set_value("edgeScroll", true)
+	r.settings.edge_scroll = true
 	r.input.type = "touch"
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "bei Touch kein Kantenscrollen")
@@ -245,7 +245,7 @@ func test_placement_mode() -> void:
 	r.controller.start_placement("power", func() -> bool: return ready[0])
 	r.click_at_tile(5.5, 5.5)
 	check_equal(r.issued.size(), 1, "kein zweiter Befehl")
-	check(r.audio.sounds.has("ui_error") and r.audio.sounds.has("voice:cannot_place"), "Fehlerton und Ansage")
+	check(r.audio.sounds.has("error") and r.audio.sounds.has("voice:cannot_place"), "Fehlerton und Ansage")
 	check_equal(r.controller.cursor(), &"nope", "ungültiger Zeiger")
 	# nicht mehr fertig: Modus verfällt
 	ready[0] = false
@@ -281,7 +281,7 @@ func test_attack_enemy_by_click() -> void:
 	r.selection.set_ids([tank.id])
 	r.click_at_tile(10.5, 6.5)
 	check_equal(r.issued, [{ "type": Protocol.Command.ATTACK, "ids": [tank.id], "targetId": enemy.id }], "Angriff")
-	check_equal(r.audio.sounds, ["ui_ack_attack"], "Angriffston")
+	check_equal(r.audio.sounds, ["ack_attack"], "Angriffston")
 	check_equal(r.controller.hover_id(), enemy.id, "Hover-Id")
 
 
@@ -306,4 +306,4 @@ func test_selecting_foreign_entity_inspects_only() -> void:
 	r.click_at_tile(10.5, 6.5)
 	check_equal(r.selection.id_list(), [enemy.id], "Feind zur Ansicht gewählt")
 	check_equal(r.selection.own_units().size(), 0, "aber nicht befehlbar")
-	check_equal(r.audio.sounds, ["ui_click"], "Klickton")
+	check_equal(r.audio.sounds, ["click"], "Klickton")

@@ -19,7 +19,7 @@ func _own_units(model: GameScreenModel, type: String = "") -> Array[Unit]:
 
 ## Spielbildschirm von Mission `id` mit ausgeladenem Landungsschiff.
 func _game(h: UiHarness, id: int = 1) -> GameScreenModel:
-	h.start(SceneNames.GAME, { "missionId": id })
+	h.start(SceneNames.GAME, MissionParams.to_params(id))
 	var model := _model(h)
 	model.fast_forward(60 * 14)
 	h.frames(2)
@@ -266,12 +266,12 @@ func test_help_keys_have_their_effect() -> void:
 	check(model.camera.view_tiles().has_point(Vector2(12.0, 14.0)), "Leertaste springt zum Alarm")
 
 	# + / -: Spieltempo
-	var speed0 := float(h.settings.get_value("gameSpeed"))
+	var speed0 := h.settings.game_speed
 	h.key("Minus")
-	var speed1 := float(h.settings.get_value("gameSpeed"))
+	var speed1 := h.settings.game_speed
 	check(speed1 < speed0, "- verlangsamt")
 	h.key("Equal")
-	check_equal(float(h.settings.get_value("gameSpeed")), speed0, "+ beschleunigt zurück")
+	check_equal(h.settings.game_speed, speed0, "+ beschleunigt zurück")
 	h.key("NumpadAdd")
 	h.key("NumpadSubtract")
 
@@ -374,7 +374,7 @@ func test_all_missions_start_and_run() -> void:
 	var h := UiHarness.new(tree)
 	for m: Dictionary in MissionDefs.MISSIONS:
 		var id := int(m["id"])
-		h.start(SceneNames.GAME, { "missionId": id })
+		h.start(SceneNames.GAME, MissionParams.to_params(id))
 		var model := _model(h)
 		check_equal(model.mission_id, id, "Mission %d startet" % id)
 		check(model.world.units.size() > 0, "Mission %d hat Einheiten" % id)

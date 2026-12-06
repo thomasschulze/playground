@@ -20,7 +20,7 @@ func test_help_content_matches_original_rows() -> void:
 
 func test_widget_group_click_hover_and_focus() -> void:
 	var rec := UiTestRig.RecordingAudio.new()
-	var group := WidgetGroup.new(rec)
+	var group := WidgetGroup.new(rec.ui)
 	var clicks := [0]
 	var a := UiButton.new(Rect2i(10, 10, 50, 20), "A", func() -> void: clicks[0] += 1)
 	var b := UiButton.new(Rect2i(10, 40, 50, 20), "B", func() -> void: clicks[0] += 10)
@@ -28,7 +28,7 @@ func test_widget_group_click_hover_and_focus() -> void:
 	group.add(b)
 	group.handle(InputMapper.make_event("pointermove", { "x": 20.0, "y": 15.0 }))
 	check(group.hover == a, "Hover über A")
-	check(rec.sounds.has("ui_hover"), "Hover-Klang")
+	check(rec.sounds.has("hover"), "Hover-Klang")
 	check(group.handle(InputMapper.make_event("pointerdown", { "x": 20.0, "y": 15.0 })), "Drücken wird verbraucht")
 	group.handle(InputMapper.make_event("pointerup", { "x": 20.0, "y": 15.0 }))
 	check_equal(clicks[0], 1, "Loslassen im Knopf löst aus")
@@ -49,7 +49,7 @@ func test_widget_group_click_hover_and_focus() -> void:
 
 func test_slider_and_choice() -> void:
 	var settings := SettingsPort.new()
-	var group := WidgetGroup.new(UiAudioPort.new())
+	var group := WidgetGroup.new(UiSounds.new())
 	var value := [0.0]
 	var s := UiSlider.new(Rect2i(0, 0, 200, 16), "Lautstärke", func() -> float: return value[0], func(v: float) -> void: value[0] = v)
 	group.add(s)
@@ -76,7 +76,7 @@ func test_text_field_filters_and_limits() -> void:
 func test_scene_manager_fades_and_swaps() -> void:
 	var h := UiHarness.new(tree)
 	h.start(SceneNames.TITLE)
-	h.scenes.go(SceneNames.CREDITS, { "back": SceneNames.TITLE })
+	h.scenes.go_to(SceneNames.CREDITS, BackParams.to_params(SceneNames.TITLE))
 	check(h.scenes.is_transitioning(), "Übergang läuft")
 	check(h.mapper.blocked, "Eingabe ist während der Abblendung gesperrt")
 	check_equal(h.scene_name(), SceneNames.TITLE, "noch die alte Szene")
@@ -90,13 +90,13 @@ func test_scene_manager_fades_and_swaps() -> void:
 func test_every_scene_builds_and_updates() -> void:
 	var h := UiHarness.new(tree)
 	var params := {
-		SceneNames.BRIEFING: { "missionId": 3 }, SceneNames.LANDING: { "missionId": 2 }, SceneNames.GAME: { "missionId": 2 },
-		SceneNames.OPTIONS: { "back": SceneNames.TITLE }, SceneNames.HELP: { "back": SceneNames.TITLE },
-		SceneNames.CREDITS: { "back": SceneNames.TITLE },
+		SceneNames.BRIEFING: MissionParams.to_params(3), SceneNames.LANDING: MissionParams.to_params(2), SceneNames.GAME: MissionParams.to_params(2),
+		SceneNames.OPTIONS: BackParams.to_params(SceneNames.TITLE), SceneNames.HELP: BackParams.to_params(SceneNames.TITLE),
+		SceneNames.CREDITS: BackParams.to_params(SceneNames.TITLE),
 		SceneNames.DEBRIEF: { "missionId": 2, "won": true, "rating": 3, "time": 600.0, "reason": "", "stats": {
 			"unitsBuilt": 1, "unitsLost": 2, "unitsKilled": 3, "buildingsBuilt": 4, "buildingsLost": 5, "buildingsKilled": 6, "harvested": 7.0 } },
 	}
-	for scene_name in SceneNames.ALL:
+	for scene_name in SceneFactory.scene_names():
 		var s := h.start(scene_name, params.get(scene_name, {}))
 		check(s != null, "%s entsteht" % scene_name)
 		h.frames(12)
@@ -123,8 +123,7 @@ func test_title_new_campaign_asks_before_reset() -> void:
 
 
 func test_title_start_gate_waits_for_input() -> void:
-	var h := UiHarness.new(tree)
-	h.services.start_gate = true
+	var h := UiHarness.new(tree, true)
 	var title := h.start(SceneNames.TITLE) as TitleScene
 	check(title.gate, "Sperre aktiv")
 	h.click(100, 100)
@@ -170,7 +169,7 @@ func test_galaxy_selection_and_difficulty() -> void:
 	var galaxy := h.start(SceneNames.GALAXY) as GalaxyScene
 	var hard := UiHarness.find_button(galaxy.ui, "Schwer")
 	h.click_widget(hard)
-	check_equal(String(h.settings.get_value("difficulty")), "hard", "Schwierigkeit gewählt")
+	check_equal(h.settings.difficulty, "hard", "Schwierigkeit gewählt")
 	var other := galaxy.nodes[3]
 	h.click(other.x, other.y)
 	check(galaxy.selected == other, "Klick wählt einen Planeten")
@@ -205,8 +204,8 @@ func test_debrief_final_victory_leads_to_ending() -> void:
 
 func test_options_scene_changes_settings_and_goes_back() -> void:
 	var h := UiHarness.new(tree)
-	var scene := h.start(SceneNames.OPTIONS, { "back": SceneNames.TITLE }) as OptionsScene
-	var before := float(h.settings.get_value("master"))
+	var scene := h.start(SceneNames.OPTIONS, BackParams.to_params(SceneNames.TITLE)) as OptionsScene
+	var before := h.settings.master
 	var slider: UiSlider = null
 	for w in scene.ui.visible_widgets():
 		if w is UiSlider:
@@ -214,7 +213,7 @@ func test_options_scene_changes_settings_and_goes_back() -> void:
 			break
 	check(slider != null, "Regler vorhanden")
 	h.click(slider.x + slider.label_w + 2, slider.y + 6)
-	check(float(h.settings.get_value("master")) != before, "Regler ändert die Einstellung")
+	check(h.settings.master != before, "Regler ändert die Einstellung")
 	h.key("Escape")
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.TITLE, "Esc kehrt zurück")
@@ -223,7 +222,7 @@ func test_options_scene_changes_settings_and_goes_back() -> void:
 
 func test_briefing_skips_typing_and_launches() -> void:
 	var h := UiHarness.new(tree)
-	var scene := h.start(SceneNames.BRIEFING, { "missionId": 1 }) as BriefingScene
+	var scene := h.start(SceneNames.BRIEFING, MissionParams.to_params(1)) as BriefingScene
 	check(scene.revealed < scene.total_chars, "Text wird getippt")
 	h.click(300, 150)
 	check_equal(scene.revealed, float(scene.total_chars), "Klick zeigt den Text sofort")
@@ -235,7 +234,7 @@ func test_briefing_skips_typing_and_launches() -> void:
 
 func test_landing_ends_in_game() -> void:
 	var h := UiHarness.new(tree)
-	h.start(SceneNames.LANDING, { "missionId": 1 })
+	h.start(SceneNames.LANDING, MissionParams.to_params(1))
 	h.frames(60 * 20)
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.GAME, "Landung geht von selbst ins Spiel über")
@@ -244,9 +243,40 @@ func test_landing_ends_in_game() -> void:
 
 func test_hud_texts_come_from_the_sim() -> void:
 	var h := UiHarness.new(tree)
-	h.start(SceneNames.GAME, { "missionId": 1 })
+	h.start(SceneNames.GAME, MissionParams.to_params(1))
 	var model := (h.scene() as GameScene).model
 	check(model.world.mission.objectives.size() > 0, "Missionsziele")
 	model.message_log.add("Test", Protocol.MessageKind.HINT)
 	check(model.message_log.messages.size() > 0, "Nachrichtenprotokoll nimmt Texte auf")
+	h.dispose()
+
+
+func test_escape_target_leaves_menu_scenes() -> void:
+	var h := UiHarness.new(tree)
+	for pair in [[SceneNames.MISSION_SELECT, SceneNames.TITLE], [SceneNames.GALAXY, SceneNames.TITLE], [SceneNames.ENDING, SceneNames.TITLE]]:
+		h.start(pair[0])
+		h.frames(3)
+		h.key("Escape")
+		h.settle()
+		check_equal(h.scene_name(), pair[1], "Esc führt von %s zurück" % pair[0])
+	h.start(SceneNames.BRIEFING, MissionParams.to_params(2))
+	h.key("Escape")
+	h.settle()
+	check_equal(h.scene_name(), SceneNames.GALAXY, "Esc im Briefing führt zur Galaxie")
+	h.start(SceneNames.HELP, BackParams.to_params(SceneNames.GALAXY))
+	h.key("Escape")
+	h.settle()
+	check_equal(h.scene_name(), SceneNames.GALAXY, "Esc in der Hilfe führt zum Zurück-Ziel")
+	h.dispose()
+
+
+func test_galaxy_hover_resets_when_widget_takes_the_pointer() -> void:
+	var h := UiHarness.new(tree)
+	var galaxy := h.start(SceneNames.GALAXY) as GalaxyScene
+	var node := galaxy.nodes[0]
+	h.move_to(node.x, node.y)
+	check(galaxy.hover == node, "Planet überfahren")
+	var button := UiHarness.find_button(galaxy.ui, "Hauptmenü")
+	h.move_to(button.x + 4, button.y + 4)
+	check(galaxy.hover == null, "Widget über dem Zeiger löscht den Hover")
 	h.dispose()

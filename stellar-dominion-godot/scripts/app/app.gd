@@ -2,9 +2,12 @@ extends Node
 ## Autoload "App": Composition Root (Port von app/App.js). Baut Einstellungen, Fortschritt, Audio, Eingabe, Szenenmanager und
 ## Cursor-Ebene auf, treibt pro Frame Eingabe und Szene und übersetzt Fenster-Ereignisse (Fokus, Zeiger verlässt Fenster).
 ## Kommandozeile (nach `--`): `--scene=<name>` (Startszene), `--mission=N`, `--back=<szene>`, `--shot=<szene>` (Screenshot-Werkzeug,
-## siehe `ShotDirector`), `--fresh` (Einstellungen/Fortschritt in eigenen Dateien statt in den Spielständen).
+## siehe `scripts/app/dev/shot_director.gd`), `--fresh` (Einstellungen/Fortschritt in eigenen Dateien statt in den Spielständen).
 ##
 ## Das Spieltempo (60-Hz-Akkumulator, Tempo +/-) steckt im `GameScreenModel` (`GameLoop`); hier läuft nur die Frame-Zeit.
+
+## Einstellungen, die den Audiodienst betreffen
+const AUDIO_KEYS := [SettingsPort.MASTER, SettingsPort.MUSIC, SettingsPort.SFX, SettingsPort.VOICE, SettingsPort.VOICE_ENABLED]
 
 var cmdline: Dictionary = {}
 var settings: Settings
@@ -16,6 +19,7 @@ var scenes: SceneManager
 
 var _scene_host: Node2D
 var _overlay: CanvasLayer
+var _ephemeral: bool = false
 
 
 func _ready() -> void:
@@ -37,31 +41,30 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 	return result
 
 
-## Szenenparameter aus der Kommandozeile (`--mission`, `--back`); für Nachbesprechung und Ende ein Beispiel-Ergebnis.
+## Szenenparameter aus der Kommandozeile (`--mission`, `--back`). Beispieldaten für die Nachbesprechung gibt es nur im
+## Entwicklungswerkzeug (`scripts/app/dev`); hier bleibt `DEBRIEF` leer.
 static func scene_params(args: Dictionary, scene_name: StringName) -> Dictionary:
-	var params := {}
 	var mission_id := int(args.get("mission", 1))
 	if [SceneNames.BRIEFING, SceneNames.LANDING, SceneNames.GAME].has(scene_name):
-		params["missionId"] = mission_id
+		return MissionParams.to_params(mission_id)
 	if [SceneNames.OPTIONS, SceneNames.HELP, SceneNames.CREDITS].has(scene_name):
-		params["back"] = StringName(String(args.get("back", SceneNames.TITLE)))
-	if scene_name == SceneNames.DEBRIEF:
-		params = {
-			"missionId": mission_id, "won": not args.has("lost"), "rating": 2, "time": 754.0, "reason": "",
-			"stats": { "unitsBuilt": 24, "unitsLost": 6, "unitsKilled": 31, "buildingsBuilt": 12, "buildingsLost": 1, "buildingsKilled": 7, "harvested": 12400.0 },
-		}
-	return params
+		return BackParams.to_params(StringName(String(args.get("back", SceneNames.TITLE))))
+	return {}
 
 
-func is_running() -> bool:
+## Sind die Dienste aufgebaut (nach `setup`/`start`)?
+func is_set_up() -> bool:
 	return scenes != null
 
 
 ## Baut alle Dienste auf (einmalig). `ephemeral`: Einstellungen und Fortschritt in eigenen Dateien, damit Entwicklungswerkzeuge
-## den echten Spielstand nicht verändern.
+## und `--fresh` den echten Spielstand nicht verändern. Ein erneuter Aufruf mit anderem Wert wird ignoriert und gewarnt.
 func setup(ephemeral: bool = false) -> void:
-	if is_running():
+	if is_set_up():
+		if ephemeral != _ephemeral:
+			push_warning("App.setup: bereits aufgebaut (ephemeral=%s), neuer Wert %s wird ignoriert" % [_ephemeral, ephemeral])
 		return
+	_ephemeral = ephemeral
 	settings = Settings.new("user://dev_settings.cfg" if ephemeral else Settings.DEFAULT_PATH)
 	var ids: Array[int] = []
 	for m: Dictionary in MissionDefs.MISSIONS:
@@ -70,21 +73,16 @@ func setup(ephemeral: bool = false) -> void:
 	audio = AudioService.new()
 	audio.name = "Audio"
 	add_child(audio)
-	_apply_audio_settings()
+	audio.apply_settings(_volumes_of(settings), settings.voice_enabled)
 	settings.changed.connect(_on_setting_changed)
-	services = Services.new()
-	services.audio = AudioServicePort.new(audio)
-	services.settings = settings
-	services.progress = progress
-	services.storage_persistent = settings.persistent and progress.persistent
-	services.start_gate = OS.has_feature("web")
-	mapper = InputMapper.new()
-	mapper.state = services.input
+	var input := InputState.new()
+	mapper = InputMapper.new(null, input)
 	_scene_host = Node2D.new()
 	_scene_host.name = "Scenes"
 	add_child(_scene_host)
-	scenes = SceneManager.new(_scene_host, mapper, services)
-	services.scenes = scenes
+	scenes = SceneManager.new(_scene_host, mapper, _build_scene)
+	services = Services.create(ServiceUiSounds.new(audio), ServiceMusicPort.new(audio), ServiceMissionAudio.new(audio), settings,
+			progress, scenes, input, OS.has_feature("web"), settings.last_save_succeeded and progress.last_save_succeeded)
 	_overlay = CanvasLayer.new()
 	_overlay.layer = 100
 	add_child(_overlay)
@@ -92,40 +90,42 @@ func setup(ephemeral: bool = false) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 
-## Startet die Oberfläche mit einer Szene (Standard: Titel).
-func start(first_scene: StringName = SceneNames.TITLE, params: Dictionary = {}) -> void:
-	setup(cmdline.has("fresh") or cmdline.has("shot"))
-	scenes.go(first_scene, params, true)
+## Startet die Oberfläche mit einer Szene (Standard: Titel). `ephemeral`: siehe `setup`.
+func start(first_scene: StringName = SceneNames.TITLE, params: Dictionary = {}, ephemeral: bool = false) -> void:
+	setup(ephemeral)
+	scenes.go_to_immediately(first_scene, params)
+
+
+func _build_scene(scene_name: StringName, params: Dictionary) -> UiScene:
+	return SceneFactory.create(scene_name, params, services)
 
 
 func _process(delta: float) -> void:
-	if not is_running():
+	if not is_set_up():
 		return
 	mapper.update(delta)
 	scenes.update(delta)
 
 
 func _input(event: InputEvent) -> void:
-	if is_running():
+	if is_set_up():
 		mapper.handle_input(event)
 
 
 func _notification(what: int) -> void:
-	if not is_running():
+	if not is_set_up():
 		return
 	match what:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-			mapper.focus_lost()
+			mapper.on_focus_lost()
 		NOTIFICATION_WM_MOUSE_EXIT:
-			mapper.pointer_left()
+			mapper.on_pointer_left()
 
 
 func _on_setting_changed(key: String, _value: Variant) -> void:
-	if ["master", "music", "sfx", "voice", "voiceEnabled"].has(key):
-		_apply_audio_settings()
+	if AUDIO_KEYS.has(key):
+		audio.apply_settings(_volumes_of(settings), settings.voice_enabled)
 
 
-func _apply_audio_settings() -> void:
-	var volumes := Volumes.new(float(settings.get_value("master")), float(settings.get_value("music")),
-			float(settings.get_value("sfx")), float(settings.get_value("voice")))
-	audio.apply_settings(volumes, bool(settings.get_value("voiceEnabled")))
+static func _volumes_of(source: SettingsPort) -> Volumes:
+	return Volumes.new(source.master, source.music, source.sfx, source.voice)

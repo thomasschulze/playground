@@ -1,7 +1,7 @@
 class_name LandingScene
 extends MenuScene
 ## Landesequenz (überspringbar): Der Planet schwillt im Fenster an, dann stürzt das Landungsschiff in Plasma gehüllt durch
-## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `{ "missionId": int }`.
+## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `MissionParams`.
 
 const SPACE_TIME := 1.7
 const TOTAL_TIME := 5.2
@@ -38,7 +38,7 @@ var _jitter: Vector2 = Vector2.ZERO
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 31, 30.0, 120)
-	mission_id = int(params["missionId"])
+	mission_id = MissionParams.from_dict(params).mission_id
 	mission = services.mission(mission_id)
 	_sky = SKY.get(String(mission["biome"]), SKY["desert"])
 	for i in 70:
@@ -78,15 +78,15 @@ func _new_streak(random_y: bool = false) -> Dictionary:
 
 
 func enter() -> void:
-	services.audio.stop_music(1.2)
-	services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.9)
+	services.music.stop(1.2)
+	services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.9)
 
 
 func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	services.scenes.go(SceneNames.GAME, { "missionId": mission_id })
+	services.scenes.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
 
 
 func update(dt: float) -> void:
@@ -96,8 +96,8 @@ func update(dt: float) -> void:
 		_planet_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if not _voiced:
 			_voiced = true
-			services.audio.say_voice(VoiceLines.LANDING)
-			services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.7)
+			services.mission_audio.announce(VoiceLines.LANDING)
+			services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.7)
 		for s in _streaks:
 			s["y"] = float(s["y"]) - float(s["v"]) * dt
 			if float(s["y"]) + float(s["len"]) < 0.0:

@@ -10,7 +10,6 @@ const PLAYER := 0
 ## Sekunden zwischen Missionsende und Nachbesprechung
 const END_DELAY := 4.5
 
-var services: Services
 var mission_id: int
 var mission: Dictionary
 var session: GameSession
@@ -21,66 +20,77 @@ var controller: GameController
 var sidebar: Sidebar
 var message_log: MessageLog
 var pause_menu: PauseMenu
-## Weltansicht für Effekte und Minimap (optional; Tests ohne Renderer lassen sie weg)
-var view: WorldView = null
+## Einstellungen (Tempo für die Anzeige im HUD)
+var settings: SettingsPort
 var paused: bool = false
 ## Endstand der Mission (`&"won"` / `&"lost"`) ab Erkennung, sonst leer
 var ending_status: StringName = &""
 var ending_time: float = 0.0
 var loss_reason: String = ""
 
+var _ports: GameScreenPorts
 var _loop: GameLoop = GameLoop.new()
+var _started: bool = false
 var _ending_done: bool = false
 var _mapper: InputMapper = null
 
 
-func _init(scene_services: Services, mission_number: int) -> void:
-	services = scene_services
-	mission_id = mission_number
-	mission = services.mission(mission_number)
-	session = GameSession.new(mission, String(services.settings.get_value("difficulty")), PLAYER)
+## `mission_def`: Eintrag aus `MissionDefs`. `existing_session`: bereits aufgebaute Sitzung (Tests, oder die Szene, die die
+## Weltansicht um dieselbe Welt baut); ohne sie entsteht eine neue Sim-Welt mit der Schwierigkeit der Einstellungen.
+## Der Konstruktor verbindet nichts nach außen: Musik, Einsatzklang und Ereignisse beginnen erst mit `start()`.
+func _init(mission_def: Dictionary, game_ports: GameScreenPorts, existing_session: GameSession = null) -> void:
+	_ports = game_ports
+	settings = game_ports.settings
+	mission = mission_def
+	mission_id = int(mission_def["id"])
+	session = existing_session if existing_session != null else GameSession.new(mission_def, settings.difficulty, PLAYER)
 	world = session.world
 	camera = session.create_camera()
 	selection = session.create_selection()
-	controller = GameController.new(world, PLAYER, camera, selection, services.audio, services.settings, services.input,
-			func(cmd: Dictionary) -> void: session.issue(cmd))
-	sidebar = Sidebar.new(world, PLAYER, camera, controller, null, services.audio, open_menu)
+	controller = GameController.new(camera, selection, game_ports.sounds, game_ports.mission_audio, settings, game_ports.input,
+			func(cmd: Dictionary) -> bool: return session.issue(cmd))
+	sidebar = Sidebar.new(controller, game_ports.world_view.radar_tile, game_ports.sounds, game_ports.mission_audio, open_menu)
 	message_log = MessageLog.new(_wrap_text)
-	pause_menu = PauseMenu.new(services.painter, services.audio, services.settings, func() -> MissionState: return world.mission,
+	pause_menu = PauseMenu.new(game_ports.painter, game_ports.sounds, settings, func() -> MissionState: return world.mission,
 			close_menu, _restart, _abandon)
+
+
+## Beginnt den Einsatz: Ereignisse der Sitzung, Untertitel, Einsatzklang und Biom-Musik. Gegenstück: `shutdown`.
+func start() -> void:
+	if _started:
+		return
+	_started = true
 	session.event_dispatched.connect(_on_session_event)
-	services.audio.subtitle.connect(message_log.add_subtitle)
-	services.audio.begin_mission_audio(PLAYER, camera.view_tiles)
-	services.audio.play_music(String(mission["biome"]))
+	_ports.mission_audio.subtitle.connect(message_log.add_subtitle)
+	_ports.mission_audio.begin_mission(PLAYER, camera.view_tiles)
+	_ports.music.play(String(mission["biome"]))
 
 
-## Verbindet die Weltansicht (Effekte, Minimap) mit dem Modell.
-func attach_view(world_view: WorldView) -> void:
-	view = world_view
-	sidebar.minimap = world_view.minimap
-
-
-## Beendet die Sitzung: löst die Klangverbindungen.
+## Beendet den Einsatz: löst alle Verbindungen und den Einsatzklang (mehrfach aufrufbar). Die Musik läuft bewusst weiter:
+## Die nächste Szene (Nachbesprechung, Neustart) wählt sie beim Betreten selbst, ein Stopp würde denselben Titel neu starten.
 func shutdown() -> void:
+	if not _started:
+		return
+	_started = false
 	if session.event_dispatched.is_connected(_on_session_event):
 		session.event_dispatched.disconnect(_on_session_event)
-	if services.audio.subtitle.is_connected(message_log.add_subtitle):
-		services.audio.subtitle.disconnect(message_log.add_subtitle)
-	services.audio.end_mission_audio()
+	if _ports.mission_audio.subtitle.is_connected(message_log.add_subtitle):
+		_ports.mission_audio.subtitle.disconnect(message_log.add_subtitle)
+	_ports.mission_audio.end_mission()
 
 
 func _wrap_text(text: String, width: int) -> Array[String]:
 	var lines: Array[String] = []
-	lines.assign(services.font.wrap_text(text, width))
+	lines.assign(_ports.painter.font.wrap_text(text, width))
 	return lines
 
 
 func _restart() -> void:
-	services.scenes.go(SceneNames.GAME, { "missionId": mission_id })
+	_ports.navigator.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
 
 
 func _abandon() -> void:
-	services.scenes.go(SceneNames.GALAXY)
+	_ports.navigator.go_to(SceneNames.GALAXY)
 
 
 # ---------------------------------------------------------------- Zustand
@@ -107,13 +117,13 @@ func close_menu() -> void:
 
 func toggle_pause() -> void:
 	paused = not paused
-	services.audio.ui_click()
+	_ports.sounds.click()
 	_sync_mapper()
 
 
 ## Zeigerart für den Mauszeiger.
 func cursor() -> StringName:
-	if pause_menu.is_open or has_ended() or services.input.x >= Layout.VIEW_W:
+	if pause_menu.is_open or has_ended() or _ports.input.x >= Layout.VIEW_W:
 		return UiCursors.Kind.DEFAULT
 	return controller.cursor()
 
@@ -169,11 +179,11 @@ func on_scene_key(action: StringName) -> void:
 		&"help":
 			open_menu(PauseMenu.PAGE_HELP)
 		&"speed_up":
-			services.settings.step_game_speed(1)
-			services.audio.ui_click()
+			settings.step_game_speed(1)
+			_ports.sounds.click()
 		&"speed_down":
-			services.settings.step_game_speed(-1)
-			services.audio.ui_click()
+			settings.step_game_speed(-1)
+			_ports.sounds.click()
 
 
 # ---------------------------------------------------------------- Zeitablauf
@@ -183,14 +193,13 @@ func update(dt: float) -> void:
 	if is_halted():
 		if pause_menu.is_open:
 			pause_menu.update(dt)
-		services.audio.update_mission_audio()
+		_ports.mission_audio.update()
 		return
 	controller.update(dt)
-	var ticks := _loop.advance(dt, float(services.settings.get_value("gameSpeed")))
+	var ticks := _loop.advance(dt, settings.game_speed)
 	var simulated := session.run_ticks(ticks)
-	if view != null:
-		view.advance(simulated)
-	services.audio.update_mission_audio()
+	_ports.world_view.advance(simulated)
+	_ports.mission_audio.update()
 	sidebar.update(dt)
 	message_log.update(dt)
 	_check_end(dt)
@@ -223,19 +232,16 @@ func _finish_mission() -> void:
 	var stats: Dictionary = world.stats[PLAYER].duplicate()
 	var rating := MissionRating.rate_mission(stats, won)
 	if won:
-		services.progress.conquer(mission_id, rating)
-	services.scenes.go(SceneNames.DEBRIEF, {
-		"missionId": mission_id, "won": won, "stats": stats, "rating": rating, "time": world.time, "reason": loss_reason,
-	})
+		_ports.progress.conquer(mission_id, rating)
+	_ports.navigator.go_to(SceneNames.DEBRIEF, DebriefParams.new(mission_id, won, stats, rating, world.time, loss_reason).to_dict())
 
 
 # ---------------------------------------------------------------- Sim-Ereignisse
 
 func _on_session_event(e: Dictionary, silent: bool) -> void:
-	if view != null:
-		view.handle_event(e)
+	_ports.world_view.handle_event(e)
 	if not silent:
-		services.audio.mission_event(e)
+		_ports.mission_audio.on_event(e)
 	_on_event(e)
 
 
@@ -259,7 +265,7 @@ func _on_event(e: Dictionary) -> void:
 		Protocol.Event.DEPLOY_FAILED:
 			if owner == PLAYER:
 				message_log.add(_deploy_failed_text(), Protocol.MessageKind.WARNING)
-				services.audio.say_voice(VoiceLines.CANNOT_PLACE)
+				_ports.mission_audio.announce(VoiceLines.CANNOT_PLACE)
 		Protocol.Event.DROPSHIP_LANDED:
 			if owner == PLAYER:
 				controller.note_alert(x, y)

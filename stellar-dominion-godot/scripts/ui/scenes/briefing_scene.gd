@@ -1,7 +1,7 @@
 class_name BriefingScene
 extends MenuScene
 ## Einsatzbesprechung: Planetenporträt auf einem Rasterschirm, Lauftext, Ziele und Missionscode (JS: `BriefingScene`).
-## „Landung starten“ führt zur Landeszene. Parameter: `{ "missionId": int }`.
+## „Landung starten“ führt zur Landeszene. Parameter: `MissionParams`.
 
 const TEXT_X := 228
 const TEXT_W := 396
@@ -19,14 +19,15 @@ var _planet: PlanetSprite
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 21, 2.0, 50)
-	var id := int(params["missionId"])
+	var id := MissionParams.from_dict(params).mission_id
 	mission = services.mission(id)
 	_planet = add_planet(String(mission["biome"]), 150, { "seed": id * 13 })
 	_layout_text()
-	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go(SceneNames.GALAXY))
+	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.GALAXY))
+	escape_target = SceneNames.GALAXY
 	launch_button = add_button(Rect2i(492, 332, 140, 22), "Landung starten", func() -> void:
-		services.audio.ui_confirm()
-		services.scenes.go(SceneNames.LANDING, { "missionId": id }))
+		services.sounds.confirm()
+		services.scenes.go_to(SceneNames.LANDING, MissionParams.to_params(id)))
 	ui.focus = launch_button
 	_update_planet()
 
@@ -40,7 +41,7 @@ func _layout_text() -> void:
 
 
 func enter() -> void:
-	services.audio.play_music("briefing")
+	services.music.play("briefing")
 
 
 func update(dt: float) -> void:
@@ -51,7 +52,7 @@ func update(dt: float) -> void:
 		revealed = minf(total_chars, revealed + dt * CHARS_PER_SECOND)
 		_type_clock -= dt
 		if floori(revealed) > before and _type_clock <= 0.0:
-			services.audio.ui_typing()
+			services.sounds.typing()
 			_type_clock = 0.07
 
 
@@ -75,7 +76,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var m := mission
-	var difficulty := String(services.settings.get_value("difficulty"))
+	var difficulty := services.settings.difficulty
 	var diff_label := difficulty
 	for d: Dictionary in OptionDefs.DIFFICULTIES:
 		if d["key"] == difficulty:
@@ -123,17 +124,12 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	ui.draw(canvas, painter)
 
 
-func on_event(ev: Dictionary) -> bool:
-	if ui.handle(ev):
-		return true
+func on_unhandled_event(ev: Dictionary) -> bool:
 	var kind := String(ev.get("kind", ""))
 	if kind == "pointerdown" and revealed < total_chars:
 		revealed = total_chars
 		return true
 	if kind == "keydown":
-		if String(ev.get("code", "")) == "Escape":
-			services.scenes.go(SceneNames.GALAXY)
-		elif revealed < total_chars:
-			revealed = total_chars
+		revealed = maxf(revealed, total_chars)
 		return true
 	return false

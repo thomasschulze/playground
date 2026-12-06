@@ -10,7 +10,6 @@ var world: SimView
 var player: int
 var camera: Camera
 var controller: GameController
-var minimap: Minimap
 var columns: Array[BuildColumn] = BuildColumn.create_default_columns()
 var widgets: WidgetGroup
 var repair_button: UiButton
@@ -26,23 +25,27 @@ var pings: Array[Dictionary] = []
 var hover_option: BuildOption = null
 var time: float = 0.0
 
-var _audio: UiAudioPort
+var _sounds: UiSounds
+var _announcer: MissionAudioPort
+## `(x: float, y: float, radar: Rect2) -> Variant`: Kachel (`Vector2`) unter einem Radarpunkt oder `null` (`WorldViewPort.radar_tile`)
+var _radar_tile: Callable
 var _open_menu: Callable
 var _radar_drag: bool = false
 
 
-## `open_menu`: `() -> void` öffnet das Spielmenü.
-func _init(sim: SimView, local_player: int, view_camera: Camera, game_controller: GameController, minimap_view: Minimap,
-		ui_audio: UiAudioPort, open_menu: Callable) -> void:
-	world = sim
-	player = local_player
-	camera = view_camera
+## Welt, Spieler und Kamera stammen vom `controller`. `radar_tile`: siehe `_radar_tile`; `open_menu`: `() -> void` öffnet das Spielmenü.
+func _init(game_controller: GameController, radar_tile: Callable, ui_sounds: UiSounds, mission_announcer: MissionAudioPort,
+		open_menu: Callable) -> void:
 	controller = game_controller
-	minimap = minimap_view
-	_audio = ui_audio
+	world = controller.world
+	player = controller.player
+	camera = controller.camera
+	_radar_tile = radar_tile
+	_sounds = ui_sounds
+	_announcer = mission_announcer
 	_open_menu = open_menu
-	shown_credits = sim.players[local_player].credits
-	widgets = WidgetGroup.new(ui_audio)
+	shown_credits = world.players[player].credits
+	widgets = WidgetGroup.new(ui_sounds)
 	_build_buttons()
 
 
@@ -146,7 +149,7 @@ func handle(ev: Dictionary) -> bool:
 			for col in columns:
 				if x >= float(col.rect["x"]) and x < float(col.rect["x"]) + BuildColumn.ICON_W:
 					if col.scroll(int(ev.get("deltaY", 0))):
-						_audio.ui_hover()
+						_sounds.hover()
 					break
 	return true
 
@@ -160,7 +163,7 @@ func _pointer_down(ev: Dictionary, x: float, y: float) -> void:
 		return
 	var o := _option_at(x, y)
 	if o != null:
-		BuildColumn.click_option(o, button, controller.issue, _audio, _place)
+		BuildColumn.click_option(o, button, controller.issue, _sounds, _announcer, _place)
 
 
 func _place(item: String) -> void:
@@ -176,9 +179,7 @@ func _option_at(x: float, y: float) -> BuildOption:
 
 
 func _radar_scroll(x: float, y: float) -> void:
-	if minimap == null:
-		return
-	var t: Variant = minimap.to_tile(x, y, Rect2(Layout.RADAR))
+	var t: Variant = _radar_tile.call(x, y, Rect2(Layout.RADAR))
 	if t != null:
 		camera.center_on_tile((t as Vector2).x, (t as Vector2).y)
 

@@ -24,7 +24,8 @@ var scenes: SceneManager
 var host: Node2D
 
 
-func _init(tree: SceneTree) -> void:
+## `start_gate`: zeigt der Titel zuerst „Taste drücken“?
+func _init(tree: SceneTree, start_gate: bool = false) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRESS_PATH))
 	settings = Settings.new(SETTINGS_PATH)
@@ -32,16 +33,16 @@ func _init(tree: SceneTree) -> void:
 	for m: Dictionary in MissionDefs.MISSIONS:
 		ids.append(int(m["id"]))
 	progress = CampaignProgress.new(ids, PROGRESS_PATH)
-	services = Services.new()
-	services.audio = audio
-	services.settings = settings
-	services.progress = progress
-	mapper = InputMapper.new()
-	mapper.state = services.input
+	var input := InputState.new()
+	mapper = InputMapper.new(null, input)
 	host = Node2D.new()
 	tree.root.add_child(host)
-	scenes = SceneManager.new(host, mapper, services)
-	services.scenes = scenes
+	scenes = SceneManager.new(host, mapper, _build_scene)
+	services = Services.create(audio.ui, audio.music, audio.mission, settings, progress, scenes, input, start_gate, true)
+
+
+func _build_scene(scene_name: StringName, params: Dictionary) -> UiScene:
+	return SceneFactory.create(scene_name, params, services)
 
 
 ## Räumt auf (Szenenknoten freigeben, Testdateien löschen).
@@ -54,7 +55,7 @@ func dispose() -> void:
 
 
 func start(scene_name: StringName, params: Dictionary = {}) -> UiScene:
-	scenes.go(scene_name, params, true)
+	scenes.go_to_immediately(scene_name, params)
 	return scenes.current
 
 

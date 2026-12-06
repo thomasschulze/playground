@@ -9,11 +9,11 @@ var pressed: UiWidget = null
 var focus: UiWidget = null
 var time: float = 0.0
 
-var _audio: UiAudioPort
+var _sounds: UiSounds
 
 
-func _init(audio: UiAudioPort) -> void:
-	_audio = audio
+func _init(sounds: UiSounds) -> void:
+	_sounds = sounds
 
 
 func add(widget: UiWidget) -> UiWidget:
@@ -74,7 +74,7 @@ func handle(ev: Dictionary) -> bool:
 				hover = target
 				if target != null:
 					focus = target
-					_audio.ui_hover()
+					_sounds.hover()
 			return w != null
 		"pointerdown":
 			if int(ev.get("button", 0)) != 0:
@@ -94,7 +94,7 @@ func handle(ev: Dictionary) -> bool:
 			var w := pressed
 			pressed = null
 			if w.contains(x, y):
-				_audio.ui_click()
+				_sounds.click()
 				w.activate()
 			return true
 		"cancel":
@@ -121,14 +121,14 @@ func _key(ev: Dictionary) -> bool:
 		focus = list[posmod(i + dir, list.size())]
 		if i < 0:
 			focus = list[0 if dir > 0 else list.size() - 1]
-		_audio.ui_hover()
+		_sounds.hover()
 		return true
 	if (code == "ArrowLeft" or code == "ArrowRight") and focus != null and list.has(focus):
 		if focus.adjust(1 if code == "ArrowRight" else -1):
-			_audio.ui_hover()
+			_sounds.hover()
 			return true
 	if (code == "Enter" or code == "Space" or code == "NumpadEnter") and focus != null and list.has(focus):
-		_audio.ui_click()
+		_sounds.click()
 		focus.activate()
 		return true
 	return false

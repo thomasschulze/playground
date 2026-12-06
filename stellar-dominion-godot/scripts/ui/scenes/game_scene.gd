@@ -2,7 +2,8 @@ class_name GameScene
 extends UiScene
 ## Das Schlachtfeld (Port von ui/scenes/GameScene.js): Weltansicht links, Seitenleiste rechts, dazu HUD, Nachrichten und
 ## Pausenmenü. Ablauf und Eingabe stecken im `GameScreenModel`; diese Szene verbindet es mit der Weltansicht und zeichnet.
-## Parameter: `{ "missionId": int }`.
+## Parameter: `MissionParams`.
+## Lebenszyklus: `enter` startet den Einsatz (Musik, Einsatzklang, Ereignisse), `exit` beendet ihn (`GameScreenModel.start`/`shutdown`).
 
 const Z_HUD := 1
 const Z_SIDEBAR := 2
@@ -20,16 +21,31 @@ var _menu_layer: DrawLayerNode
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services)
-	model = GameScreenModel.new(scene_services, int(params["missionId"]))
-	world_view = WorldView.create(model.world, scene_services.sprites, scene_services.font)
+	var mission := scene_services.mission(MissionParams.from_dict(params).mission_id)
+	var session := GameSession.new(mission, scene_services.settings.difficulty, GameScreenModel.PLAYER)
+	world_view = WorldView.create(session.world, scene_services.sprites, scene_services.font)
 	add_child(world_view)
-	model.attach_view(world_view)
+	model = GameScreenModel.new(mission, _ports_for(scene_services, WorldViewAdapter.new(world_view)), session)
 	_hud = HudView.new(scene_services.painter)
-	_sidebar_view = SidebarView.new(scene_services.painter, scene_services.icons, scene_services.cursors, model.sidebar)
+	_sidebar_view = SidebarView.new(scene_services.painter, scene_services.icons, scene_services.cursors, model.sidebar, world_view.minimap)
 	_hud_layer = _add_layer(_paint_hud, Z_HUD)
 	_sidebar_layer = _add_layer(_paint_sidebar, Z_SIDEBAR)
 	_menu_layer = _add_layer(_paint_menu, Z_MENU)
 	_refresh_view()
+
+
+## Die Ports des Spielmodells aus den Diensten der App (das Modell kennt `Services` nicht).
+static func _ports_for(scene_services: Services, view_port: WorldViewPort) -> GameScreenPorts:
+	var ports := GameScreenPorts.new(scene_services.painter)
+	ports.sounds = scene_services.sounds
+	ports.music = scene_services.music
+	ports.mission_audio = scene_services.mission_audio
+	ports.settings = scene_services.settings
+	ports.progress = scene_services.progress
+	ports.navigator = scene_services.scenes
+	ports.input = scene_services.input
+	ports.world_view = view_port
+	return ports
 
 
 func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
@@ -38,6 +54,10 @@ func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
 	layer.z_index = z
 	add_child(layer)
 	return layer
+
+
+func enter() -> void:
+	model.start()
 
 
 func exit() -> void:

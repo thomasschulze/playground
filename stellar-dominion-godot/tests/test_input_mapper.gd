@@ -175,21 +175,21 @@ func test_held_keys_and_focus_loss() -> void:
 	var r := UiTestRig.new()
 	var m := _mapper(r)
 	m.handle_input(_key(KEY_LEFT))
-	check(m.state.has_key("ArrowLeft"), "Pfeil gehalten")
+	check(m.state.is_key_down("ArrowLeft"), "Pfeil gehalten")
 	var x0 := r.camera.x
 	r.camera.center_on_tile(32.0, 32.0)
 	x0 = r.camera.x
 	r.controller.update(0.1)
 	check(r.camera.x < x0, "scrollt nach links")
 	m.handle_input(_key(KEY_LEFT, false))
-	check(not m.state.has_key("ArrowLeft"), "losgelassen")
+	check(not m.state.is_key_down("ArrowLeft"), "losgelassen")
 	m.handle_input(_key(KEY_UP))
-	m.focus_lost()
-	check(not m.state.has_key("ArrowUp"), "Fokusverlust leert Tasten")
+	m.on_focus_lost()
+	check(not m.state.is_key_down("ArrowUp"), "Fokusverlust leert Tasten")
 	m.handle_input(_key(KEY_SHIFT))
-	check(m.state.has_key("ShiftLeft"), "Shift gemerkt")
+	check(m.state.is_key_down("ShiftLeft"), "Shift gemerkt")
 	m.handle_input(_key(KEY_SHIFT, false))
-	check(not m.state.has_key("ShiftLeft"), "Shift losgelassen")
+	check(not m.state.is_key_down("ShiftLeft"), "Shift losgelassen")
 
 
 func test_mouse_select_move_and_deselect() -> void:
@@ -291,7 +291,7 @@ func test_shift_modifier_from_mouse() -> void:
 	ids.sort()
 	check_equal(ids, [a.id, b.id], "Shift-Klick über Modifikator")
 	m.handle_input(_mouse(MOUSE_BUTTON_LEFT, true, p))
-	check(not m.state.has_key("ShiftLeft"), "Shift nach Klick ohne Modifikator gelöscht")
+	check(not m.state.is_key_down("ShiftLeft"), "Shift nach Klick ohne Modifikator gelöscht")
 
 
 func test_pointer_leaves_window() -> void:
@@ -299,7 +299,7 @@ func test_pointer_leaves_window() -> void:
 	var m := _mapper(r)
 	m.handle_input(_motion(Vector2(0, 100)))
 	check(m.state.inside, "drin")
-	m.pointer_left()
+	m.on_pointer_left()
 	check(not m.state.inside, "draußen")
 	m.handle_input(_motion(Vector2(-5, 100)))
 	check(not m.state.inside, "außerhalb der Fläche")

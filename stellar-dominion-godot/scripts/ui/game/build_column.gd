@@ -91,30 +91,31 @@ func rect_of(option: BuildOption) -> Rect2i:
 
 
 ## Wirkung eines Klicks auf eine Option: Links baut oder startet das Platzieren, Rechts bricht ab (wie Sidebar.js).
-## `issue`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler aus (`GameController.issue`, der einzige Befehlsweg).
+## `issue`: `(cmd: Dictionary) -> bool` gibt einen Befehl für den lokalen Spieler aus (`GameController.issue`, der einzige Befehlsweg).
 ## `place`: `(item: String) -> void` startet die Platzierung (`GameController.start_placement`).
 ## Liefert die Wirkung (`CLICK_*`).
-static func click_option(option: BuildOption, button: int, issue: Callable, audio: UiAudioPort, place: Callable) -> StringName:
+static func click_option(option: BuildOption, button: int, issue: Callable, sounds: UiSounds, announcer: MissionAudioPort,
+		place: Callable) -> StringName:
 	var item := option.item
 	if button == 2:
 		if option.is_queued():
 			issue.call({ "type": Protocol.Command.CANCEL, "item": item })
-			audio.say_voice(VoiceLines.CANCELLED)
+			announcer.announce(VoiceLines.CANCELLED)
 			return CLICK_CANCEL
 		return CLICK_NONE
 	if button != 0:
 		return CLICK_NONE
 	if not option.prerequisites_met:
-		audio.ui_error()
+		sounds.error()
 		return CLICK_ERROR
 	if option.ready:
-		audio.ui_click()
+		sounds.click()
 		place.call(item)
 		return CLICK_PLACE
 	if not option.can_queue:
-		audio.ui_error()
+		sounds.error()
 		return CLICK_ERROR
-	audio.ui_click()
+	sounds.click()
 	issue.call({ "type": Protocol.Command.BUILD, "item": item })
 	return CLICK_BUILD
 

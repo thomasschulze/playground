@@ -23,7 +23,7 @@ func draw(canvas: CanvasItem, model: GameScreenModel, time: float) -> void:
 	if model.paused and not model.pause_menu.is_open:
 		_painter.font.draw(canvas, "PAUSE", VIEW_W / 2.0, VIEW_H / 2.0 - 20, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
 	else:
-		var speed := float(model.services.settings.get_value("gameSpeed"))
+		var speed := float(model.settings.game_speed)
 		if not is_equal_approx(speed, 1.0):
 			_painter.font.draw(canvas, "TEMPO: %s" % OptionsPanel.speed_label(speed), VIEW_W - 6, 6, UiPainter.color_named("yellow"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
 	draw_message_log(canvas, model.message_log, 8, VIEW_H - 8)

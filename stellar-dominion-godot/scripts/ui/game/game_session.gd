@@ -42,7 +42,9 @@ func create_selection() -> Selection:
 	return Selection.new(world, player)
 
 
-## Gibt einen Befehl für den lokalen Spieler aus.
+## Gibt einen Befehl für den lokalen Spieler aus. Liefert `true`, wenn die Sim ihn angenommen hat. Als Callable
+## `(command: Dictionary) -> bool` ist das der Befehlsweg des `GameController`, der den Rückgabewert weiterreicht
+## (die Quittierungsklänge hängen bewusst nicht davon ab).
 func issue(command: Dictionary) -> bool:
 	return world.issue(player, command)
 

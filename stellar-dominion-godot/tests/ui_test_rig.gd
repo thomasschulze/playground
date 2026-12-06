@@ -3,34 +3,86 @@ extends RefCounted
 ## Gemeinsamer Aufbau für UI-Tests: flache Testwelt, Kamera, Auswahl, Controller und ein Klang-Rekorder.
 
 
-## Zeichnet alle Klangaufrufe als Namen auf (wie die Proxy-Attrappe im JS-Test).
+## Zeichnet alle Klangaufrufe als Namen auf (wie die Proxy-Attrappe im JS-Test). Die drei Ports teilen sich ein Protokoll:
+## `ui` (Bedienklänge), `music`, `mission` (Ansagen als `voice:<Zeile>`, Einzelklänge als `sfx:<Name>`, Musik als `music:<Titel>`).
 class RecordingAudio:
-	extends UiAudioPort
+	extends RefCounted
 	var sounds: Array[String] = []
+	var ui: RecordingSounds = RecordingSounds.new(sounds)
+	var music: RecordingMusic = RecordingMusic.new(sounds)
+	var mission: RecordingMission = RecordingMission.new(sounds)
 
-	func ui_select() -> void:
-		sounds.append("ui_select")
 
-	func ui_click() -> void:
-		sounds.append("ui_click")
+class RecordingSounds:
+	extends UiSounds
+	var _log: Array[String]
 
-	func ui_hover() -> void:
-		sounds.append("ui_hover")
+	func _init(log: Array[String]) -> void:
+		_log = log
 
-	func ui_confirm() -> void:
-		sounds.append("ui_confirm")
+	func select() -> void:
+		_log.append("select")
 
-	func ui_error() -> void:
-		sounds.append("ui_error")
+	func click() -> void:
+		_log.append("click")
 
-	func ui_ack_move() -> void:
-		sounds.append("ui_ack_move")
+	func hover() -> void:
+		_log.append("hover")
 
-	func ui_ack_attack() -> void:
-		sounds.append("ui_ack_attack")
+	func confirm() -> void:
+		_log.append("confirm")
 
-	func say_voice(key: String) -> void:
-		sounds.append("voice:" + key)
+	func error() -> void:
+		_log.append("error")
+
+	func typing() -> void:
+		_log.append("typing")
+
+	func ack_move() -> void:
+		_log.append("ack_move")
+
+	func ack_attack() -> void:
+		_log.append("ack_attack")
+
+
+class RecordingMusic:
+	extends MusicPort
+	var _log: Array[String]
+
+	func _init(log: Array[String]) -> void:
+		_log = log
+
+	func play(track: String, _fade: float = 1.5) -> void:
+		_log.append("music:" + track)
+
+	func stop(_fade: float = 1.0) -> void:
+		_log.append("music_stop")
+
+
+class RecordingMission:
+	extends MissionAudioPort
+	var _log: Array[String]
+	var events: Array[Dictionary] = []
+	var begun: int = 0
+	var ended: int = 0
+
+	func _init(log: Array[String]) -> void:
+		_log = log
+
+	func begin_mission(_player: int, _get_view_tiles: Callable) -> void:
+		begun += 1
+
+	func on_event(event: Dictionary) -> void:
+		events.append(event)
+
+	func end_mission() -> void:
+		ended += 1
+
+	func announce(line: String) -> void:
+		_log.append("voice:" + line)
+
+	func play_effect(sfx_name: String, _volume: float = 1.0) -> void:
+		_log.append("sfx:" + sfx_name)
 
 
 ## Sim-Attrappe, deren Entfaltbarkeit sich steuern lässt.
@@ -59,7 +111,10 @@ func _init(map_size: int = 64) -> void:
 	camera = Camera.new(map_size, map_size, Layout.VIEW_W, Layout.VIEW_H)
 	selection = Selection.new(api, 0)
 	var sink := issued
-	controller = GameController.new(api, 0, camera, selection, audio, settings, input, func(cmd: Dictionary) -> void: sink.append(cmd))
+	controller = GameController.new(camera, selection, audio.ui, audio.mission, settings, input,
+			func(cmd: Dictionary) -> bool:
+				sink.append(cmd)
+				return true)
 
 
 ## Hotkey als Dictionary-Ereignis im JS-Schema.

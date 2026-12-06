@@ -1,7 +1,7 @@
 class_name Volumes
 extends RefCounted
 ## Lautstärken der vier Kanäle (linear 0..1). Typisierter Ersatz für das frühere `{ "master": …, … }`-Dictionary.
-## Die Standardwerte stehen nur hier; die Einstellungen der App (`Settings.DEFAULTS`) und der Audiodienst beziehen sie von hier.
+## Die Standardwerte stehen nur hier; die Einstellungen der App (`SettingsPort.SCHEMA`) und der Audiodienst beziehen sie von hier.
 
 enum Channel { MASTER, MUSIC, SFX, VOICE }
 

@@ -9,6 +9,8 @@ const Z_FOREGROUND := 5
 
 var backdrop: Backdrop
 var ui: WidgetGroup
+## Szene, zu der Esc zurückführt (leer = Esc ohne Wirkung); die Basis wertet es nach den Widgets aus.
+var escape_target: StringName = &""
 
 var _background: DrawLayerNode
 var _foreground: DrawLayerNode
@@ -17,7 +19,7 @@ var _foreground: DrawLayerNode
 func _init(scene_services: Services, backdrop_seed: int, drift: float, stars: int = 90) -> void:
 	super._init(scene_services)
 	backdrop = Backdrop.new(backdrop_seed, drift, stars)
-	ui = WidgetGroup.new(scene_services.audio)
+	ui = WidgetGroup.new(scene_services.sounds)
 	_background = DrawLayerNode.new()
 	_background.painter = _paint_background_layer
 	add_child(_background)
@@ -53,11 +55,20 @@ func _paint_foreground(_canvas: CanvasItem) -> void:
 
 func on_event(ev: Dictionary) -> bool:
 	if ui.handle(ev):
+		on_widget_handled(ev)
+		return true
+	if escape_target != &"" and String(ev.get("kind", "")) == "keydown" and String(ev.get("code", "")) == "Escape":
+		services.scenes.go_to(escape_target)
 		return true
 	return on_unhandled_event(ev)
 
 
-## Ereignis, das kein Widget verbraucht hat.
+## Hook: Ein Widget hat das Ereignis verbraucht (z. B. um einen Hover-Zustand der Szene zurückzusetzen).
+func on_widget_handled(_ev: Dictionary) -> void:
+	pass
+
+
+## Hook: Ereignis, das weder ein Widget noch `escape_target` verbraucht hat.
 func on_unhandled_event(_ev: Dictionary) -> bool:
 	return false
 

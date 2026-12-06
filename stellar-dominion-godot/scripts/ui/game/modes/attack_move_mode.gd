@@ -18,11 +18,11 @@ func cursor(hover: HoverInfo) -> StringName:
 func click(hover: HoverInfo) -> void:
 	var order := _order(hover)
 	if order.commands.is_empty():
-		ctx.audio.ui_error()
+		ctx.sounds.error()
 		return
 	for cmd in order.commands:
 		ctx.issue.call(cmd)
-	ctx.audio.ui_ack_attack()
+	ctx.sounds.ack_attack()
 	ctx.set_mode.call(NormalMode.new(ctx))
 
 

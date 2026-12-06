@@ -15,7 +15,7 @@ var page: StringName = PAGE_MAIN
 var confirm_action: StringName = &""
 
 var _painter: UiPainter
-var _audio: UiAudioPort
+var _sounds: UiSounds
 var _settings: SettingsPort
 ## `() -> MissionState`
 var _mission: Callable
@@ -26,10 +26,10 @@ var _on_abandon: Callable
 var _pages: Dictionary = {}
 
 
-func _init(painter: UiPainter, audio: UiAudioPort, settings: SettingsPort, mission: Callable,
+func _init(painter: UiPainter, sounds: UiSounds, settings: SettingsPort, mission: Callable,
 		resume: Callable, restart: Callable, abandon: Callable) -> void:
 	_painter = painter
-	_audio = audio
+	_sounds = sounds
 	_settings = settings
 	_mission = mission
 	_on_resume = resume
@@ -47,7 +47,7 @@ func _init(painter: UiPainter, audio: UiAudioPort, settings: SettingsPort, missi
 func show_menu(start_page: StringName = PAGE_MAIN) -> void:
 	is_open = true
 	page = start_page
-	_audio.ui_confirm()
+	_sounds.confirm()
 
 
 func hide_menu() -> void:
@@ -60,7 +60,7 @@ func current_widgets() -> WidgetGroup:
 
 
 func _main_page() -> WidgetGroup:
-	var g := WidgetGroup.new(_audio)
+	var g := WidgetGroup.new(_sounds)
 	var items: Array[Array] = [
 		["Fortsetzen", func() -> void: _on_resume.call()],
 		["Missionsziele", func() -> void: page = PAGE_OBJECTIVES],
@@ -76,21 +76,21 @@ func _main_page() -> WidgetGroup:
 
 
 func _options_page() -> WidgetGroup:
-	var g := WidgetGroup.new(_audio)
+	var g := WidgetGroup.new(_sounds)
 	OptionsPanel.add_widgets(g, _settings, Rect2i(190, 96, 260, 0))
 	g.add(UiButton.new(Rect2i(270, 268, 100, 18), "Zurück", func() -> void: page = PAGE_MAIN))
 	return g
 
 
 func _back_only_page() -> WidgetGroup:
-	var g := WidgetGroup.new(_audio)
+	var g := WidgetGroup.new(_sounds)
 	g.add(UiButton.new(Rect2i(270, 300, 100, 18), "Zurück", func() -> void: page = PAGE_MAIN))
 	g.focus = g.first_visible()
 	return g
 
 
 func _confirm_page() -> WidgetGroup:
-	var g := WidgetGroup.new(_audio)
+	var g := WidgetGroup.new(_sounds)
 	g.add(UiButton.new(Rect2i(236, 196, 80, 18), "Ja", _confirmed))
 	g.add(UiButton.new(Rect2i(324, 196, 80, 18), "Nein", func() -> void: page = PAGE_MAIN))
 	return g

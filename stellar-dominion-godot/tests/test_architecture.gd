@@ -19,6 +19,21 @@ const FORBIDDEN_IN_SIM := ["randf(", "randi(", "randf_range(", "randi_range(", "
 	"FileAccess", "DirAccess", "get_tree", "extends Node", "print(", "preload(", "load("]
 ## gfx und audio lesen nur das Read-Model: kein Sim-Schritt, kein Befehl, kein Ereignis-Abholen (Determinismus).
 const FORBIDDEN_IN_READERS := [".step(", ".issue(", ".drain_events("]
+## Unterpakete von `ui` und welche anderen Unterpakete sie kennen dürfen (kleinste azyklische Ordnung, die zum Code passt):
+## `ports` (Schnittstellen und Parameterklassen) und `common` (Layout, Frames, Hintergründe, Hilfetexte) sind Blätter;
+## `widgets` und `input` kennen nur `ports`; `game` (Spielmodell, Seitenleiste, Pausenmenü) baut auf allem darunter auf;
+## `scenes` (Szenen, `Services`) kennt alles.
+const UI_PACKAGES := {
+	"ports": [],
+	"common": [],
+	"widgets": ["ports"],
+	"input": ["ports"],
+	"game": ["ports", "common", "widgets", "input"],
+	"scenes": ["ports", "common", "widgets", "input", "game"],
+}
+## Das Entwicklungswerkzeug liegt in `scripts/app/dev` (aus dem Export ausgeschlossen); nur dort darf `ShotDirector` benannt werden.
+const DEV_DIR := "res://scripts/app/dev"
+const DEV_CLASSES := ["ShotDirector"]
 ## Der Autoload `App` und der Startknoten sind nur der app-Schicht bekannt.
 const APP_ONLY_IDENTIFIERS := ["App", "Boot"]
 ## gfx und audio sehen die Sim nur lesend: `SimView` ja, `SimulationApi` (Takt/Befehle/Ereignisse) nie.
@@ -134,3 +149,51 @@ func test_app_singletons_are_only_used_in_app() -> void:
 			var code := _code(path)
 			for ident: String in APP_ONLY_IDENTIFIERS:
 				check(not _uses(code, ident), "%s (Schicht %s) benutzt %s aus app" % [path, layer, ident])
+
+
+func test_ui_subpackages_follow_the_matrix() -> void:
+	var index := _class_index()
+	for sub: String in UI_PACKAGES:
+		var seen := 0
+		for path in _scripts(ROOT.path_join("ui").path_join(sub)):
+			seen += 1
+			var code := _code(path)
+			var allowed: Array = UI_PACKAGES[sub]
+			for cls: String in index:
+				var info: Array = index[cls]
+				if info[0] != "ui" or info[1] == sub or allowed.has(info[1]):
+					continue
+				if _uses(code, cls):
+					check(false, "%s (ui/%s) benutzt %s aus ui/%s (erlaubt: %s)" % [path, sub, cls, info[1], allowed])
+		check(seen > 0, "ui/%s enthält Skripte" % sub)
+
+
+func test_ui_subpackage_matrix_is_acyclic_and_complete() -> void:
+	for d in DirAccess.get_directories_at(ROOT.path_join("ui")):
+		check(UI_PACKAGES.has(d), "scripts/ui/%s hat keine Regel in UI_PACKAGES" % d)
+	for sub: String in UI_PACKAGES:
+		check(DirAccess.dir_exists_absolute(ROOT.path_join("ui").path_join(sub)), "UI_PACKAGES: ui/%s existiert nicht" % sub)
+		# Erreichbar von sub aus darf sub selbst nie sein (Zyklenfreiheit).
+		var stack: Array = (UI_PACKAGES[sub] as Array).duplicate()
+		var visited := {}
+		while not stack.is_empty():
+			var next: String = stack.pop_back()
+			check(next != sub, "Zyklus in UI_PACKAGES über ui/%s" % sub)
+			if visited.has(next):
+				continue
+			visited[next] = true
+			stack.append_array(UI_PACKAGES.get(next, []))
+
+
+func test_dev_tools_are_not_part_of_the_game() -> void:
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	check(presets.contains("scripts/app/dev/*"), "export_presets.cfg schließt scripts/app/dev vom Export aus")
+	var all: Array[String] = []
+	for layer in ["scripts", "tests"]:
+		all.append_array(_scripts("res://" + layer))
+	for path in all:
+		if path.begins_with(DEV_DIR):
+			continue
+		var code := _code(path)
+		for cls: String in DEV_CLASSES:
+			check(not _uses(code, cls), "%s benennt das Entwicklungswerkzeug %s direkt (nur dynamisch über den Pfad laden)" % [path, cls])

@@ -144,44 +144,6 @@ func now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-# ---------------------------------------------------------------- Oberflächen-Helfer
-
-func ui_click() -> void:
-	sfx.play(SfxNames.CLICK)
-
-
-func ui_hover() -> void:
-	sfx.play(SfxNames.MENU_HOVER)
-
-
-func ui_confirm() -> void:
-	sfx.play(SfxNames.MENU_CONFIRM)
-
-
-func ui_error() -> void:
-	sfx.play(SfxNames.ERROR)
-
-
-func ui_typing() -> void:
-	sfx.play(SfxNames.TYPING)
-
-
-## Auswahl-Rückmeldung: Blip plus gelegentlich „Zu Befehl“.
-func ui_select() -> void:
-	sfx.play(SfxNames.SELECT)
-	voice.say(VoiceLines.SELECT)
-
-
-func ui_ack_move() -> void:
-	sfx.play(SfxNames.ACK_MOVE)
-	voice.say(VoiceLines.ACK)
-
-
-func ui_ack_attack() -> void:
-	sfx.play(SfxNames.ACK_ATTACK)
-	voice.say(VoiceLines.ACK)
-
-
 # ---------------------------------------------------------------- intern
 
 func _voice_tts_volume() -> float:

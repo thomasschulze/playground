@@ -28,7 +28,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	add_child(_logo)
 	_planet = add_planet("desert", 240)
 	_moon = add_planet("moon", 36)
-	_confirm = WidgetGroup.new(scene_services.audio)
+	_confirm = WidgetGroup.new(scene_services.sounds)
 	_build_menu()
 	_update_planets()
 
@@ -39,12 +39,12 @@ func _build_menu() -> void:
 	var x := 320 - (MENU_W >> 1)
 	var y := MENU_Y
 	var items: Array[Array] = [
-		["Kampagne fortsetzen", func() -> void: scenes.go(SceneNames.GALAXY), progress.started()],
+		["Kampagne fortsetzen", func() -> void: scenes.go_to(SceneNames.GALAXY), progress.has_started()],
 		["Neue Kampagne", _new_campaign, true],
-		["Missionswahl", func() -> void: scenes.go(SceneNames.MISSION_SELECT), true],
-		["Optionen", func() -> void: scenes.go(SceneNames.OPTIONS, { "back": SceneNames.TITLE }), true],
-		["Steuerung", func() -> void: scenes.go(SceneNames.HELP, { "back": SceneNames.TITLE }), true],
-		["Credits", func() -> void: scenes.go(SceneNames.CREDITS, { "back": SceneNames.TITLE }), true],
+		["Missionswahl", func() -> void: scenes.go_to(SceneNames.MISSION_SELECT), true],
+		["Optionen", func() -> void: scenes.go_to(SceneNames.OPTIONS, BackParams.to_params(SceneNames.TITLE)), true],
+		["Steuerung", func() -> void: scenes.go_to(SceneNames.HELP, BackParams.to_params(SceneNames.TITLE)), true],
+		["Credits", func() -> void: scenes.go_to(SceneNames.CREDITS, BackParams.to_params(SceneNames.TITLE)), true],
 	]
 	for item in items:
 		var b := add_button(Rect2i(x, y, MENU_W, 18), String(item[0]), item[1])
@@ -58,7 +58,7 @@ func _build_menu() -> void:
 
 
 func _new_campaign() -> void:
-	if services.progress.started():
+	if services.progress.has_started():
 		confirm_reset = true
 		return
 	_reset_and_start()
@@ -67,12 +67,12 @@ func _new_campaign() -> void:
 func _reset_and_start() -> void:
 	services.progress.reset()
 	confirm_reset = false
-	services.scenes.go(SceneNames.GALAXY)
+	services.scenes.go_to(SceneNames.GALAXY)
 
 
 func enter() -> void:
 	if not gate:
-		services.audio.play_music("menu")
+		services.music.play("menu")
 
 
 func update(dt: float) -> void:
@@ -133,8 +133,8 @@ func on_event(ev: Dictionary) -> bool:
 		if kind == "pointerdown" or kind == "keydown":
 			services.start_gate = false
 			gate = false
-			services.audio.play_music("menu")
-			services.audio.ui_confirm()
+			services.music.play("menu")
+			services.sounds.confirm()
 		return true
 	if confirm_reset:
 		if kind == "keydown" and String(ev.get("code", "")) == "Escape":

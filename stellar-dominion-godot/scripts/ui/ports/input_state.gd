@@ -15,7 +15,7 @@ var buttons: Dictionary = {}
 var keys: Dictionary = {}
 
 
-func has_key(code: String) -> bool:
+func is_key_down(code: String) -> bool:
 	return keys.has(code)
 
 

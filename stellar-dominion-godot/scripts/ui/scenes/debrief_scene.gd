@@ -1,11 +1,11 @@
 class_name DebriefScene
 extends MenuScene
 ## Nachbesprechung nach einer Mission (Sieg oder Niederlage) mit Statistik und Bewertung (JS: `DebriefScene`).
-## Parameter: siehe `SceneNames` (`missionId`, `won`, `stats`, `rating`, `time`, `reason`).
+## Parameter: `DebriefParams`.
 
 const COUNT_UP_TIME := 1.6
 
-var result: Dictionary
+var result: DebriefParams
 var mission: Dictionary
 var is_final: bool
 
@@ -13,10 +13,11 @@ var _planet: PlanetSprite
 
 
 func _init(scene_services: Services, params: Dictionary) -> void:
-	var won := bool(params["won"])
+	var parsed := DebriefParams.from_dict(params)
+	var won := parsed.won
 	super._init(scene_services, 41 if won else 43, 2.0)
-	result = params
-	mission = services.mission(int(params["missionId"]))
+	result = parsed
+	mission = services.mission(parsed.mission_id)
 	var last: Dictionary = services.missions[services.missions.size() - 1]
 	is_final = won and int(mission["id"]) == int(last["id"])
 	_planet = add_planet(String(mission["biome"]), 110, { "seed": int(mission["id"]) * 13 })
@@ -24,16 +25,16 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	var scenes := services.scenes
 	if won:
 		add_button(Rect2i(482, 330, 150, 22), "Epilog" if is_final else "Zur Galaxiekarte",
-				func() -> void: scenes.go(SceneNames.ENDING if is_final else SceneNames.GALAXY))
+				func() -> void: scenes.go_to(SceneNames.ENDING if is_final else SceneNames.GALAXY))
 	else:
 		var id := int(mission["id"])
-		add_button(Rect2i(482, 330, 150, 22), "Erneut versuchen", func() -> void: scenes.go(SceneNames.BRIEFING, { "missionId": id }))
-		add_button(Rect2i(8, 334, 120, 18), "Galaxiekarte", func() -> void: scenes.go(SceneNames.GALAXY))
+		add_button(Rect2i(482, 330, 150, 22), "Erneut versuchen", func() -> void: scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
+		add_button(Rect2i(8, 334, 120, 18), "Galaxiekarte", func() -> void: scenes.go_to(SceneNames.GALAXY))
 	ui.focus = ui.widgets[0]
 
 
 func enter() -> void:
-	services.audio.play_music("victory" if bool(result["won"]) else "defeat")
+	services.music.play("victory" if result.won else "defeat")
 
 
 func update(dt: float) -> void:
@@ -44,9 +45,9 @@ func update(dt: float) -> void:
 func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
-	var won := bool(result["won"])
-	var stats: Dictionary = result["stats"]
-	var rating := int(result["rating"])
+	var won := result.won
+	var stats := result.stats
+	var rating := result.rating
 	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", 320, 18, UiPainter.color_named("amber") if won else UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
 	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], 320, 50, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER)
 	if won:
@@ -56,7 +57,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var r := Frames.draw_window(canvas, painter, 232, 70, 380, 236, "EINSATZBERICHT")
 	var k := minf(1.0, time / COUNT_UP_TIME)
 	var rows: Array[Array] = [
-		["Einsatzdauer", Frames.format_time(float(result["time"]))],
+		["Einsatzdauer", Frames.format_time(result.time)],
 		["Einheiten produziert", int(stats["unitsBuilt"])],
 		["Einheiten verloren", int(stats["unitsLost"])],
 		["Feindeinheiten vernichtet", int(stats["unitsKilled"])],
@@ -101,9 +102,7 @@ func _draw_star(canvas: CanvasItem, x: float, y: float, lit: bool) -> void:
 			canvas.draw_rect(Rect2(x + rows[i][0], y + i, rows[i][1], 1), edge if i == 3 else color)
 
 
-func on_event(ev: Dictionary) -> bool:
-	if ui.handle(ev):
-		return true
+func on_unhandled_event(ev: Dictionary) -> bool:
 	if String(ev.get("kind", "")) == "pointerdown" and time < COUNT_UP_TIME:
 		time = COUNT_UP_TIME + 1.0
 		return true

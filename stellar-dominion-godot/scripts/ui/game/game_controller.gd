@@ -1,5 +1,5 @@
 class_name GameController
-extends RefCounted
+extends InputReceiver
 ## Eingabelogik im Spiel, bewusst einfach im C&C1-Stil (Port von ui/game/GameController.js):
 ##   Linksklick = Kontextaktion des aktiven Modus   Ziehen = Rahmenauswahl   Doppelklick = alle dieses Typs im Bild
 ##   Rechtsklick = Modus abbrechen, sonst abwählen
@@ -38,7 +38,8 @@ var world: SimView
 var player: int
 var camera: Camera
 var selection: Selection
-var audio: UiAudioPort
+var sounds: UiSounds
+var announcer: MissionAudioPort
 var settings: SettingsPort
 var input: InputState
 
@@ -57,31 +58,34 @@ var _time: float = 0.0
 var _edge_dir: String = ""
 
 
-## `issue_command`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler an die Sim aus.
-func _init(sim: SimView, local_player: int, view_camera: Camera, sel: Selection, ui_audio: UiAudioPort,
+## `issue_command`: `(cmd: Dictionary) -> bool` gibt einen Befehl für den lokalen Spieler an die Sim aus (`true` = angenommen,
+## siehe `GameSession.issue`). Welt und Spieler stammen aus der Auswahl.
+func _init(view_camera: Camera, sel: Selection, ui_sounds: UiSounds, mission_announcer: MissionAudioPort,
 		ui_settings: SettingsPort, input_state: InputState, issue_command: Callable) -> void:
-	world = sim
-	player = local_player
+	world = sel.world
+	player = sel.player
 	camera = view_camera
 	selection = sel
-	audio = ui_audio
+	sounds = ui_sounds
+	announcer = mission_announcer
 	settings = ui_settings
 	input = input_state
 	_issue = issue_command
 	_mode_context = ModeContext.new()
-	_mode_context.world = sim
-	_mode_context.player = local_player
+	_mode_context.world = world
+	_mode_context.player = player
 	_mode_context.selection = sel
-	_mode_context.audio = ui_audio
+	_mode_context.sounds = ui_sounds
+	_mode_context.announcer = mission_announcer
 	_mode_context.issue = issue_command
 	_mode_context.select_entities = select
 	_mode_context.set_mode = _set_mode
 	mode = NormalMode.new(_mode_context)
 
 
-## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`).
-func issue(command: Dictionary) -> void:
-	_issue.call(command)
+## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`). Liefert, ob die Sim ihn annahm.
+func issue(command: Dictionary) -> bool:
+	return bool(_issue.call(command))
 
 
 # ---------------------------------------------------------------- Modi
@@ -121,10 +125,10 @@ func select(entities: Array) -> void:
 			own.append(e.id)
 	if not own.is_empty():
 		selection.set_ids(own)
-		audio.ui_select()
+		sounds.select()
 	elif not entities.is_empty():
 		selection.set_ids([(entities[0] as Entity).id])
-		audio.ui_click()
+		sounds.click()
 	else:
 		selection.clear()
 
@@ -139,26 +143,20 @@ func update(dt: float) -> void:
 		reset_mode()
 
 
-func _setting_float(key: String, fallback: float) -> float:
-	var v: Variant = settings.get_value(key)
-	return float(v) if v != null else fallback
-
-
 func _scroll(dt: float) -> void:
-	var speed := SCROLL_SPEED * _setting_float("scrollSpeed", 1.0) * dt
+	var speed := SCROLL_SPEED * settings.scroll_speed * dt
 	var dx := 0.0
 	var dy := 0.0
-	if input.has_key("ArrowLeft"):
+	if input.is_key_down("ArrowLeft"):
 		dx -= 1.0
-	if input.has_key("ArrowRight"):
+	if input.is_key_down("ArrowRight"):
 		dx += 1.0
-	if input.has_key("ArrowUp"):
+	if input.is_key_down("ArrowUp"):
 		dy -= 1.0
-	if input.has_key("ArrowDown"):
+	if input.is_key_down("ArrowDown"):
 		dy += 1.0
 	_edge_dir = ""
-	var edge: Variant = settings.get_value("edgeScroll")
-	if (edge == null or bool(edge)) and input.inside and input.type == "mouse" and drag == null:
+	if settings.edge_scroll and input.inside and input.type == "mouse" and drag == null:
 		var ex := 0.0
 		var ey := 0.0
 		if input.x < Layout.EDGE_SCROLL_MARGIN:
@@ -182,7 +180,7 @@ func _refresh_hover() -> void:
 	var h := HoverInfo.new()
 	h.tile = tile
 	h.target = _visible_target(tile)
-	h.shift = input.has_key("ShiftLeft") or input.has_key("ShiftRight")
+	h.shift = input.is_key_down("ShiftLeft") or input.is_key_down("ShiftRight")
 	hover = h
 
 
@@ -320,7 +318,7 @@ func _key(ev: Dictionary) -> bool:
 		var n := int(code[5])
 		if bool(ev.get("ctrl", false)) or bool(ev.get("shift", false)):
 			if selection.assign_group(n) > 0:
-				audio.ui_confirm()
+				sounds.confirm()
 		else:
 			_recall(n)
 		return true
@@ -336,7 +334,7 @@ func _key(ev: Dictionary) -> bool:
 				ids.append(u.id)
 			if not ids.is_empty():
 				_issue.call({ "type": Protocol.Command.STOP, "ids": ids })
-				audio.ui_ack_move()
+				sounds.ack_move()
 			return true
 		"KeyA":
 			if not selection.own_units().is_empty():
@@ -347,9 +345,9 @@ func _key(ev: Dictionary) -> bool:
 				if u.is_deployer:
 					if world.can_deploy(u.id):
 						_issue.call({ "type": Protocol.Command.DEPLOY, "id": u.id })
-						audio.ui_ack_move()
+						sounds.ack_move()
 					else:
-						audio.ui_error()
+						sounds.error()
 					break
 			return true
 		"KeyH", "Home":
@@ -377,7 +375,7 @@ func _recall(n: int) -> void:
 			cy += u.y
 		camera.center_on_tile(cx / units.size(), cy / units.size())
 	else:
-		audio.ui_select()
+		sounds.select()
 
 
 func center_on_base() -> void:

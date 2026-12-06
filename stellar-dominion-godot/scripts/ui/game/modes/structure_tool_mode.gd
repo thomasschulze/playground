@@ -27,11 +27,11 @@ func cursor(hover: HoverInfo) -> StringName:
 
 func click(hover: HoverInfo) -> void:
 	if not _valid(hover.target):
-		ctx.audio.ui_error()
+		ctx.sounds.error()
 		return
 	var target := hover.target as Building
 	if tool == &"sell":
 		ctx.issue.call({ "type": Protocol.Command.SELL, "id": target.id })
 	else:
 		ctx.issue.call({ "type": Protocol.Command.SET_REPAIR, "id": target.id, "enabled": not target.repairing })
-	ctx.audio.ui_click()
+	ctx.sounds.click()

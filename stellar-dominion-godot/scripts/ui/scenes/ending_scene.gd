@@ -23,18 +23,19 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		lines.append("")
 	for m: Dictionary in services.missions:
 		_planets.append(add_planet(String(m["biome"]), 34, { "seed": int(m["id"]) * 13 }))
+	escape_target = SceneNames.TITLE
 	_update_planets()
 
 
 func enter() -> void:
-	services.audio.play_music("menu")
+	services.music.play("menu")
 
 
 func update(dt: float) -> void:
 	super.update(dt)
 	_update_planets()
 	if time > TEXT_TIME + 40.0:
-		services.scenes.go(SceneNames.TITLE)
+		services.scenes.go_to(SceneNames.TITLE)
 
 
 func _update_planets() -> void:
@@ -63,11 +64,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 
 
 func on_unhandled_event(ev: Dictionary) -> bool:
-	var kind := String(ev.get("kind", ""))
-	if kind == "keydown" and String(ev.get("code", "")) == "Escape":
-		services.scenes.go(SceneNames.TITLE)
-		return true
-	if kind == "pointerdown" and time < TEXT_TIME:
+	if String(ev.get("kind", "")) == "pointerdown" and time < TEXT_TIME:
 		time = TEXT_TIME
 		return true
 	return false

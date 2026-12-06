@@ -1,0 +1,147 @@
+extends TestCase
+## Ports der Oberfläche: Null-Objekte, Services-Fabriken, Szenenparameter, Spielmodell mit bestehender Sitzung (Start/Ende).
+
+
+## Zeichnet die Aufrufe der Weltansicht auf (Ersatz für die echte `WorldView`).
+class RecordingView:
+	extends WorldViewPort
+	var events: Array[Dictionary] = []
+	var advanced: float = 0.0
+
+	func handle_event(event: Dictionary) -> void:
+		events.append(event)
+
+	func advance(dt: float) -> void:
+		advanced += dt
+
+	func radar_tile(_x: float, _y: float, _radar: Rect2) -> Variant:
+		return Vector2(30, 28)
+
+
+func _model(rig: UiTestRig.RecordingAudio, view: WorldViewPort = WorldViewPort.new()) -> GameScreenModel:
+	var mission := MissionDefs.mission_by_id(1)
+	var world := Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })
+	var ports := GameScreenPorts.new(UiPainter.new(PixelFont.new()))
+	ports.sounds = rig.ui
+	ports.music = rig.music
+	ports.mission_audio = rig.mission
+	ports.world_view = view
+	return GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, world))
+
+
+func test_services_default_constructor_loads_no_assets() -> void:
+	var bare := Services.new()
+	check(bare.font == null and bare.painter == null and bare.sprites == null and bare.icons == null, "keine Zeichenmittel im Konstruktor")
+	check(bare.sounds is UiSounds and bare.music is MusicPort and bare.mission_audio is MissionAudioPort, "Null-Objekt-Klänge")
+	var full := Services.for_tests()
+	check(full.font != null and full.painter != null and full.icons != null and full.cursors != null, "for_tests lädt die Zeichenmittel")
+	check_equal(full.mission(3)["id"], 3, "Missionssuche")
+	check_equal(full.missions.size(), 8, "alle Missionen")
+
+
+func test_services_create_takes_ports_unchanged() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var input := InputState.new()
+	var nav := SceneNavigator.new()
+	var s := Services.create(rig.ui, rig.music, rig.mission, SettingsPort.new(), ProgressPort.new(), nav, input, true, false)
+	check(s.sounds == rig.ui and s.music == rig.music and s.mission_audio == rig.mission, "Klang-Ports übernommen")
+	check(s.scenes == nav and s.input == input, "Navigator und Eingabezustand übernommen")
+	check(s.start_gate and not s.storage_persistent, "Schalter übernommen")
+
+
+func test_null_objects_do_nothing() -> void:
+	var sounds := UiSounds.new()
+	sounds.hover()
+	sounds.click()
+	sounds.confirm()
+	sounds.error()
+	sounds.typing()
+	sounds.select()
+	sounds.ack_move()
+	sounds.ack_attack()
+	var mission := MissionAudioPort.new()
+	mission.begin_mission(0, Callable())
+	mission.on_event({})
+	mission.update()
+	mission.announce(VoiceLines.CANNOT_PLACE)
+	mission.end_mission()
+	MusicPort.new().play("menu")
+	var view := WorldViewPort.new()
+	view.handle_event({})
+	view.advance(0.1)
+	check(view.radar_tile(1.0, 2.0, Rect2()) == null, "kein Radar ohne Weltansicht")
+	check(not InputReceiver.new().handle({}), "Empfänger verbraucht nichts")
+	var nav := SceneNavigator.new()
+	nav.go_to(SceneNames.TITLE)
+	nav.go_to_immediately(SceneNames.TITLE)
+	check(not ProgressPort.new().has_started() and not ProgressPort.new().is_complete(), "frischer Fortschritt")
+	check_equal(ProgressPort.new().try_redeem_code("X"), ProgressPort.NO_MISSION, "kein Code")
+
+
+func test_input_state_keys() -> void:
+	var state := InputState.new()
+	state.set_key("ArrowLeft", true)
+	check(state.is_key_down("ArrowLeft") and not state.is_key_down("ArrowRight"), "Taste gehalten")
+	state.clear_held()
+	check(not state.is_key_down("ArrowLeft"), "geleert")
+
+
+func test_scene_params_roundtrip_and_validation() -> void:
+	check_equal(MissionParams.from_dict(MissionParams.to_params(5)).mission_id, 5, "Missions-Id")
+	check_equal(BackParams.from_dict({}).back, SceneNames.TITLE, "Zurück-Ziel Standard")
+	check_equal(BackParams.from_dict(BackParams.to_params(SceneNames.GALAXY)).back, SceneNames.GALAXY, "Zurück-Ziel")
+	var stats := { "unitsBuilt": 1 }
+	var d := DebriefParams.from_dict(DebriefParams.new(4, true, stats, 3, 61.5, "").to_dict())
+	check(d.mission_id == 4 and d.won and d.rating == 3 and is_equal_approx(d.time, 61.5) and d.stats == stats, "Nachbesprechung")
+	check_equal(DebriefParams.STAT_KEYS.size(), 7, "sieben Kennzahlen")
+
+
+func test_model_with_existing_session_starts_and_shuts_down_cleanly() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var view := RecordingView.new()
+	var model := _model(rig, view)
+	check(model.world == model.session.world, "Welt der übergebenen Sitzung")
+	check_equal(rig.mission.begun, 0, "Konstruktor beginnt keinen Klang")
+	check(rig.sounds.is_empty(), "Konstruktor spielt keine Musik")
+	check_equal(rig.mission.subtitle.get_connections().size(), 0, "keine Verbindung vor start()")
+	model.start()
+	model.start()
+	check_equal(rig.mission.begun, 1, "start ist idempotent")
+	check_equal(rig.sounds, ["music:%s" % MissionDefs.mission_by_id(1)["biome"]], "Biom-Musik")
+	check_equal(rig.mission.subtitle.get_connections().size(), 1, "eine Untertitel-Verbindung")
+	check_equal(model.session.event_dispatched.get_connections().size(), 1, "eine Ereignis-Verbindung")
+	model.update(1.0 / 30.0)
+	check(view.advanced > 0.0, "Weltansicht rückt vor")
+	model.shutdown()
+	model.shutdown()
+	check_equal(rig.mission.ended, 1, "shutdown ist idempotent")
+	check_equal(rig.mission.subtitle.get_connections().size(), 0, "Untertitel-Verbindung gelöst")
+	check_equal(model.session.event_dispatched.get_connections().size(), 0, "Ereignis-Verbindung gelöst")
+	model.start()
+	check_equal(rig.mission.subtitle.get_connections().size(), 1, "erneuter Start verbindet wieder genau einmal")
+	model.shutdown()
+
+
+func test_model_forwards_events_to_view_and_sound() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var view := RecordingView.new()
+	var model := _model(rig, view)
+	model.start()
+	model.session.event_dispatched.emit({ "type": "nothing" }, false)
+	model.session.event_dispatched.emit({ "type": "nothing" }, true)
+	check_equal(view.events.size(), 2, "Weltansicht sieht alle Ereignisse")
+	check_equal(rig.mission.events.size(), 1, "Klang nur ohne stilles Vorspulen")
+	model.shutdown()
+
+
+func test_model_sidebar_uses_radar_port() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var model := _model(rig, RecordingView.new())
+	# Radar braucht Strom und Gebäude; den Umweg über das Port prüfen wir direkt an der Seitenleiste.
+	model.world.players[0].has_radar = true
+	var before := model.camera.view_pixels()
+	var r := Layout.RADAR
+	model.sidebar.handle(InputMapper.make_event("pointerdown", { "x": r.position.x + 5.0, "y": r.position.y + 5.0, "button": 0 }))
+	check(model.camera.view_pixels() != before, "Radarklick zentriert die Kamera auf die Kachel des Ports")
+	var center := model.camera.view_pixels().get_center() / float(Const.TILE)
+	check(center.distance_to(Vector2(30, 28)) < 1.5, "Kamera blickt auf Kachel (30, 28)")
