@@ -33,7 +33,7 @@ func update() -> void:
 	if (q["items"] as Array).is_empty() and not _saving_for_harvester():
 		var next := _choose_next()
 		if next != "" and p.credits >= minf(float(BuildingDefs.BUILDINGS[next]["cost"]) * 0.4, 600.0):
-			world.issue(player, { "type": Protocol.Command.BUILD, "item": next })
+			world.issue(player, Commands.build(next))
 	_repair_damaged()
 	_raise_funds()
 
@@ -41,9 +41,9 @@ func update() -> void:
 func _place_ready(item: String) -> void:
 	var spot := placement.find(item)
 	if not spot.is_empty():
-		world.issue(player, { "type": Protocol.Command.PLACE, "item": item, "tx": spot["tx"], "ty": spot["ty"] })
+		world.issue(player, Commands.place(item, Vector2i(spot["tx"], spot["ty"])))
 		return
-	world.issue(player, { "type": Protocol.Command.CANCEL, "item": item })
+	world.issue(player, Commands.cancel(item))
 	blocked_until[item] = world.time + 45.0
 
 
@@ -104,7 +104,7 @@ func _raise_funds() -> void:
 		return
 	for category: StringName in [Protocol.Category.STRUCTURE, Protocol.Category.INFANTRY, Protocol.Category.AIR]:
 		for item: String in prod.queue_of(player, category)["items"]:
-			world.issue(player, { "type": Protocol.Command.CANCEL, "item": item })
+			world.issue(player, Commands.cancel(item))
 	if p.credits >= remaining:
 		return
 	for type: String in ["silo", "wall", "repairpad", "hangar", "techcenter", "rturret", "turret", "radar", "barracks"]:
@@ -112,7 +112,7 @@ func _raise_funds() -> void:
 			continue
 		for b in world.buildings:
 			if not b.dead and b.owner == player and b.type == type:
-				world.issue(player, { "type": Protocol.Command.SELL, "id": b.id })
+				world.issue(player, Commands.sell(b.id))
 				return
 
 
@@ -124,4 +124,4 @@ func _repair_damaged() -> void:
 		if b.dead or b.owner != player or b.repairing or not b.complete():
 			continue
 		if b.hp < b.max_hp * 0.6:
-			world.issue(player, { "type": Protocol.Command.SET_REPAIR, "id": b.id, "enabled": true })
+			world.issue(player, Commands.set_repair(b.id, true))

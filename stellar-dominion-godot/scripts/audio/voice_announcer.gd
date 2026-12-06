@@ -57,7 +57,7 @@ const LINES := {
 }
 
 var _backends: Array[VoiceBackend]
-var _warned_keys: Dictionary = {}
+var _unknown := WarnOnce.new()
 var _host: VoiceHost
 var _rng := RandomNumberGenerator.new()
 var _enabled := true
@@ -78,9 +78,7 @@ func _init(backends: Array[VoiceBackend], host: VoiceHost = VoiceHost.new()) -> 
 
 ## Schlüssel, die angefragt wurden, aber nicht in `LINES` stehen (je einmal; für Tests und Diagnose).
 func unknown_keys() -> Array[String]:
-	var out: Array[String] = []
-	out.assign(_warned_keys.keys())
-	return out
+	return _unknown.keys()
 
 
 static func keys() -> PackedStringArray:
@@ -102,8 +100,9 @@ var speaking: bool:
 		return not _current.is_empty()
 
 
-## Wurde die Zeile angenommen und wird (jetzt oder gleich) gesprochen?
-static func is_accepted(result: SayResult) -> bool:
+## Wird die Zeile jetzt gesprochen oder kommt sie gleich an die Reihe (`SPOKEN`, `QUEUED`)? Alle anderen Ergebnisse
+## (`COOLDOWN`, `DISABLED`, `NO_BACKEND`, `UNKNOWN_KEY`, `BUSY`) sagen nichts an; ein Untertitel kann trotzdem erscheinen (`line_spoken`).
+static func is_spoken_or_queued(result: SayResult) -> bool:
 	return result == SayResult.SPOKEN or result == SayResult.QUEUED
 
 
@@ -111,9 +110,7 @@ static func is_accepted(result: SayResult) -> bool:
 ## Zeile, auch bei `DISABLED` und `NO_BACKEND`.
 func say(key: String) -> SayResult:
 	if not LINES.has(key):
-		if not _warned_keys.has(key):
-			_warned_keys[key] = true
-			push_warning("VoiceAnnouncer: unbekannte Ansage '%s'" % key)
+		_unknown.warn(key, "VoiceAnnouncer: unbekannte Ansage '%s'" % key)
 		return SayResult.UNKNOWN_KEY
 	var line: Dictionary = LINES[key]
 	var t: float = _host.now()
@@ -153,10 +150,10 @@ func update() -> void:
 		_finished(int(_current["token"]))
 
 
-func _speak(key: String, text: String, t: float, already_announced: bool) -> bool:
+func _speak(key: String, text: String, time: float, already_announced: bool) -> bool:
 	var line: Dictionary = LINES[key]
 	var priority: int = int(line["priority"])
-	_last_said[key] = t
+	_last_said[key] = time
 	if not already_announced:
 		line_spoken.emit(key, text, priority)
 	var volume: float = _host.volume()
@@ -168,7 +165,7 @@ func _speak(key: String, text: String, t: float, already_announced: bool) -> boo
 		var duration := backend.speak(key, text, volume, _finished.bind(token))
 		if duration < 0.0:
 			continue
-		_current = { "key": key, "priority": priority, "token": token, "backend": backend, "deadline": t + duration + 0.5 }
+		_current = { "key": key, "priority": priority, "token": token, "backend": backend, "deadline": time + duration + 0.5 }
 		_host.on_speak_started()
 		return true
 	return false

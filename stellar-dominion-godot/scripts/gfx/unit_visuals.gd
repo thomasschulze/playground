@@ -36,7 +36,7 @@ static var _unit_cache: Dictionary = {}
 static var _structure_cache: Dictionary = {}
 
 
-## Felder: drawer (`DRAWER_*`), flying, barrel, box{w,h,top}, trailDust, damageSmoke,
+## Felder: drawer (`DRAWER_*`), barrel, box{w,h,top}, trailDust, damageSmoke,
 ## cargoGauge, thrusters, burrowDust, miningDust.
 static func unit_visual(type: String) -> Dictionary:
 	if _unit_cache.has(type):
@@ -46,7 +46,6 @@ static func unit_visual(type: String) -> Dictionary:
 	var air := EntityClass.is_air(def)
 	var v := {
 		"drawer": DRAWER_INFANTRY if foot else DRAWER_VEHICLE,
-		"flying": air,
 		"barrel": 8,
 		"box": { "w": 16, "h": 14, "top": 12 } if foot else BOX_SMALL,
 		"trailDust": not foot and not air,

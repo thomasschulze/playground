@@ -21,13 +21,8 @@ func _init(scene_services: Services, backdrop_seed: int, drift: float, stars: in
 	super._init(scene_services)
 	backdrop = Backdrop.new(backdrop_seed, drift, stars)
 	ui = WidgetGroup.new(scene_services.ports.sounds)
-	_background = DrawLayerNode.new()
-	_background.painter = _paint_background_layer
-	add_child(_background)
-	_foreground = DrawLayerNode.new()
-	_foreground.painter = _paint_foreground
-	_foreground.z_index = Z_FOREGROUND
-	add_child(_foreground)
+	_background = DrawLayerNode.attach(self, _paint_background_layer)
+	_foreground = DrawLayerNode.attach(self, _paint_foreground, Z_FOREGROUND)
 
 
 func update(dt: float) -> void:

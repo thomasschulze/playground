@@ -7,6 +7,15 @@ extends Node2D
 var painter: Callable
 
 
+## Legt eine Ebene mit diesem Maler und `z_index` als letztes Kind von `parent` an (die einzige Stelle dieser Boilerplate).
+static func attach(parent: Node, painter_callable: Callable, z: int = 0) -> DrawLayerNode:
+	var layer := DrawLayerNode.new()
+	layer.painter = painter_callable
+	layer.z_index = z
+	parent.add_child(layer)
+	return layer
+
+
 func _draw() -> void:
 	if painter.is_valid():
 		painter.call(self)

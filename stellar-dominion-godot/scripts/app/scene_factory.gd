@@ -45,11 +45,17 @@ static func resolve(raw_name: String) -> StringName:
 	return scene_name if has_scene(scene_name) else &""
 
 
-## Liefert die neue Szene oder `null` bei unbekanntem Namen.
+## Liefert die neue Szene oder `null` bei unbekanntem Namen oder wenn die Szene nicht gebaut werden kann (das Spiel
+## braucht die Geländedateien seiner Mission); die bisherige Szene bleibt dann stehen (`SceneManager`).
 static func create(scene_name: StringName, params: Dictionary, services: Services) -> UiScene:
 	if not has_scene(scene_name):
 		push_error("Unbekannte Szene: %s" % scene_name)
 		return null
+	if scene_name == SceneNames.GAME:
+		var mission_id := MissionParams.from_dict(params).mission_id
+		if not TerrainAssets.exists(mission_id):
+			push_error("Spiel nicht startbar: Geländedateien der Mission %d fehlen (%s)" % [mission_id, TerrainAssets.directory_for(mission_id)])
+			return null
 	var entry: SceneEntry = REGISTRY[scene_name]
 	return entry.scene_class.new(services, params) as UiScene
 

@@ -1,5 +1,5 @@
 extends TestCase
-## Teile des Spielbildschirms: Befehlsfabrik `UiCommands`, `MissionEndTracker`, `GameEventRouter`, `HudState`; dazu die
+## Teile des Spielbildschirms: Befehlsfabrik `Commands`, `MissionEndTracker`, `GameEventRouter`, `HudState`; dazu die
 ## lesende Ereignissicht `SimEvent` und `Names`.
 
 
@@ -32,30 +32,30 @@ func _session() -> GameSession:
 	return GameSession.new(mission, "normal", GameScreenModel.PLAYER)
 
 
-# ---------------------------------------------------------------- UiCommands
+# ---------------------------------------------------------------- Commands
 
 func test_ui_commands_have_the_sim_dictionary_shapes() -> void:
 	var ids: Array[int] = [3, 4]
-	var move := UiCommands.move(ids, 12.5, 8.5)
+	var move := Commands.move(ids, 12.5, 8.5)
 	check_equal(move, { "type": &"move", "ids": [3, 4], "x": 12.5, "y": 8.5 }, "move")
-	check_equal(UiCommands.attack_move(ids, 1.5, 2.5), { "type": &"attackMove", "ids": [3, 4], "x": 1.5, "y": 2.5 }, "attackMove")
-	check_equal(UiCommands.attack(ids, 9), { "type": &"attack", "ids": [3, 4], "targetId": 9 }, "attack")
-	check_equal(UiCommands.harvest(ids, 5.5, 6.5), { "type": &"harvest", "ids": [3, 4], "x": 5.5, "y": 6.5 }, "harvest")
-	check_equal(UiCommands.enter(ids, 7), { "type": &"enter", "ids": [3, 4], "targetId": 7 }, "enter")
-	check_equal(UiCommands.stop(ids), { "type": &"stop", "ids": [3, 4] }, "stop")
-	check_equal(UiCommands.deploy(11), { "type": &"deploy", "id": 11 }, "deploy")
-	check_equal(UiCommands.build("power"), { "type": &"build", "item": "power" }, "build")
-	check_equal(UiCommands.cancel("power"), { "type": &"cancel", "item": "power" }, "cancel")
-	check_equal(UiCommands.place("power", Vector2i(8, 4)), { "type": &"place", "item": "power", "tx": 8, "ty": 4 }, "place")
-	check_equal(UiCommands.sell(12), { "type": &"sell", "id": 12 }, "sell")
-	check_equal(UiCommands.set_repair(12, true), { "type": &"setRepair", "id": 12, "enabled": true }, "setRepair")
+	check_equal(Commands.attack_move(ids, 1.5, 2.5), { "type": &"attackMove", "ids": [3, 4], "x": 1.5, "y": 2.5 }, "attackMove")
+	check_equal(Commands.attack(ids, 9), { "type": &"attack", "ids": [3, 4], "targetId": 9 }, "attack")
+	check_equal(Commands.harvest(ids, 5.5, 6.5), { "type": &"harvest", "ids": [3, 4], "x": 5.5, "y": 6.5 }, "harvest")
+	check_equal(Commands.enter(ids, 7), { "type": &"enter", "ids": [3, 4], "targetId": 7 }, "enter")
+	check_equal(Commands.stop(ids), { "type": &"stop", "ids": [3, 4] }, "stop")
+	check_equal(Commands.deploy(11), { "type": &"deploy", "id": 11 }, "deploy")
+	check_equal(Commands.build("power"), { "type": &"build", "item": "power" }, "build")
+	check_equal(Commands.cancel("power"), { "type": &"cancel", "item": "power" }, "cancel")
+	check_equal(Commands.place("power", Vector2i(8, 4)), { "type": &"place", "item": "power", "tx": 8, "ty": 4 }, "place")
+	check_equal(Commands.sell(12), { "type": &"sell", "id": 12 }, "sell")
+	check_equal(Commands.set_repair(12, true), { "type": &"setRepair", "id": 12, "enabled": true }, "setRepair")
 	check_equal(String(move["type"]), "move", "Typ ist der Protokollname")
 
 
 func test_ui_commands_keep_key_order_of_the_hand_built_dictionaries() -> void:
-	check_equal(UiCommands.attack([1], 2).keys(), ["type", "ids", "targetId"], "Schlüsselreihenfolge attack")
-	check_equal(UiCommands.place("power", Vector2i(1, 2)).keys(), ["type", "item", "tx", "ty"], "Schlüsselreihenfolge place")
-	check_equal(UiCommands.set_repair(1, false).keys(), ["type", "id", "enabled"], "Schlüsselreihenfolge setRepair")
+	check_equal(Commands.attack([1], 2).keys(), ["type", "ids", "targetId"], "Schlüsselreihenfolge attack")
+	check_equal(Commands.place("power", Vector2i(1, 2)).keys(), ["type", "item", "tx", "ty"], "Schlüsselreihenfolge place")
+	check_equal(Commands.set_repair(1, false).keys(), ["type", "id", "enabled"], "Schlüsselreihenfolge setRepair")
 
 
 func test_ui_commands_are_accepted_by_the_sim() -> void:
@@ -63,27 +63,27 @@ func test_ui_commands_are_accepted_by_the_sim() -> void:
 	var api := UiTestRig.DeployApi.new(world)
 	var tank := world.add_unit("tank", 0, 4.5, 4.5)
 	var ids: Array[int] = [tank.id]
-	check(api.issue(0, UiCommands.move(ids, 8.5, 8.5)), "move angenommen")
-	check(api.issue(0, UiCommands.attack_move(ids, 9.5, 9.5)), "attackMove angenommen")
-	check(api.issue(0, UiCommands.stop(ids)), "stop angenommen")
+	check(api.issue(0, Commands.move(ids, 8.5, 8.5)), "move angenommen")
+	check(api.issue(0, Commands.attack_move(ids, 9.5, 9.5)), "attackMove angenommen")
+	check(api.issue(0, Commands.stop(ids)), "stop angenommen")
 	world.add_building("cyard", 0, 4, 12, true)
-	check(api.issue(0, UiCommands.build("power")), "build angenommen")
-	check(api.issue(0, UiCommands.cancel("power")), "cancel angenommen")
+	check(api.issue(0, Commands.build("power")), "build angenommen")
+	check(api.issue(0, Commands.cancel("power")), "cancel angenommen")
 
 
 func test_context_order_executes_commands_and_acknowledges() -> void:
 	var r := UiTestRig.new()
 	var issued: Array[Dictionary] = []
-	var ctx := ModeContext.new(r.api, 0, r.selection, r.audio.ui, r.audio.announcer, func(cmd: Dictionary) -> bool:
+	var ctx := r.new_context(func(cmd: Dictionary) -> bool:
 		issued.append(cmd)
 		return true)
 	var ids: Array[int] = [1, 2]
-	ContextOrder.with_command(UiCursors.Kind.MOVE, UiCommands.move(ids, 1.5, 2.5), ContextOrder.Ack.MOVE).execute(ctx)
-	check_equal(issued, [UiCommands.move(ids, 1.5, 2.5)], "Befehl ausgegeben")
+	ContextOrder.with_command(UiCursors.Kind.MOVE, Commands.move(ids, 1.5, 2.5), ContextOrder.Ack.MOVE).execute(ctx)
+	check_equal(issued, [Commands.move(ids, 1.5, 2.5)], "Befehl ausgegeben")
 	check_equal(r.audio.sounds, ["ack_move"], "Bewegungsquittung")
-	ContextOrder.with_command(UiCursors.Kind.ATTACK, UiCommands.attack(ids, 7), ContextOrder.Ack.ATTACK).execute(ctx)
+	ContextOrder.with_command(UiCursors.Kind.ATTACK, Commands.attack(ids, 7), ContextOrder.Ack.ATTACK).execute(ctx)
 	check_equal(r.audio.sounds, ["ack_move", "ack_attack"], "Angriffsquittung")
-	ContextOrder.with_command(UiCursors.Kind.DEPLOY, UiCommands.deploy(3), ContextOrder.Ack.NONE).execute(ctx)
+	ContextOrder.with_command(UiCursors.Kind.DEPLOY, Commands.deploy(3), ContextOrder.Ack.NONE).execute(ctx)
 	check_equal(issued.size(), 3, "dritter Befehl ausgegeben")
 	check_equal(r.audio.sounds.size(), 2, "ohne Quittung kein Ton")
 
@@ -92,7 +92,7 @@ func test_structure_tools_issue_their_own_commands() -> void:
 	var r := UiTestRig.new()
 	var b := r.world.add_building("power", 0, 4, 4, true)
 	var issued: Array[Dictionary] = []
-	var ctx := ModeContext.new(r.api, 0, r.selection, r.audio.ui, r.audio.announcer, func(cmd: Dictionary) -> bool:
+	var ctx := r.new_context(func(cmd: Dictionary) -> bool:
 		issued.append(cmd)
 		return true)
 	var hover := HoverInfo.new()
@@ -100,7 +100,7 @@ func test_structure_tools_issue_their_own_commands() -> void:
 	var sell := SellMode.new(ctx)
 	check_equal(sell.cursor(hover), UiCursors.Kind.SELL, "Verkaufszeiger")
 	sell.click(hover)
-	check_equal(issued, [UiCommands.sell(b.id)], "Verkaufsbefehl")
+	check_equal(issued, [Commands.sell(b.id)], "Verkaufsbefehl")
 	var repair := RepairMode.new(ctx)
 	check_equal(repair.cursor(hover), UiCursors.Kind.NOPE, "unbeschädigtes Gebäude: nicht reparierbar")
 	repair.click(hover)
@@ -108,7 +108,7 @@ func test_structure_tools_issue_their_own_commands() -> void:
 	b.hp = b.max_hp / 2.0
 	check_equal(repair.cursor(hover), UiCursors.Kind.REPAIR, "beschädigt: Reparaturzeiger")
 	repair.click(hover)
-	check_equal(issued[1], UiCommands.set_repair(b.id, true), "Reparaturbefehl schaltet ein")
+	check_equal(issued[1], Commands.set_repair(b.id, true), "Reparaturbefehl schaltet ein")
 
 
 # ---------------------------------------------------------------- MissionEndTracker
@@ -123,7 +123,7 @@ func test_end_tracker_detects_end_once_and_goes_to_debrief() -> void:
 	tracker.update(1.0)
 	check(not tracker.has_ended() and seen.is_empty(), "läuft: nichts erkannt")
 	check_equal(tracker.status, Protocol.MissionStatus.RUNNING, "Stand läuft")
-	session.world.mission.status = Protocol.MissionStatus.WON
+	session.view.mission.status = Protocol.MissionStatus.WON
 	tracker.update(0.5)
 	check(tracker.has_ended(), "Ende erkannt")
 	check_equal(seen, [Protocol.MissionStatus.WON], "Signal genau einmal mit dem Ergebnis")
@@ -148,7 +148,7 @@ func test_end_tracker_loss_keeps_reason_and_does_not_conquer() -> void:
 	var nav := RecordingNavigator.new()
 	var tracker := MissionEndTracker.new(session, progress, nav)
 	tracker.note_loss_reason("Basis zerstört")
-	session.world.mission.status = Protocol.MissionStatus.LOST
+	session.view.mission.status = Protocol.MissionStatus.LOST
 	tracker.update(MissionEndTracker.END_DELAY + 1.0)
 	check(progress.conquered.is_empty(), "Niederlage erobert nichts")
 	check_equal(tracker.status, Protocol.MissionStatus.LOST, "Stand verloren")
@@ -159,7 +159,7 @@ func test_end_tracker_loss_keeps_reason_and_does_not_conquer() -> void:
 # ---------------------------------------------------------------- GameEventRouter
 
 func _router(session: GameSession, rig: UiTestRig.RecordingAudio, view: WorldViewPort, log: MessageLog) -> GameEventRouter:
-	return GameEventRouter.new(session.world, GameScreenModel.PLAYER, log, view, rig.mission, rig.announcer)
+	return GameEventRouter.new(session.view, GameScreenModel.PLAYER, log, view, rig.mission, rig.announcer)
 
 
 func test_router_forwards_to_view_and_sound_unless_silent() -> void:
@@ -228,7 +228,7 @@ func test_hud_state_reflects_the_running_game() -> void:
 	var ports := GameScreenPorts.new(UiPainter.new(PixelFont.new()))
 	var model := GameScreenModel.new(ports, session)
 	var hud := model.hud_state()
-	check(hud.mission == session.world.mission and hud.messages == model.message_log, "Mission und Protokoll")
+	check(hud.mission == session.view.mission and hud.messages == model.message_log, "Mission und Protokoll")
 	check(not hud.show_pause and not hud.has_ended(), "läuft")
 	check(is_equal_approx(hud.game_speed, float(ports.settings.game_speed)), "Spieltempo")
 	model.toggle_pause()
@@ -236,8 +236,9 @@ func test_hud_state_reflects_the_running_game() -> void:
 	model.open_menu()
 	check(not model.hud_state().show_pause, "mit offenem Menü kein PAUSE-Banner")
 	model.close_menu()
-	session.world.mission.status = Protocol.MissionStatus.LOST
-	model.paused = false
+	session.view.mission.status = Protocol.MissionStatus.LOST
+	model.toggle_pause()
+	check(not model.paused, "P hebt die Pause auf")
 	model.update(0.25)
 	var ended := model.hud_state()
 	check(ended.has_ended() and ended.end_status == Protocol.MissionStatus.LOST, "Endstand")

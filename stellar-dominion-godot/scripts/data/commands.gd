@@ -1,8 +1,9 @@
-class_name UiCommands
+class_name Commands
 extends RefCounted
-## Fabrik der Sim-Befehle der Oberfläche. Liefert exakt die Dictionaries der Sim-Grenze (`Protocol.Command.*`, camelCase-Schlüssel
-## wie in CONTRACT_GODOT.md bzw. `CommandHandler`), damit die Befehlsform an einer einzigen Stelle steht und die Golden Traces
-## vergleichbar bleiben. Koordinaten sind Tile-Koordinaten (`x`, `y`), `tx`/`ty` ganzzahlige Tile-Indizes.
+## Einzige Fabrik der Sim-Befehle. Liefert exakt die Dictionaries der Sim-Grenze (`Protocol.Command.*`, camelCase-Schlüssel
+## in fester Reihenfolge wie in CONTRACT_GODOT.md bzw. `CommandHandler`), damit die Befehlsform an einer einzigen Stelle steht und
+## die Golden Traces vergleichbar bleiben. Oberfläche, KI und `CommandHandler` bauen Befehle nur hierüber.
+## Koordinaten sind Tile-Koordinaten (`x`, `y`), `tx`/`ty` ganzzahlige Tile-Indizes.
 
 
 ## Einheiten zu einem Punkt bewegen.

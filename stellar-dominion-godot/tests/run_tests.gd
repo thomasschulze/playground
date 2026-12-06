@@ -32,6 +32,11 @@ func _initialize() -> void:
 		failures.append_array(case.failures)
 	for failure in failures:
 		printerr("✘ ", failure)
+	if count == 0:
+		# Ein leerer Lauf (falsches --only, kaputter Suchpfad) darf nie als „grün“ durchgehen.
+		printerr("✘ Keine Tests gefunden%s – Exitcode 1." % ((" (--only=%s)" % only) if only != "" else ""))
+		quit(1)
+		return
 	if failures.is_empty():
 		print("✔ %d Tests bestanden." % count)
 	else:

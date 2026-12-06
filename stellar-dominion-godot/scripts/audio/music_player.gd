@@ -8,9 +8,11 @@ extends Node
 
 signal track_finished(key: String)
 
-const BUS := &"Music"
+const BUS := AudioService.BUS_MUSIC
 const SILENT_DB := -80.0
 const STINGER_FADE_IN := 0.05
+## Platzhalter für `start_intensity`: der Track startet mit seiner eigenen Vorgabe (`default_intensity` in music.json).
+const TRACK_DEFAULT_INTENSITY := -1.0
 
 ## Ein laufender (oder ausblendender) Track.
 class PlayingTrack:
@@ -33,7 +35,7 @@ var _fading: Array[PlayingTrack] = []
 var _intensity := 1.0
 var _streams: Dictionary = {}
 var _bus: StringName = BUS
-var _unknown_warned: Dictionary = {}
+var _unknown := WarnOnce.new()
 
 
 ## Erzeugt einen einsatzbereiten Player (Abhängigkeiten sofort, kein Zwischenzustand ohne Manifest).
@@ -56,18 +58,17 @@ var intensity: float:
 		return _intensity
 
 
-## Wechselt per Überblendung zum Track. Derselbe Track läuft einfach weiter. `intensity` < 0 = Vorgabe des Tracks.
+## Wechselt per Überblendung zum Track. Derselbe Track läuft einfach weiter. `fade`: Sekunden der Überblendung.
+## `start_intensity`: 0..1, jeder negative Wert (`TRACK_DEFAULT_INTENSITY`) = Vorgabe des Tracks; sie gilt nur bei einem Trackwechsel.
 ## Gibt false zurück, wenn der Track oder seine Dateien fehlen. Ein Schlüssel, den das Manifest nicht kennt, ist ein
 ## Programmierfehler und meldet einmal je Schlüssel eine Warnung. Ein Player ohne Manifest (nicht über `create` gebaut) meldet `push_error`.
-func play(key: String, fade: float = 1.5, start_intensity: float = -1.0) -> bool:
+func play(key: String, fade: float = 1.5, start_intensity: float = TRACK_DEFAULT_INTENSITY) -> bool:
 	if _manifest == null:
 		push_error("MusicPlayer.play: Player ohne Manifest (mit MusicPlayer.create erzeugen)")
 		return false
 	var meta: Dictionary = _manifest.track_meta(key)
 	if meta.is_empty():
-		if not _unknown_warned.has(key):
-			_unknown_warned[key] = true
-			push_warning("MusicPlayer: unbekannter Track '%s'" % key)
+		_unknown.warn(key, "MusicPlayer: unbekannter Track '%s'" % key)
 		return false
 	if _current != null and _current.key == key:
 		return true
@@ -86,9 +87,7 @@ func play(key: String, fade: float = 1.5, start_intensity: float = -1.0) -> bool
 
 ## Schlüssel, die angefragt wurden, dem Manifest aber fehlen (je einmal; für Tests und Diagnose).
 func unknown_keys() -> Array[String]:
-	var out: Array[String] = []
-	out.assign(_unknown_warned.keys())
-	return out
+	return _unknown.keys()
 
 
 ## Blendet den laufenden Track aus.

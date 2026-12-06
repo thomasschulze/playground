@@ -24,8 +24,12 @@ var pause_menu: PauseMenu
 var end_tracker: MissionEndTracker
 ## Einstellungen (Tempo für die Anzeige im HUD)
 var settings: SettingsPort
-var paused: bool = false
+## Hat die Taste P die Sim angehalten? (nur lesbar; `toggle_pause` ändert es)
+var paused: bool:
+	get:
+		return _paused
 
+var _paused := false
 var _ports: GameScreenPorts
 var _router: GameEventRouter
 var _hud: HudState = HudState.new()
@@ -43,7 +47,7 @@ func _init(game_ports: GameScreenPorts, game_session: GameSession) -> void:
 	session = game_session
 	mission = session.mission
 	mission_id = int(mission["id"])
-	world = session.world
+	world = session.view
 	camera = session.create_camera()
 	selection = session.create_selection()
 	controller = GameController.new(camera, selection, game_ports, func(cmd: Dictionary) -> bool: return session.issue(cmd))
@@ -58,7 +62,7 @@ func _init(game_ports: GameScreenPorts, game_session: GameSession) -> void:
 	end_tracker.ended.connect(_on_mission_ended)
 	_router = GameEventRouter.new(world, PLAYER, message_log, game_ports.world_view, game_ports.mission_audio, game_ports.announcer)
 	_router.alert_raised.connect(_on_alert)
-	_router.arrival_noted.connect(func(pos: Vector2) -> void: controller.note_alert(pos.x, pos.y))
+	_router.arrival_noted.connect(func(pos: Vector2) -> void: controller.note_alert(pos))
 	_router.loss_reported.connect(end_tracker.note_loss_reason)
 
 
@@ -107,17 +111,17 @@ func has_ended() -> bool:
 
 func open_menu(start_page: PauseMenu.Page = PauseMenu.Page.MAIN) -> void:
 	controller.reset_mode()
-	pause_menu.show_menu(start_page)
+	pause_menu.open(start_page)
 	_sync_mapper()
 
 
 func close_menu() -> void:
-	pause_menu.hide_menu()
+	pause_menu.close()
 	_sync_mapper()
 
 
 func toggle_pause() -> void:
-	paused = not paused
+	_paused = not _paused
 	_ports.sounds.click()
 	_sync_mapper()
 
@@ -214,8 +218,8 @@ func _on_mission_ended(_status: StringName) -> void:
 
 ## Radar-Ping und Alarmposition (Leertaste springt dorthin).
 func _on_alert(pos: Vector2) -> void:
-	sidebar.ping(pos.x, pos.y)
-	controller.note_alert(pos.x, pos.y)
+	sidebar.ping(pos)
+	controller.note_alert(pos)
 
 
 # ---------------------------------------------------------------- Einblendungen

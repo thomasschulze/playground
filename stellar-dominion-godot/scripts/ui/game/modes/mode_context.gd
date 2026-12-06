@@ -14,19 +14,26 @@ var selection: Selection
 var sounds: UiSounds
 ## Ansagen (Seitenleiste und Platzierung melden Fehler auch per Stimme)
 var announcer: Announcer
-## Gibt einen Sim-Befehl für den lokalen Spieler aus: `(cmd: Dictionary) -> bool` (`true` = angenommen)
-var issue: Callable
+
+var _issue: Callable
 
 
-## Alle Abhängigkeiten kommen über den Konstruktor (der Kontext ist danach sofort benutzbar).
-func _init(sim: SimView = null, local_player: int = 0, current_selection: Selection = null, ui_sounds: UiSounds = null,
-		mission_announcer: Announcer = null, issue_command: Callable = Callable()) -> void:
+## Alle Abhängigkeiten sind Pflicht (der Kontext ist danach sofort benutzbar; Tests geben Rekorder bzw. Null-Objekte).
+## `issue_command`: `(cmd: Dictionary) -> bool` gibt einen Sim-Befehl für den lokalen Spieler aus (`true` = angenommen).
+func _init(sim: SimView, local_player: int, current_selection: Selection, ui_sounds: UiSounds, mission_announcer: Announcer,
+		issue_command: Callable) -> void:
 	world = sim
 	player = local_player
 	selection = current_selection
 	sounds = ui_sounds
 	announcer = mission_announcer
-	issue = issue_command
+	_issue = issue_command
+
+
+## Gibt einen Sim-Befehl für den lokalen Spieler aus (der einzige Aufruf des Befehlswegs in der UI; `GameController.issue`
+## und alle Modi laufen hierüber). Liefert, ob die Sim ihn annahm.
+func issue_command(command: Dictionary) -> bool:
+	return bool(_issue.call(command))
 
 
 ## Zurück in den Standardmodus.

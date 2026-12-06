@@ -4,6 +4,14 @@ extends TestCase
 const DUMP_PATH := "res://tests/golden/data_dump.json"
 
 
+func test_warn_once_reports_each_key_once() -> void:
+	var w := WarnOnce.new()
+	check(w.first("a") and not w.first("a") and w.first("b"), "first: nur beim ersten Mal wahr")
+	check(w.warn("c", "Testwarnung (erwartet)") and not w.warn("c", "Testwarnung (erwartet)"), "warn: einmal je Schlüssel")
+	check(w.error("d", "Testfehler (erwartet)") and not w.error("d", "Testfehler (erwartet)"), "error: einmal je Schlüssel")
+	check_equal(w.keys(), ["a", "b", "c", "d"] as Array[String], "keys in Reihenfolge der ersten Meldung")
+
+
 func _dump() -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(DUMP_PATH))
 	check(parsed is Dictionary, "data_dump.json lesbar")

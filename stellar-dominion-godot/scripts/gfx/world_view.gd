@@ -90,9 +90,7 @@ func _init(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, terrain
 
 ## Hängt eine Zeichenebene (Kindknoten) mit diesem Maler an und merkt sie für `set_view`.
 func _add_layer(painter: Callable) -> DrawLayerNode:
-	var layer := DrawLayerNode.new()
-	layer.painter = painter
-	add_child(layer)
+	var layer := DrawLayerNode.attach(self, painter)
 	_layers.append(layer)
 	return layer
 
@@ -223,7 +221,7 @@ func _collect_visible(origin: Vector2i) -> void:
 			continue
 		if not world.can_see(_ctx.player, u):
 			continue
-		if u.z > 0.05 or UnitVisuals.unit_visual(u.type)["flying"]:
+		if u.z > 0.05 or u.is_air:
 			_air.append(u)
 		else:
 			_items.append({ "y": u.y * TILE, "e": u, "n": _items.size() })

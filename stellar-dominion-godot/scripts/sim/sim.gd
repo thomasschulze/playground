@@ -19,7 +19,3 @@ static func create_world(mission_def: Dictionary, options: Dictionary = {}) -> S
 			push_warning("Sim.create_world: unbekannte Option '%s' (erlaubt: %s)" % [key, ", ".join(SimOptions.KNOWN)])
 	return SimulationApi.new(MissionSetup.create_mission_world(mission_def, options))
 
-
-## Produktionskategorie eines baubaren Eintrags oder `&""`.
-static func category_of(item: String) -> StringName:
-	return ProductionSystem.category_of(item)

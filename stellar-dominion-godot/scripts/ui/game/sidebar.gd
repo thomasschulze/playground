@@ -2,7 +2,7 @@ class_name Sidebar
 extends RefCounted
 ## Zustand und Eingabe der Seitenleiste im C&C1-Stil (Port der Logik von ui/game/Sidebar.js): rollender Credits-Zähler,
 ## Radar mit Ziehen und Alarm-Pings, Werkzeuge (Reparieren/Verkaufen/Menü) und zwei scrollbare Bau-Spalten.
-## Gezeichnet wird in `SidebarView`. Klicks auf Bau-Icons und Werkzeuge gehen an den `GameController` (`click_build_option`, `toggle_tool`).
+## Gezeichnet wird in `SidebarView`. Klicks auf Bau-Icons und Werkzeuge gehen an den `GameController` (`click_build_option`, `toggle_sell`, `toggle_repair`).
 ## Das Menü-Knopf meldet `menu_requested` (das Spielmodell öffnet das Pausenmenü).
 
 ## Der Menü-Knopf wurde gedrückt.
@@ -53,10 +53,10 @@ func _build_buttons() -> void:
 	var y := Layout.BUTTONS_Y
 	var h := Layout.BUTTONS_H
 	var x0 := Layout.SIDEBAR_X
-	repair_button = UiButton.new(Rect2i(x0 + 4, y, 44, h), "", func() -> void: _controller.toggle_tool(InteractionMode.Kind.REPAIR))
+	repair_button = UiButton.new(Rect2i(x0 + 4, y, 44, h), "", func() -> void: _controller.toggle_repair())
 	repair_button.tooltip = "Reparieren"
 	repair_button.active_when = func() -> bool: return _controller.mode_kind() == InteractionMode.Kind.REPAIR
-	sell_button = UiButton.new(Rect2i(x0 + 50, y, 44, h), "", func() -> void: _controller.toggle_tool(InteractionMode.Kind.SELL))
+	sell_button = UiButton.new(Rect2i(x0 + 50, y, 44, h), "", func() -> void: _controller.toggle_sell())
 	sell_button.tooltip = "Verkaufen"
 	sell_button.active_when = func() -> bool: return _controller.mode_kind() == InteractionMode.Kind.SELL
 	menu_button = UiButton.new(Rect2i(x0 + 96, y, 44, h), "Menü", func() -> void: menu_requested.emit())
@@ -79,8 +79,8 @@ func radar_on() -> bool:
 
 
 ## Alarm auf dem Radar (Tile-Koordinaten).
-func ping(x: float, y: float) -> void:
-	pings.append(RadarPing.new(Vector2(x, y), PING_TIME))
+func ping(tile: Vector2) -> void:
+	pings.append(RadarPing.new(tile, PING_TIME))
 
 
 func update(dt: float) -> void:

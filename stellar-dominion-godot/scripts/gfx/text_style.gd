@@ -12,7 +12,7 @@ const UI_SHADOW := Color("#05070a")
 ## Standardtextfarbe (Hellgrau).
 const DEFAULT_COLOR := Color("#f2f4f0")
 ## Schlüsselversatz der Skalierungsvarianten im Zwischenspeicher (Ausrichtungen sind 0..3).
-const SCALE_KEY_BASE := 100
+const _SCALE_KEY_BASE := 100
 
 var color: Color:
 	get:
@@ -39,7 +39,7 @@ var _color: Color
 var _align: HorizontalAlignment
 var _shadow: Color
 var _scale: int
-## Zwischenspeicher der abgewandelten Kopien: Schlüssel `align` bzw. `SCALE_KEY_BASE + scale`.
+## Zwischenspeicher der abgewandelten Kopien: Schlüssel `align` bzw. `_SCALE_KEY_BASE + scale`.
 var _variants: Dictionary = {}
 
 
@@ -87,8 +87,8 @@ func with_shadow(shadow_color: Color = UI_SHADOW) -> TextStyle:
 func with_scale(text_scale: int) -> TextStyle:
 	if text_scale == _scale:
 		return self
-	var variant: TextStyle = _variants.get(SCALE_KEY_BASE + text_scale)
+	var variant: TextStyle = _variants.get(_SCALE_KEY_BASE + text_scale)
 	if variant == null:
 		variant = TextStyle.new(_color, _align, _shadow, text_scale)
-		_variants[SCALE_KEY_BASE + text_scale] = variant
+		_variants[_SCALE_KEY_BASE + text_scale] = variant
 	return variant

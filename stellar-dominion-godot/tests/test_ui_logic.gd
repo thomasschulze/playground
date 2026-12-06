@@ -260,7 +260,7 @@ func test_placement_expires_when_structure_no_longer_ready() -> void:
 	controller.update(0.0)
 	check_equal(controller.mode_kind(), InteractionMode.Kind.NORMAL, "Gebäude nicht fertig: Modus verfällt")
 	# fertig und wartet: der Modus bleibt
-	check(r.api.issue(0, UiCommands.build("power")), "Kraftwerk bauen")
+	check(r.api.issue(0, Commands.build("power")), "Kraftwerk bauen")
 	SimHelpers.run(r.world, 11.0)
 	controller.click_build_option(_option(r, "power"), UiInputEvent.ButtonId.LEFT)
 	controller.update(0.0)
@@ -279,18 +279,18 @@ func test_game_session() -> void:
 		silent_flags.append(silent))
 	var simulated := s.run_ticks(60)
 	check(absf(simulated - 1.0) < 1e-9, "60 Ticks = 1 s")
-	check_equal(s.world.tick, 60, "Sim-Tick")
+	check_equal(s.view.tick, 60, "Sim-Tick")
 	check(absf(s.sim_time - 1.0) < 1e-9, "Spielzeit")
 	s.run_ticks(0)
-	check_equal(s.world.tick, 60, "0 Ticks ändern nichts")
+	check_equal(s.view.tick, 60, "0 Ticks ändern nichts")
 	var before := events.size()
 	s.fast_forward(120)
-	check_equal(s.world.tick, 180, "vorgespult")
+	check_equal(s.view.tick, 180, "vorgespult")
 	check(events.size() >= before, "Ereignisse verteilt")
 	for i in range(before, silent_flags.size()):
 		check(silent_flags[i], "Vorspulen ist stumm")
 	var cam := s.create_camera()
-	var zone: Dictionary = s.world.map.zones[0]
+	var zone: Dictionary = s.view.map.zones[0]
 	var c := cam.view_tiles()
 	check(absf(c.position.x + c.size.x / 2.0 - (float(zone["x"]) + 0.5)) < 0.1 or cam.x == 0.0 or cam.x == cam.world_w - cam.w, "Kamera auf Startzone")
 	check_equal(s.create_selection().player, 0, "Auswahl für Spieler 0")

@@ -139,9 +139,9 @@ func draw_drag_box(canvas: CanvasItem, rect: Rect2i) -> void:
 	canvas.draw_rect(Rect2(x + w, y, 1, h), green)
 
 
-func _draw_end_banner(canvas: CanvasItem, status: StringName, t: float) -> void:
+func _draw_end_banner(canvas: CanvasItem, status: StringName, time_since_end: float) -> void:
 	var won := status == Protocol.MissionStatus.WON
-	var k := minf(1.0, t / 0.6)
+	var k := minf(1.0, time_since_end / 0.6)
 	canvas.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color(4.0 / 255.0, 5.0 / 255.0, 8.0 / 255.0, 0.35 * k))
 	var h := roundf(46.0 * k)
 	var color := UiPainter.color_named("amber") if won else UiPainter.color_named("red")

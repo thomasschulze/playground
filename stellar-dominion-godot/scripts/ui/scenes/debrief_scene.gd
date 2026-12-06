@@ -20,7 +20,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	mission = services.mission(parsed.mission_id)
 	var last: Dictionary = services.missions[services.missions.size() - 1]
 	is_final = won and int(mission["id"]) == int(last["id"])
-	_planet = add_planet(String(mission["biome"]), 110, PlanetOptions.with_seed(int(mission["id"]) * 13))
+	_planet = add_planet(String(mission["biome"]), 110, PlanetOptions.for_mission(int(mission["id"])))
 	_planet.place_at(Vector2(54, 70), 0.0)
 	var scenes := services.ports.scenes
 	if won:

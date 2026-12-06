@@ -260,7 +260,7 @@ func test_help_keys_have_their_effect() -> void:
 		check(c.has_point(base), "%s zeigt die Basis" % OS.get_keycode_string(code))
 
 	# Leertaste: zum letzten Alarm
-	model.controller.note_alert(12.0, 14.0)
+	model.controller.note_alert(Vector2(12.0, 14.0))
 	model.camera.center_on_tile(2.0, 2.0)
 	h.key(KEY_SPACE)
 	check(model.camera.view_tiles().has_point(Vector2(12.0, 14.0)), "Leertaste springt zum Alarm")

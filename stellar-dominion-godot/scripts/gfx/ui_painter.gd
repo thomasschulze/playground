@@ -17,7 +17,7 @@ const STATE_TEXT_COLOR := Color.TRANSPARENT
 const UNKNOWN_COLOR := Color.MAGENTA
 
 static var _palette_cache: Dictionary = {}
-static var _unknown_warned: Dictionary = {}
+static var _unknown_colors := WarnOnce.new()
 static var _plain_styles: Dictionary = {}
 static var _shadowed_styles: Dictionary = {}
 
@@ -35,9 +35,7 @@ static func color_named(color_name: String) -> Color:
 		for k: String in GfxPalette.UI:
 			_palette_cache[k] = Color(String(GfxPalette.UI[k]))
 	if not _palette_cache.has(color_name):
-		if not _unknown_warned.has(color_name):
-			_unknown_warned[color_name] = true
-			push_error("UiPainter.color_named: unbekannte Farbe '%s'" % color_name)
+		_unknown_colors.error(color_name, "UiPainter.color_named: unbekannte Farbe '%s'" % color_name)
 		return UNKNOWN_COLOR
 	return _palette_cache[color_name]
 

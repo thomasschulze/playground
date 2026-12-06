@@ -21,8 +21,8 @@ Die Sim hat zwei Gesichter (beide RefCounted, beide in `scripts/sim/`):
   `base_center`, `is_visible`, `is_explored`, `can_see`, `is_marked_on_radar`). `stats` ist ein `Array[PlayerStats]`
   (benannte Zähler, `to_dict()` in der JS-Form). gfx und alle UI-Lesekomponenten (Auswahl, Hover, Seitenleiste, Befehlsauflösung)
   tippen auf diesen Typ; er hat weder `step` noch `issue` noch `drain_events`.
-* `SimulationApi extends SimView` – ergänzt `step`, `issue`, `drain_events`. Nur wer die Sim antreibt (`GameSession`,
-  `GameScreenModel`, `ShotDirector`, Tests) hält sie; `Sim.create_world` liefert sie. Die UI gibt Befehle ausschließlich über
+* `SimulationApi extends SimView` – ergänzt `step`, `issue`, `drain_events`. Nur wer die Sim antreibt (`GameSession` – privat, Leser
+  sehen `GameSession.view: SimView` –, `ShotDirector`, Tests) hält sie; `Sim.create_world` liefert sie. Die UI gibt Befehle ausschließlich über
   einen `issue`-Callable (`GameController.issue`) aus, nie über die Api.
 
 GDScript kann Objekte nicht einfrieren; „intern unerreichbar“ wird deshalb durch `tests/test_architecture.gd` erzwungen (ui/app/gfx

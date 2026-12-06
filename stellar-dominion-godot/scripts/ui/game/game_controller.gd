@@ -50,7 +50,6 @@ var _selection: Selection
 var _sounds: UiSounds
 var _announcer: Announcer
 var _input: InputState
-var _issue: Callable
 var _mode_context: ModeContext
 var _scroller: CameraScroller
 ## Hotkey-Aktion → Wirkung (Kontrollgruppen und Esc behandelt `_key` selbst)
@@ -71,7 +70,6 @@ func _init(view_camera: Camera, sel: Selection, ports: GameScreenPorts, issue_co
 	_sounds = ports.sounds
 	_announcer = ports.announcer
 	_input = ports.input
-	_issue = issue_command
 	_scroller = CameraScroller.new(view_camera, ports.input, ports.settings)
 	_mode_context = ModeContext.new(_world, _player, sel, _sounds, _announcer, issue_command)
 	_mode_context.normal_requested.connect(reset_mode)
@@ -88,7 +86,7 @@ func _init(view_camera: Camera, sel: Selection, ports: GameScreenPorts, issue_co
 
 ## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`). Liefert, ob die Sim ihn annahm.
 func issue(command: Dictionary) -> bool:
-	return bool(_issue.call(command))
+	return _mode_context.issue_command(command)
 
 
 # ---------------------------------------------------------------- Modi
@@ -106,13 +104,20 @@ func start_placement(item: String, still_ready: Callable) -> void:
 	mode = PlacementMode.new(_mode_context, item, still_ready)
 
 
-## Schaltet ein Seitenleisten-Werkzeug (`Kind.SELL` oder `Kind.REPAIR`) um: gleiches Werkzeug nochmal = zurück in den Normalmodus.
-func toggle_tool(tool: InteractionMode.Kind) -> void:
-	assert(tool == InteractionMode.Kind.SELL or tool == InteractionMode.Kind.REPAIR, "toggle_tool: nur SELL oder REPAIR")
-	if mode.kind() == tool:
+## Schaltet das Verkaufswerkzeug um: nochmal = zurück in den Normalmodus, sonst Wechsel aus jedem anderen Modus.
+func toggle_sell() -> void:
+	if mode.kind() == InteractionMode.Kind.SELL:
 		reset_mode()
 	else:
-		mode = SellMode.new(_mode_context) if tool == InteractionMode.Kind.SELL else RepairMode.new(_mode_context)
+		mode = SellMode.new(_mode_context)
+
+
+## Schaltet das Reparaturwerkzeug um (wie `toggle_sell`).
+func toggle_repair() -> void:
+	if mode.kind() == InteractionMode.Kind.REPAIR:
+		reset_mode()
+	else:
+		mode = RepairMode.new(_mode_context)
 
 
 ## Wirkung eines Klicks auf eine Bauoption der Seitenleiste (Port der Klickwirkung aus Sidebar.js): Links baut oder beginnt das
@@ -121,7 +126,7 @@ func click_build_option(option: BuildOption, button: UiInputEvent.ButtonId) -> B
 	var item := option.item
 	if button == UiInputEvent.ButtonId.RIGHT:
 		if option.is_queued():
-			issue(UiCommands.cancel(item))
+			issue(Commands.cancel(item))
 			_announcer.announce(VoiceLines.CANCELLED)
 			return BuildClick.CANCEL
 		return BuildClick.NONE
@@ -138,7 +143,7 @@ func click_build_option(option: BuildOption, button: UiInputEvent.ButtonId) -> B
 		_sounds.error()
 		return BuildClick.ERROR
 	_sounds.click()
-	issue(UiCommands.build(item))
+	issue(Commands.build(item))
 	return BuildClick.BUILD
 
 
@@ -325,7 +330,7 @@ func _stop_selection() -> void:
 	for u in _selection.own_units():
 		ids.append(u.id)
 	if not ids.is_empty():
-		_issue.call(UiCommands.stop(ids))
+		issue(Commands.stop(ids))
 		_sounds.ack_move()
 
 
@@ -339,7 +344,7 @@ func _deploy_selected() -> void:
 	for u in _selection.own_units():
 		if u.is_deployer:
 			if _world.can_deploy(u.id):
-				_issue.call(UiCommands.deploy(u.id))
+				issue(Commands.deploy(u.id))
 				_sounds.ack_move()
 			else:
 				_sounds.error()
@@ -375,6 +380,6 @@ func center_on_base() -> void:
 
 
 ## Merkt sich die Position des letzten Alarms (Leertaste springt dorthin).
-func note_alert(x: float, y: float) -> void:
+func note_alert(tile: Vector2) -> void:
 	has_alert = true
-	last_alert = Vector2(x, y)
+	last_alert = tile

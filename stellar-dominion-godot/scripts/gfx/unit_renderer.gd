@@ -5,7 +5,7 @@ extends EntityRenderer
 
 ## drawer-Name (`UnitVisuals.DRAWER_*`) → `EntityRenderer`
 var _by_drawer: Dictionary = {}
-var _warned: Dictionary = {}
+var _unknown_drawers := WarnOnce.new()
 
 
 func _init(context: RenderContext) -> void:
@@ -25,7 +25,5 @@ func renderer_for(drawer: String) -> EntityRenderer:
 	var renderer: EntityRenderer = _by_drawer.get(drawer)
 	if renderer != null:
 		return renderer
-	if not _warned.has(drawer):
-		_warned[drawer] = true
-		push_warning("UnitRenderer: kein Zeichner für drawer '%s' (Fahrzeugzeichner genutzt)" % drawer)
+	_unknown_drawers.warn(drawer, "UnitRenderer: kein Zeichner für drawer '%s' (Fahrzeugzeichner genutzt)" % drawer)
 	return _by_drawer[UnitVisuals.DRAWER_VEHICLE]
