@@ -190,17 +190,30 @@ func test_paused_and_blocked() -> void:
 	m.scene_key.connect(func(k: InputMapper.SceneKey) -> void: seen.append(k))
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	r.selection.set_ids([tank.id])
-	m.paused = true
+	m.set_blocked(InputMapper.BLOCK_PAUSE, true, InputMapper.BlockScope.GAME)
+	check(not m.is_blocked() and m.is_game_blocked(), "Pause sperrt nur die Spielsteuerung")
 	m.handle_input(_key(KEY_S))
 	check(r.issued.is_empty(), "pausiert: keine Spielbefehle")
 	m.handle_input(_key(KEY_P))
 	check_equal(seen, [InputMapper.SceneKey.PAUSE], "pausiert: Szenentaste wirkt")
-	m.paused = false
+	m.set_blocked(InputMapper.BLOCK_PAUSE, false)
+	check(not m.is_game_blocked(), "Pause aufgehoben")
 	m.set_blocked(&"test", true)
+	check(m.is_blocked() and m.is_game_blocked(), "volle Sperre betrifft auch die Spielsteuerung")
 	m.handle_input(_key(KEY_P))
 	m.handle_input(_key(KEY_S))
 	check_equal(seen.size(), 1, "blockiert: nichts")
 	check(r.issued.is_empty(), "blockiert: keine Befehle")
+
+
+func test_pause_is_one_more_blocking_owner() -> void:
+	var m := InputMapper.new()
+	m.set_blocked(InputMapper.BLOCK_PAUSE, true, InputMapper.BlockScope.GAME)
+	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
+	m.set_blocked(InputMapper.BLOCK_MISSION_END, false)
+	check(m.is_game_blocked() and not m.is_blocked(), "Missionsende freigeben lässt die Pause bestehen")
+	m.set_blocked(InputMapper.BLOCK_PAUSE, false)
+	check(not m.is_game_blocked(), "Pause freigeben: alles frei")
 
 
 func test_blocking_has_one_owner_per_source() -> void:
@@ -219,14 +232,13 @@ func test_bind_and_unbind_reset_scene_state_atomically() -> void:
 	var m := _mapper(r)
 	var seen: Array[InputMapper.SceneKey] = []
 	m.scene_key.connect(func(k: InputMapper.SceneKey) -> void: seen.append(k))
-	m.paused = true
+	m.set_blocked(InputMapper.BLOCK_PAUSE, true, InputMapper.BlockScope.GAME)
 	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, true)
 	m.bind_game(r.controller)
-	check(not m.paused, "bind_game setzt Pause zurück")
 	check(m.is_blocked(), "die Überblendung gehört dem SceneManager und bleibt")
 	m.set_blocked(InputMapper.BLOCK_TRANSITION, false)
-	check(not m.is_blocked(), "Missionsende-Sperre der alten Szene ist weg")
+	check(not m.is_blocked() and not m.is_game_blocked(), "Missionsende- und Pause-Sperre der alten Szene sind weg")
 	m.handle_input(_key(KEY_P))
 	check_equal(seen, [InputMapper.SceneKey.PAUSE], "Szenentasten an")
 	var got: Array[UiInputEvent] = []

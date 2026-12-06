@@ -14,22 +14,22 @@ func _init(painter: UiPainter) -> void:
 	_painter = painter
 
 
-## Zeichnet alle Einblendungen des laufenden Spiels (Zustand aus dem `GameScreenModel`).
-func draw(canvas: CanvasItem, model: GameScreenModel, time: float) -> void:
-	var mission := model.world.mission
+## Zeichnet alle Einblendungen des laufenden Spiels (Zustand aus `GameScreenModel.hud_state`, `time`: Szenenzeit für das Blinken).
+func draw(canvas: CanvasItem, state: HudState, time: float) -> void:
+	var mission := state.mission
 	_draw_objective(canvas, mission)
 	_draw_timer(canvas, mission, time)
-	_draw_selection(canvas, model.selection.live_entities())
-	if model.paused and not model.pause_menu.is_open:
+	_draw_selection(canvas, state.selected)
+	if state.show_pause:
 		_painter.font.draw(canvas, "PAUSE", Vector2(VIEW_W / 2.0, VIEW_H / 2.0 - 20), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
 	else:
-		var speed := float(model.settings.game_speed)
+		var speed := state.game_speed
 		if not is_equal_approx(speed, 1.0):
 			_painter.font.draw(canvas, "TEMPO: %s" % OptionsPanel.speed_label(speed), Vector2(VIEW_W - 6, 6), UiPainter.shadowed("yellow").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
-	draw_message_log(canvas, model.message_log, 8, VIEW_H - 8)
-	draw_drag_box(canvas, model.controller.drag_rect())
-	if model.has_ended():
-		_draw_end_banner(canvas, model.ending_status, model.ending_time)
+	draw_message_log(canvas, state.messages, 8, VIEW_H - 8)
+	draw_drag_box(canvas, state.drag_rect)
+	if state.has_ended():
+		_draw_end_banner(canvas, state.end_status, state.end_time)
 
 
 func _draw_objective(canvas: CanvasItem, mission: MissionState) -> void:
@@ -87,8 +87,8 @@ func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:
 	var parts: Array[String] = []
 	for type: String in counts:
 		var n: int = counts[type]
-		var def: Dictionary = UnitDefs.UNITS.get(type, BuildingDefs.BUILDINGS.get(type, { "name": type }))
-		parts.append("%dx %s" % [n, def["name"]] if n > 1 else String(def["name"]))
+		var type_name := Names.of(type)
+		parts.append("%dx %s" % [n, type_name] if n > 1 else type_name)
 	var text := ", ".join(parts.slice(0, 3))
 	if parts.size() > 3:
 		text += " …"

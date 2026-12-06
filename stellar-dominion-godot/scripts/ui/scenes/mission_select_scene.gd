@@ -11,12 +11,12 @@ var _entries: Array[Dictionary] = []
 
 func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	super._init(scene_services, 17, 2.0)
-	var progress := services.progress
+	var progress := services.ports.progress
 	for i in services.missions.size():
 		var m: Dictionary = services.missions[i]
 		var id := int(m["id"])
 		var rect := Rect2i(60 + (i % 2) * 264, 70 + (i >> 1) * 46, 256, 40)
-		var b := add_button(rect, "", func() -> void: services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
+		var b := add_button(rect, "", func() -> void: services.ports.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		b.enabled_when = func() -> bool: return progress.is_unlocked(id)
 		var planet := add_planet(String(m["biome"]), 28, PlanetOptions.with_seed(id * 13))
 		_entries.append({ "mission": m, "button": b, "planet": planet })
@@ -24,22 +24,22 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	field.placeholder = "CODE"
 	ui.add(field)
 	add_button(Rect2i(346, 274, 80, 16), "Eingeben", func() -> void: _redeem(field.value))
-	add_button(Rect2i(8, 334, 100, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.TITLE))
+	add_button(Rect2i(8, 334, 100, 18), "Zurück", func() -> void: services.ports.scenes.go_to(SceneNames.TITLE))
 	escape_target = SceneNames.TITLE
 	_update_planets()
 
 
 func _redeem(code: String) -> void:
-	var id := services.progress.try_redeem_code(code)
+	var id := services.ports.progress.try_redeem_code(code)
 	if id == ProgressPort.NO_MISSION:
 		feedback = "Ungültiger Code."
 		feedback_ok = false
-		services.sounds.error()
+		services.ports.sounds.error()
 		return
 	var m := services.mission(id)
 	feedback = "Freigeschaltet bis Mission %d: %s" % [id, m["planet"]]
 	feedback_ok = true
-	services.sounds.confirm()
+	services.ports.sounds.confirm()
 	field.value = ""
 
 
@@ -79,6 +79,6 @@ func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
 	var id := int(m["id"])
 	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, Vector2(b.x + 44, b.y + 8), UiPainter.plain("amber") if unlocked else UiPainter.plain("grey"))
 	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", Vector2(b.x + 44, b.y + 22), UiPainter.plain("text") if unlocked else UiPainter.plain("grey"))
-	if services.progress.is_conquered(id):
+	if services.ports.progress.is_conquered(id):
 		font.draw(canvas, "EROBERT", Vector2(b.x + 250, b.y + 8), TextStyle.plain(AlliancePalette.flag).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 

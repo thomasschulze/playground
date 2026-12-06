@@ -4,13 +4,15 @@ extends RefCounted
 
 
 ## Zeichnet alle Klangaufrufe als Namen auf (wie die Proxy-Attrappe im JS-Test). Die drei Ports teilen sich ein Protokoll:
-## `ui` (Bedienklänge), `music`, `mission` (Ansagen als `voice:<Zeile>`, Einzelklänge als `sfx:<Name>`, Musik als `music:<Titel>`).
+## `ui` (Bedienklänge), `music` (Musik als `music:<Titel>`), `announcer` (Ansagen als `voice:<Zeile>`, Einzelklänge als `sfx:<Name>`);
+## `mission` (Einsatzklang) zählt nur Lebenszyklus und Ereignisse.
 class RecordingAudio:
 	extends RefCounted
 	var sounds: Array[String] = []
 	var ui: RecordingSounds = RecordingSounds.new(sounds)
 	var music: RecordingMusic = RecordingMusic.new(sounds)
-	var mission: RecordingMission = RecordingMission.new(sounds)
+	var mission: RecordingMission = RecordingMission.new()
+	var announcer: RecordingAnnouncer = RecordingAnnouncer.new(sounds)
 
 
 class RecordingSounds:
@@ -61,13 +63,9 @@ class RecordingMusic:
 
 class RecordingMission:
 	extends MissionAudioPort
-	var _log: Array[String]
 	var events: Array[Dictionary] = []
 	var begun: int = 0
 	var ended: int = 0
-
-	func _init(log: Array[String]) -> void:
-		_log = log
 
 	func begin_mission(_player: int, _get_view_tiles: Callable) -> void:
 		begun += 1
@@ -77,6 +75,14 @@ class RecordingMission:
 
 	func end_mission() -> void:
 		ended += 1
+
+
+class RecordingAnnouncer:
+	extends Announcer
+	var _log: Array[String]
+
+	func _init(log: Array[String]) -> void:
+		_log = log
 
 	func announce(line: String) -> void:
 		_log.append("voice:" + line)
@@ -114,6 +120,7 @@ func _init(map_size: int = 64) -> void:
 	ports = GameScreenPorts.new()
 	ports.sounds = audio.ui
 	ports.mission_audio = audio.mission
+	ports.announcer = audio.announcer
 	ports.settings = settings
 	ports.input = input
 	var sink := issued
@@ -146,9 +153,7 @@ func group(n: int, ctrl: bool = false, shift: bool = false) -> bool:
 ## Zeigt auf einen Tile-Punkt (Kamera bei 0/0): setzt den Zeiger in Bildschirmpixeln.
 func point_at_tile(tx: float, ty: float) -> void:
 	var p := camera.tile_to_screen(tx, ty)
-	input.x = p.x
-	input.y = p.y
-	input.inside = true
+	input.move_to(p, InputState.PointerType.MOUSE)
 
 
 func click_at_tile(tx: float, ty: float, button: UiInputEvent.ButtonId = UiInputEvent.ButtonId.LEFT) -> void:

@@ -41,7 +41,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
 		node.planet = add_planet(String(m["biome"]), node.size, PlanetOptions.with_seed(int(m["id"]) * 13))
 		nodes.append(node)
-	selected = _node_for(services.progress.next_mission_id())
+	selected = _node_for(services.ports.progress.next_mission_id())
 	if selected == null:
 		selected = nodes[0]
 	escape_target = SceneNames.TITLE
@@ -57,26 +57,26 @@ func _node_for(mission_id: int) -> MapNode:
 
 
 func _build_widgets() -> void:
-	var settings := services.settings
+	var settings := services.ports.settings
 	for i in OptionDefs.DIFFICULTIES.size():
 		var d: Dictionary = OptionDefs.DIFFICULTIES[i]
 		var key: String = d["key"]
 		var b := add_button(Rect2i(446 + i * 64, 4, 62, 14), String(d["label"]), func() -> void: settings.difficulty = key)
 		b.active_when = func() -> bool: return settings.difficulty == key
-	add_button(Rect2i(8, INFO_Y + 44, 96, 16), "Hauptmenü", func() -> void: services.scenes.go_to(SceneNames.TITLE))
+	add_button(Rect2i(8, INFO_Y + 44, 96, 16), "Hauptmenü", func() -> void: services.ports.scenes.go_to(SceneNames.TITLE))
 	start_button = add_button(Rect2i(506, INFO_Y + 40, 126, 20), "Einsatzbesprechung", func() -> void: _open(selected))
 	start_button.enabled_when = func() -> bool: return _is_unlocked(selected)
 
 
 func _is_unlocked(node: MapNode) -> bool:
-	return node != null and services.progress.is_unlocked(int(node.mission["id"]))
+	return node != null and services.ports.progress.is_unlocked(int(node.mission["id"]))
 
 
 func _open(node: MapNode) -> void:
 	if not _is_unlocked(node):
-		services.sounds.error()
+		services.ports.sounds.error()
 		return
-	services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(int(node.mission["id"])))
+	services.ports.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(int(node.mission["id"])))
 
 
 func _node_at(x: float, y: float) -> MapNode:
@@ -87,7 +87,7 @@ func _node_at(x: float, y: float) -> MapNode:
 
 
 func enter() -> void:
-	services.music.play("galaxy")
+	services.ports.music.play("galaxy")
 
 
 func update(dt: float) -> void:
@@ -103,7 +103,7 @@ func _update_planets() -> void:
 
 
 func _paint_background(canvas: CanvasItem) -> void:
-	var progress := services.progress
+	var progress := services.ports.progress
 	for i in range(1, nodes.size()):
 		var a := nodes[i - 1]
 		var b := nodes[i]
@@ -127,7 +127,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 
 
 func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
-	var progress := services.progress
+	var progress := services.ports.progress
 	var font := services.font
 	var id := int(n.mission["id"])
 	var unlocked := progress.is_unlocked(id)
@@ -156,7 +156,7 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 func _draw_info(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
-	var progress := services.progress
+	var progress := services.ports.progress
 	painter.panel(canvas, Rect2(0, INFO_Y, Layout.SCREEN_W, 68), UiPainter.PanelStyle.PLATE)
 	var n := hover if hover != null else selected
 	if n == null:
@@ -197,7 +197,7 @@ func on_unhandled_event(ev: UiInputEvent) -> bool:
 		UiInputEvent.Kind.POINTER_MOVE:
 			var n := _node_at(ev.x, ev.y)
 			if n != hover and n != null:
-				services.sounds.hover()
+				services.ports.sounds.hover()
 			hover = n
 		UiInputEvent.Kind.POINTER_DOWN:
 			if ev.button != UiInputEvent.ButtonId.LEFT:
@@ -206,11 +206,11 @@ func on_unhandled_event(ev: UiInputEvent) -> bool:
 			if n == null:
 				return false
 			if n == selected and _is_unlocked(n):
-				services.sounds.confirm()
+				services.ports.sounds.confirm()
 				_open(n)
 				return true
 			selected = n
-			services.sounds.click()
+			services.ports.sounds.click()
 		UiInputEvent.Kind.DOUBLE_CLICK:
 			var n := _node_at(ev.x, ev.y)
 			if n != null:
@@ -223,7 +223,7 @@ func on_unhandled_event(ev: UiInputEvent) -> bool:
 					var i := nodes.find(selected) + (1 if ev.key == KEY_RIGHT else -1)
 					if i >= 0 and i < nodes.size():
 						selected = nodes[i]
-						services.sounds.hover()
+						services.ports.sounds.hover()
 	return false
 
 

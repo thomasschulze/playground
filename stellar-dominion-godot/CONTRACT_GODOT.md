@@ -79,7 +79,8 @@ ganzzahlige Tile-Indizes; Pixel kennt die Sim nicht. Je Methode steht der Einhei
 abgeleitet (für Ereignis-Dictionaries). Aus der Definition einmalig abgeleitete Flags: `Building.is_wall` / `is_walkable` / `is_dock` /
 `is_repair_pad`, `Unit.is_harvester` / `is_deployer` / `is_scripted` / `is_beast` / `is_dropship` (kein `def.get(...)` in Verbrauchern).
 
-`BuildOption` (Read-Model, Momentaufnahme je Abruf): `item`, `category`, `display_name`, `cost`, `prerequisites_met`, `missing`,
+`BuildOption` (Read-Model, Momentaufnahme je Abruf): `item`, `category`, `display_name`, `cost`, `description` (leer ohne `desc` der Definition),
+`power` (Energiebilanz des Gebäudes, 0 sonst; beides rein lesend aus der Definition, ohne Einfluss auf den Zustands-Hash), `prerequisites_met`, `missing`,
 `can_queue`, `blocked_by`, `queued`, `progress`, `ready`, `paused`; Hilfen `is_structure()`, `is_queued()`.
 Befehle und Ereignisse bleiben Dictionaries (camelCase, wertgleich zum JS).
 

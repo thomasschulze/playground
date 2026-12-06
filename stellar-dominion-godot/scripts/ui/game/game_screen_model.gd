@@ -1,14 +1,14 @@
 class_name GameScreenModel
 extends RefCounted
-## Komposition und Ablauf des Spielbildschirms ohne Zeichnen (Port der Logik von ui/scenes/GameScene.js): Sim-Sitzung,
-## Kamera, Auswahl, Spielsteuerung, Seitenleiste, Nachrichtenprotokoll, Pausenmenü, Tempo/Pause und die Erkennung des
-## Missionsendes. Die Szene `GameScene` zeichnet nur; Tests treiben das Modell direkt (auch ohne Renderer).
-##
-## Ereignisfluss einer Sim-Meldung (wie im JS): Weltansicht (Effekte) → Klang (nicht beim stillen Vorspulen) → Szenenlogik.
+## Komposition und Ablauf des Spielbildschirms ohne Zeichnen (Port der Logik von ui/scenes/GameScene.js): Kamera, Auswahl,
+## Spielsteuerung, Seitenleiste, Nachrichtenprotokoll, Pausenmenü, Eingabebindung und Tempo/Pause der übergebenen Sim-Sitzung.
+## Missionsende (`MissionEndTracker`) und Ereignisweiterleitung (`GameEventRouter`: Weltansicht → Klang → Szenenlogik, wie im JS)
+## sind eigene Teile; `HudState` ist die schmale Sicht für die Einblendungen. Die Szene `GameScene` zeichnet nur; Tests treiben das
+## Modell direkt (auch ohne Renderer).
 
 const PLAYER := 0
 ## Sekunden zwischen Missionsende und Nachbesprechung
-const END_DELAY := 4.5
+const END_DELAY := MissionEndTracker.END_DELAY
 
 var mission_id: int
 var mission: Dictionary
@@ -20,41 +20,46 @@ var controller: GameController
 var sidebar: Sidebar
 var message_log: MessageLog
 var pause_menu: PauseMenu
+## Missionsende (Stand, Verlustgrund, Übergang zur Nachbesprechung)
+var end_tracker: MissionEndTracker
 ## Einstellungen (Tempo für die Anzeige im HUD)
 var settings: SettingsPort
 var paused: bool = false
-## Stand der Mission (`Protocol.MissionStatus`): `RUNNING`, solange sie läuft, sonst `WON` oder `LOST` ab der Erkennung
-var ending_status: StringName = Protocol.MissionStatus.RUNNING
-var ending_time: float = 0.0
-var loss_reason: String = ""
 
 var _ports: GameScreenPorts
+var _router: GameEventRouter
+var _hud: HudState = HudState.new()
 var _loop: GameLoop = GameLoop.new()
 var _started: bool = false
-var _ending_done: bool = false
 var _mapper: InputMapper = null
 
 
-## `mission_def`: Eintrag aus `MissionDefs`. `existing_session`: bereits aufgebaute Sitzung (Tests, oder die Szene, die die
-## Weltansicht um dieselbe Welt baut); ohne sie entsteht eine neue Sim-Welt mit der Schwierigkeit der Einstellungen.
+## `game_session`: die bereits aufgebaute Sitzung (Sim-Welt und lokaler Spieler); ihre Erzeugung gehört der Szene bzw. dem Test,
+## damit die Weltansicht um dieselbe Welt gebaut werden kann.
 ## Der Konstruktor verbindet nichts nach außen: Musik, Einsatzklang und Ereignisse beginnen erst mit `start()`.
-func _init(mission_def: Dictionary, game_ports: GameScreenPorts, existing_session: GameSession = null) -> void:
+func _init(game_ports: GameScreenPorts, game_session: GameSession) -> void:
 	_ports = game_ports
 	settings = game_ports.settings
-	mission = mission_def
-	mission_id = int(mission_def["id"])
-	session = existing_session if existing_session != null else GameSession.new(mission_def, settings.difficulty, PLAYER)
+	session = game_session
+	mission = session.mission
+	mission_id = int(mission["id"])
 	world = session.world
 	camera = session.create_camera()
 	selection = session.create_selection()
 	controller = GameController.new(camera, selection, game_ports, func(cmd: Dictionary) -> bool: return session.issue(cmd))
-	sidebar = Sidebar.new(controller, game_ports)
+	sidebar = Sidebar.new(controller, camera, selection, game_ports)
 	sidebar.menu_requested.connect(func() -> void: open_menu())
 	message_log = MessageLog.new(game_ports.text.wrap_text)
-	pause_menu = PauseMenu.new(game_ports, world)
+	pause_menu = PauseMenu.new(game_ports.painter, game_ports.sounds, game_ports.settings, world)
 	pause_menu.resume_requested.connect(close_menu)
 	pause_menu.restart_requested.connect(_restart)
 	pause_menu.abandon_requested.connect(_abandon)
+	end_tracker = MissionEndTracker.new(session, game_ports.progress, game_ports.scenes)
+	end_tracker.ended.connect(_on_mission_ended)
+	_router = GameEventRouter.new(world, PLAYER, message_log, game_ports.world_view, game_ports.mission_audio, game_ports.announcer)
+	_router.alert_raised.connect(_on_alert)
+	_router.arrival_noted.connect(func(pos: Vector2) -> void: controller.note_alert(pos.x, pos.y))
+	_router.loss_reported.connect(end_tracker.note_loss_reason)
 
 
 ## Beginnt den Einsatz: Ereignisse der Sitzung, Untertitel, Einsatzklang und Biom-Musik. Gegenstück: `shutdown`.
@@ -62,7 +67,7 @@ func start() -> void:
 	if _started:
 		return
 	_started = true
-	session.event_dispatched.connect(_on_session_event)
+	session.event_dispatched.connect(_router.dispatch)
 	_ports.mission_audio.line_spoken.connect(message_log.add_subtitle)
 	_ports.mission_audio.begin_mission(PLAYER, camera.view_tiles)
 	_ports.music.play(String(mission["biome"]))
@@ -74,8 +79,8 @@ func shutdown() -> void:
 	if not _started:
 		return
 	_started = false
-	if session.event_dispatched.is_connected(_on_session_event):
-		session.event_dispatched.disconnect(_on_session_event)
+	if session.event_dispatched.is_connected(_router.dispatch):
+		session.event_dispatched.disconnect(_router.dispatch)
 	if _ports.mission_audio.line_spoken.is_connected(message_log.add_subtitle):
 		_ports.mission_audio.line_spoken.disconnect(message_log.add_subtitle)
 	_ports.mission_audio.end_mission()
@@ -97,7 +102,7 @@ func is_halted() -> bool:
 
 
 func has_ended() -> bool:
-	return ending_status != Protocol.MissionStatus.RUNNING
+	return end_tracker.has_ended()
 
 
 func open_menu(start_page: PauseMenu.Page = PauseMenu.Page.MAIN) -> void:
@@ -146,7 +151,7 @@ func _sync_mapper() -> void:
 	if _mapper == null:
 		return
 	_mapper.set_blocked(InputMapper.BLOCK_MISSION_END, has_ended())
-	_mapper.paused = paused and not pause_menu.is_open
+	_mapper.set_blocked(InputMapper.BLOCK_PAUSE, paused and not pause_menu.is_open, InputMapper.BlockScope.GAME)
 
 
 ## Vorab-Handler des Übersetzers: offenes Menü verbraucht alles, sonst die Seitenleiste.
@@ -193,7 +198,7 @@ func update(dt: float) -> void:
 	_ports.mission_audio.update()
 	sidebar.update(dt)
 	message_log.update(dt)
-	_check_end(dt)
+	end_tracker.update(dt)
 
 
 ## Führt `ticks` Sim-Schritte sofort aus (Debug und Tests), ohne Klang.
@@ -201,76 +206,28 @@ func fast_forward(ticks: int) -> void:
 	session.fast_forward(ticks)
 
 
-func _check_end(dt: float) -> void:
-	var status := session.status()
-	if status == Protocol.MissionStatus.RUNNING:
-		return
-	if not has_ended():
-		ending_status = status
-		ending_time = 0.0
-		controller.reset_mode()
-		_sync_mapper()
-	ending_time += dt
-	if ending_time >= END_DELAY:
-		_finish_mission()
-
-
-func _finish_mission() -> void:
-	if _ending_done:
-		return
-	_ending_done = true
-	var won := ending_status == Protocol.MissionStatus.WON
-	var stats: Dictionary = world.stats[PLAYER].to_dict()
-	var rating := MissionRating.rate_mission(stats, won)
-	if won:
-		_ports.progress.conquer(mission_id, rating)
-	_ports.scenes.go_to(SceneNames.DEBRIEF, DebriefParams.new(mission_id, won, stats, rating, world.time, loss_reason).to_dict())
-
-
-# ---------------------------------------------------------------- Sim-Ereignisse
-
-func _on_session_event(e: Dictionary, silent: bool) -> void:
-	_ports.world_view.handle_event(e)
-	if not silent:
-		_ports.mission_audio.on_event(e)
-	_on_event(e)
-
-
-func _on_event(e: Dictionary) -> void:
-	var owner := int(e.get("owner", -99))
-	var x := float(e.get("x", 0.0))
-	var y := float(e.get("y", 0.0))
-	match StringName(String(e.get("type", ""))):
-		Protocol.Event.MESSAGE_POSTED:
-			message_log.add(String(e.get("text", "")), StringName(String(e.get("kind", Protocol.MessageKind.HINT))))
-		Protocol.Event.UNDER_ATTACK:
-			if owner == PLAYER:
-				_alert(x, y)
-		Protocol.Event.BEAST_SURFACED:
-			if world.is_visible(PLAYER, x, y):
-				_alert(x, y)
-		Protocol.Event.OBJECTIVE_COMPLETED:
-			var index := int(e.get("index", -1))
-			if index >= 0 and index < world.mission.objectives.size():
-				message_log.add("Ziel erfüllt: %s" % world.mission.objectives[index]["text"], Protocol.MessageKind.OBJECTIVE)
-		Protocol.Event.DEPLOY_FAILED:
-			if owner == PLAYER:
-				message_log.add(_deploy_failed_text(), Protocol.MessageKind.WARNING)
-				_ports.mission_audio.announce(VoiceLines.CANNOT_PLACE)
-		Protocol.Event.DROPSHIP_LANDED:
-			if owner == PLAYER:
-				controller.note_alert(x, y)
-		Protocol.Event.MISSION_LOST:
-			loss_reason = String(e.get("reason", ""))
+## Das Missionsende wurde erkannt: Modus abbrechen, Eingabe sperren.
+func _on_mission_ended(_status: StringName) -> void:
+	controller.reset_mode()
+	_sync_mapper()
 
 
 ## Radar-Ping und Alarmposition (Leertaste springt dorthin).
-func _alert(x: float, y: float) -> void:
-	sidebar.ping(x, y)
-	controller.note_alert(x, y)
+func _on_alert(pos: Vector2) -> void:
+	sidebar.ping(pos.x, pos.y)
+	controller.note_alert(pos.x, pos.y)
 
 
-## Warnung, wenn die MBF nicht entfalten kann; die Fläche kommt aus den Datentabellen.
-static func _deploy_failed_text() -> String:
-	var size: Array = BuildingDefs.BUILDINGS[UnitDefs.UNITS["mcv"]["deploysTo"]]["size"]
-	return "Aufbau hier nicht möglich – freie, feste Fläche (%dx%d) benötigt." % [int(size[0]), int(size[1])]
+# ---------------------------------------------------------------- Einblendungen
+
+## Zustand für die Einblendungen im Spielfeld (`HudView`); wird bei jedem Abruf aus dem laufenden Spiel aufgefrischt.
+func hud_state() -> HudState:
+	_hud.mission = world.mission
+	_hud.selected = selection.live_entities()
+	_hud.show_pause = paused and not pause_menu.is_open
+	_hud.game_speed = float(settings.game_speed)
+	_hud.messages = message_log
+	_hud.drag_rect = controller.drag_rect()
+	_hud.end_status = end_tracker.status
+	_hud.end_time = end_tracker.time
+	return _hud

@@ -1,12 +1,15 @@
 class_name LandingScene
-extends MenuScene
+extends UiScene
 ## Landesequenz (überspringbar): Der Planet schwillt im Fenster an, dann stürzt das Landungsschiff in Plasma gehüllt durch
-## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `MissionParams`.
+## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `MissionParams`. Eine reine Zuschauerszene ohne Widgets:
+## Sie hat ein eigenes Sternenfeld und ihre Zeichenebenen, aber nicht das Menü-Template.
 
 const SPACE_TIME := 1.7
 const TOTAL_TIME := 5.2
 const SHIP_SCALE := 3.0
 const PLANET_SOURCE := 160
+## Ebene des Vordergrunds (Beschriftung); das Glühen liegt darüber
+const Z_FOREGROUND := 5
 
 ## Himmelsbänder (oben → unten) je Biom für die Atmosphärenphase.
 const SKY := {
@@ -21,7 +24,10 @@ const SKY := {
 
 var mission: Dictionary
 var mission_id: int
+var backdrop: Backdrop
 
+var _background: DrawLayerNode
+var _foreground: DrawLayerNode
 var _sky: Array = []
 var _streaks: Array[Dictionary] = []
 var _clouds: Array[Dictionary] = []
@@ -37,7 +43,15 @@ var _jitter: Vector2 = Vector2.ZERO
 
 
 func _init(scene_services: Services, params: Dictionary) -> void:
-	super._init(scene_services, 31, 30.0, 120)
+	super._init(scene_services)
+	backdrop = Backdrop.new(31, 30.0, 120)
+	_background = DrawLayerNode.new()
+	_background.painter = _paint_background_layer
+	add_child(_background)
+	_foreground = DrawLayerNode.new()
+	_foreground.painter = _paint_foreground
+	_foreground.z_index = Z_FOREGROUND
+	add_child(_foreground)
 	mission_id = MissionParams.from_dict(params).mission_id
 	mission = services.mission(mission_id)
 	_sky = SKY.get(String(mission["biome"]), SKY["desert"])
@@ -78,26 +92,29 @@ func _new_streak(random_y: bool = false) -> Dictionary:
 
 
 func enter() -> void:
-	services.music.stop(1.2)
-	services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.9)
+	services.ports.music.stop(1.2)
+	services.ports.announcer.play_effect(SfxNames.DROPSHIP_ENGINE, 0.9)
 
 
 func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	services.scenes.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
+	services.ports.scenes.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
 
 
 func update(dt: float) -> void:
 	super.update(dt)
+	backdrop.update(dt)
+	_background.queue_redraw()
+	_foreground.queue_redraw()
 	_planet_sprite.rotation_angle = PlanetSprite.quantize_rotation(time * 0.1)
 	if time > SPACE_TIME:
 		_planet_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if not _voiced:
 			_voiced = true
-			services.mission_audio.announce(VoiceLines.LANDING)
-			services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.7)
+			services.ports.announcer.announce(VoiceLines.LANDING)
+			services.ports.announcer.play_effect(SfxNames.DROPSHIP_ENGINE, 0.7)
 		for s in _streaks:
 			s["y"] = float(s["y"]) - float(s["v"]) * dt
 			if float(s["y"]) + float(s["len"]) < 0.0:
@@ -129,7 +146,9 @@ func _heat() -> float:
 	return clampf(h, 0.0, 1.0)
 
 
-func _paint_background(canvas: CanvasItem) -> void:
+## Sternenfeld, dann je nach Phase der Weltraum oder die Atmosphäre.
+func _paint_background_layer(canvas: CanvasItem) -> void:
+	backdrop.draw(canvas)
 	if time < SPACE_TIME:
 		_paint_space(canvas)
 	else:

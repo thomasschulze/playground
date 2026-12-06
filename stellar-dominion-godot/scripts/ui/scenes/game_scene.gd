@@ -22,10 +22,10 @@ var _menu_layer: DrawLayerNode
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services)
 	var mission := scene_services.mission(MissionParams.from_dict(params).mission_id)
-	var session := GameSession.new(mission, scene_services.settings.difficulty, GameScreenModel.PLAYER)
+	var session := GameSession.new(mission, scene_services.ports.settings.difficulty, GameScreenModel.PLAYER)
 	world_view = WorldView.create(session.world, scene_services.sprites, scene_services.font)
 	add_child(world_view)
-	model = GameScreenModel.new(mission, _ports_for(scene_services, WorldViewAdapter.new(world_view)), session)
+	model = GameScreenModel.new(_ports_for(scene_services, WorldViewAdapter.new(world_view)), session)
 	_hud = HudView.new(scene_services.painter)
 	_sidebar_view = SidebarView.new(scene_services.painter, scene_services.icons, scene_services.cursors, model.sidebar, world_view.minimap)
 	_hud_layer = _add_layer(_paint_hud, Z_HUD)
@@ -36,11 +36,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 
 ## Die Ports des Spielmodells aus den Diensten der App (das Modell kennt `Services` nicht).
 static func _ports_for(scene_services: Services, view_port: WorldViewPort) -> GameScreenPorts:
-	var ports := GameScreenPorts.new(scene_services.painter)
-	ports.take_ports_from(scene_services)
-	ports.text = PixelFontMetrics.new(scene_services.font)
-	ports.world_view = view_port
-	return ports
+	return GameScreenPorts.from_services(scene_services.ports, scene_services.painter, PixelFontMetrics.new(scene_services.font), view_port)
 
 
 func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
@@ -79,7 +75,7 @@ func _refresh_view() -> void:
 
 
 func _paint_hud(canvas: CanvasItem) -> void:
-	_hud.draw(canvas, model, time)
+	_hud.draw(canvas, model.hud_state(), time)
 
 
 func _paint_sidebar(canvas: CanvasItem) -> void:

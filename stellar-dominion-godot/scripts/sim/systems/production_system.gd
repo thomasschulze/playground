@@ -121,6 +121,8 @@ func build_options(player_index: int) -> Array[BuildOption]:
 		var o := BuildOption.new(item, category)
 		o.display_name = def["name"]
 		o.cost = int(def["cost"])
+		o.description = String(def.get("desc", ""))
+		o.power = int(def.get("power", 0))
 		o.missing = missing_structures(player_index, item)
 		o.prerequisites_met = o.missing.is_empty()
 		o.blocked_by = blocked_by(player_index, item)

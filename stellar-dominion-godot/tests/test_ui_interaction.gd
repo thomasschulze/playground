@@ -19,9 +19,10 @@ func test_mode_virtuals() -> void:
 	check_equal(attack.kind(), InteractionMode.Kind.ATTACK_MOVE, "Art Angriffsbewegung")
 	var placement := PlacementMode.new(ctx, "power", func() -> bool: return true)
 	check_equal(placement.kind(), InteractionMode.Kind.PLACEMENT, "Art Platzierung")
-	var sell := StructureToolMode.new(ctx, InteractionMode.Kind.SELL)
+	var sell := SellMode.new(ctx)
 	check_equal(sell.kind(), InteractionMode.Kind.SELL, "Art Verkaufen")
-	check_equal(StructureToolMode.new(ctx, InteractionMode.Kind.REPAIR).kind(), InteractionMode.Kind.REPAIR, "Art Reparieren")
+	check(sell is StructureToolMode and RepairMode.new(ctx) is StructureToolMode, "Verkaufen und Reparieren teilen die Werkzeug-Basis")
+	check_equal(RepairMode.new(ctx).kind(), InteractionMode.Kind.REPAIR, "Art Reparieren")
 
 
 func test_cancel_returns_to_normal_through_context_signal() -> void:
@@ -92,9 +93,7 @@ func test_camera_scroller_keys_and_edges() -> void:
 	check_equal(scroller.edge_direction, Vector2i.ZERO, "keine Kantenrichtung")
 	check(not scroller.has_edge_cursor(), "kein Scrollzeiger")
 	r.input.set_action_held(UiActions.SCROLL_DOWN, false)
-	r.input.inside = true
-	r.input.x = float(Layout.SCREEN_W - 1)
-	r.input.y = 0.0
+	r.input.move_to(Vector2(float(Layout.SCREEN_W - 1), 0.0), InputState.PointerType.MOUSE)
 	scroller.update(0.1, false)
 	check_equal(scroller.edge_direction, Vector2i(1, -1), "Ecke oben rechts")
 	check_equal(scroller.edge_cursor(), UiCursors.Kind.SCROLL_NE, "Zeiger Nordost")
@@ -153,7 +152,7 @@ func test_sidebar_tooltip_and_ping_structures() -> void:
 func test_sidebar_pings_expire_and_tooltip_for_widgets() -> void:
 	var rig := UiTestRig.new()
 	rig.world.add_building("cyard", 0, 4, 4, true)
-	var sidebar := Sidebar.new(rig.controller, rig.ports)
+	var sidebar := Sidebar.new(rig.controller, rig.camera, rig.selection, rig.ports)
 	sidebar.ping(10.0, 12.0)
 	check_equal(sidebar.pings.size(), 1, "ein Ping")
 	sidebar.update(Sidebar.PING_TIME + 0.1)
@@ -182,7 +181,7 @@ func test_widget_visual_state() -> void:
 func test_pause_menu_signals() -> void:
 	var rig := UiTestRig.new()
 	rig.ports.painter = UiPainter.new(PixelFont.new())
-	var menu := PauseMenu.new(rig.ports, rig.api)
+	var menu := PauseMenu.new(rig.ports.painter, rig.ports.sounds, rig.ports.settings, rig.api)
 	var got: Array[String] = []
 	menu.resume_requested.connect(func() -> void: got.append("resume"))
 	menu.restart_requested.connect(func() -> void: got.append("restart"))
@@ -230,7 +229,7 @@ func test_text_field_without_submit_handler_does_not_crash() -> void:
 func test_pause_menu_opens_on_requested_page() -> void:
 	var rig := UiTestRig.new()
 	rig.ports.painter = UiPainter.new(PixelFont.new())
-	var menu := PauseMenu.new(rig.ports, rig.api)
+	var menu := PauseMenu.new(rig.ports.painter, rig.ports.sounds, rig.ports.settings, rig.api)
 	menu.show_menu(PauseMenu.Page.HELP)
 	check_equal(menu.page, PauseMenu.Page.HELP, "Startseite Steuerung")
 	menu.escape()

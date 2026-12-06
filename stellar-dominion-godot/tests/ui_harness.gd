@@ -33,6 +33,7 @@ func _init(tree: SceneTree, start_gate: bool = false) -> void:
 	ports.sounds = audio.ui
 	ports.music = audio.music
 	ports.mission_audio = audio.mission
+	ports.announcer = audio.announcer
 	ports.settings = settings
 	ports.progress = progress
 	ports.scenes = scenes

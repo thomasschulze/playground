@@ -26,13 +26,13 @@ func _model(rig: UiTestRig.RecordingAudio, view: WorldViewPort = WorldViewPort.n
 	ports.music = rig.music
 	ports.mission_audio = rig.mission
 	ports.world_view = view
-	return GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, world))
+	return GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, world))
 
 
 func test_services_default_constructor_loads_no_assets() -> void:
 	var bare := Services.new()
 	check(bare.font == null and bare.painter == null and bare.sprites == null and bare.icons == null, "keine Zeichenmittel im Konstruktor")
-	check(bare.sounds is UiSounds and bare.music is MusicPort and bare.mission_audio is MissionAudioPort, "Null-Objekt-Klänge")
+	check(bare.ports.sounds is UiSounds and bare.ports.music is MusicPort and bare.ports.mission_audio is MissionAudioPort and bare.ports.announcer is Announcer, "Null-Objekt-Klänge")
 	var full := Services.for_tests()
 	check(full.font != null and full.painter != null and full.icons != null and full.cursors != null, "for_tests lädt die Zeichenmittel")
 	check_equal(full.mission(3)["id"], 3, "Missionssuche")
@@ -47,12 +47,14 @@ func test_services_create_takes_ports_unchanged() -> void:
 	ports.sounds = rig.ui
 	ports.music = rig.music
 	ports.mission_audio = rig.mission
+	ports.announcer = rig.announcer
 	ports.scenes = nav
 	ports.input = input
 	var s := Services.create(ports, Services.TitleStart.WAIT_FOR_INPUT, Services.Storage.NOT_PERSISTENT)
-	check(s.sounds == rig.ui and s.music == rig.music and s.mission_audio == rig.mission, "Klang-Ports übernommen")
-	check(s.scenes == nav and s.input == input, "Navigator und Eingabezustand übernommen")
-	check(s.start_gate and not s.storage_persistent, "Schalter übernommen")
+	check(s.ports == ports, "Services hält die Ports als eigenes Objekt (Komposition)")
+	check(s.ports.sounds == rig.ui and s.ports.music == rig.music and s.ports.mission_audio == rig.mission and s.ports.announcer == rig.announcer, "Klang-Ports übernommen")
+	check(s.ports.scenes == nav and s.ports.input == input, "Navigator und Eingabezustand übernommen")
+	check(s.start_gate.is_waiting() and not s.storage_persistent, "Schalter übernommen")
 
 
 func test_null_objects_do_nothing() -> void:
@@ -69,8 +71,10 @@ func test_null_objects_do_nothing() -> void:
 	mission.begin_mission(0, Callable())
 	mission.on_event({})
 	mission.update()
-	mission.announce(VoiceLines.CANNOT_PLACE)
 	mission.end_mission()
+	var announcer := Announcer.new()
+	announcer.announce(VoiceLines.CANNOT_PLACE)
+	announcer.play_effect(SfxNames.CLICK)
 	MusicPort.new().play("menu")
 	var view := WorldViewPort.new()
 	view.handle_event({})
@@ -103,11 +107,11 @@ func test_model_wraps_messages_through_the_text_port() -> void:
 	ports.music = rig.music
 	ports.mission_audio = rig.mission
 	var mission := MissionDefs.mission_by_id(1)
-	var plain := GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	var plain := GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
 	plain.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird")
 	check_equal(plain.message_log.messages[0].lines.size(), 1, "Null-Objekt: eine Zeile")
 	ports.text = PixelFontMetrics.new(PixelFont.new())
-	var wrapped := GameScreenModel.new(mission, ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	var wrapped := GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
 	wrapped.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird, aber hier bei 300 Pixeln Breite schon: mehr mehr mehr mehr")
 	check(wrapped.message_log.messages[0].lines.size() > 1, "Pixel-Font-Adapter bricht um")
 
@@ -116,7 +120,8 @@ func test_input_state_held_actions_and_pointer() -> void:
 	var state := InputState.new()
 	state.set_action_held(UiActions.SCROLL_LEFT, true)
 	state.set_button(UiInputEvent.ButtonId.RIGHT, true)
-	state.shift_down = true
+	state.set_shift(true)
+	check(state.shift_down, "Umschalt gehalten")
 	check(state.is_action_held(UiActions.SCROLL_LEFT) and not state.is_action_held(UiActions.SCROLL_RIGHT), "Aktion gehalten")
 	check(state.is_button_down(UiInputEvent.ButtonId.RIGHT) and not state.is_button_down(UiInputEvent.ButtonId.LEFT), "Maustaste gehalten")
 	state.clear_held()
@@ -125,16 +130,36 @@ func test_input_state_held_actions_and_pointer() -> void:
 	check(state.inside and state.pointer_type == InputState.PointerType.TOUCH and state.position() == Vector2(10, 20), "Zeigerposition")
 	state.move_to(Vector2(-1, 20), InputState.PointerType.MOUSE)
 	check(not state.inside, "außerhalb des Fensters")
+	state.move_to(Vector2(10, 20), InputState.PointerType.MOUSE)
+	state.leave_window()
+	check(not state.inside and state.x == 10.0, "Fenster verlassen: Position bleibt, inside nicht")
 
 
-func test_service_ports_take_over() -> void:
-	var a := ServicePorts.new()
-	var b := ServicePorts.new()
-	b.take_ports_from(a)
-	check(b.sounds == a.sounds and b.settings == a.settings and b.input == a.input and b.scenes == a.scenes, "dieselben Objekte")
-	var g := GameScreenPorts.new()
-	g.take_ports_from(a)
-	check(g.progress == a.progress and g.world_view != null, "GameScreenPorts übernimmt Ports, behält die Weltansicht")
+func test_game_screen_ports_come_from_the_shared_ports() -> void:
+	var rig := UiTestRig.RecordingAudio.new()
+	var shared := ServicePorts.new()
+	shared.sounds = rig.ui
+	shared.announcer = rig.announcer
+	shared.mission_audio = rig.mission
+	var view := WorldViewPort.new()
+	var text := TextMetricsPort.new()
+	var painter := UiPainter.new(PixelFont.new())
+	var g := GameScreenPorts.from_services(shared, painter, text, view)
+	check(g.sounds == shared.sounds and g.announcer == shared.announcer and g.mission_audio == shared.mission_audio, "Klang-Ports: dieselben Objekte")
+	check(g.settings == shared.settings and g.progress == shared.progress and g.scenes == shared.scenes and g.input == shared.input and g.music == shared.music, "übrige Ports: dieselben Objekte")
+	check(g.painter == painter and g.text == text and g.world_view == view, "Zeichenmittel, Textmessung und Weltansicht")
+	var as_object: Object = g
+	check(not (as_object is ServicePorts), "keine Vererbung von ServicePorts")
+
+
+func test_start_gate_releases_once() -> void:
+	var gate := StartGate.new(true)
+	check(gate.is_waiting(), "wartet")
+	gate.release()
+	check(not gate.is_waiting(), "frei")
+	gate.release()
+	check(not gate.is_waiting(), "bleibt frei")
+	check(not StartGate.new().is_waiting(), "Standard: wartet nicht")
 
 
 func test_scene_params_roundtrip_and_validation() -> void:

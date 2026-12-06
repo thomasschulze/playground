@@ -20,7 +20,6 @@ const COMBAT_INTENSITY := 1.0
 const RANGE_SMALL := 6.0
 const RANGE_MEDIUM := 12.0
 const RANGE_LARGE := 26.0
-const NO_OWNER := -99
 
 var _player: int
 var _sink: DirectorSink
@@ -39,102 +38,106 @@ func _init(player: int, sink: DirectorSink, adaptive_music: bool = true) -> void
 
 
 ## Verarbeitet ein Ereignis; unbekannte Typen werden ignoriert.
-func handle_event(e: Dictionary) -> void:
-	match StringName(String(e.get("type", ""))):
+func handle_event(event: Dictionary) -> void:
+	_handle(SimEvent.new(event))
+
+
+func _handle(e: SimEvent) -> void:
+	match e.type:
 		Protocol.Event.WEAPON_FIRED:
 			_on_weapon_fired(e)
 		Protocol.Event.WEAPON_IMPACTED:
-			if String(e.get("warhead", "")) == "bullet":
-				_play_at(SfxNames.IMPACT_SMALL, _x(e), _y(e), RANGE_SMALL)
+			if e.text("warhead") == "bullet":
+				_play_at(SfxNames.IMPACT_SMALL, e.x(), e.y(), RANGE_SMALL)
 			else:
-				_play_at(SfxNames.EXPLOSION_MEDIUM if _num(e, "splash") >= 1.0 else SfxNames.EXPLOSION_SMALL, _x(e), _y(e), RANGE_MEDIUM, 0.6)
+				_play_at(SfxNames.EXPLOSION_MEDIUM if e.number("splash") >= 1.0 else SfxNames.EXPLOSION_SMALL, e.x(), e.y(), RANGE_MEDIUM, 0.6)
 		Protocol.Event.EXPLODED:
-			var size := clampi(int(_num(e, "size")), 1, 4)
-			_play_at(EXPLOSION_BY_SIZE[size], _x(e), _y(e), RANGE_LARGE if size >= 3 else RANGE_MEDIUM)
+			var size := clampi(int(e.number("size")), 1, 4)
+			_play_at(EXPLOSION_BY_SIZE[size], e.x(), e.y(), RANGE_LARGE if size >= 3 else RANGE_MEDIUM)
 		Protocol.Event.UNIT_DIED:
-			var unit_def: Dictionary = UnitDefs.UNITS.get(String(e.get("entityType", "")), {})
+			var unit_def: Dictionary = UnitDefs.UNITS.get(e.text("entityType"), {})
 			if EntityClass.is_infantry(unit_def):
-				_play_at(SfxNames.UNIT_DEATH_INFANTRY, _x(e), _y(e), RANGE_SMALL)
-			if _is_mine(e, "owner"):
+				_play_at(SfxNames.UNIT_DEATH_INFANTRY, e.x(), e.y(), RANGE_SMALL)
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.UNIT_LOST)
 		Protocol.Event.BUILDING_DESTROYED:
 			var c := _footprint_center(e)
 			_play_at(SfxNames.BUILDING_COLLAPSE, c.x, c.y, RANGE_LARGE)
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.BUILDING_LOST)
-			elif _is_mine(e, "killerOwner"):
+			elif e.is_owned_by(_player, "killerOwner"):
 				_sink.say(VoiceLines.ENEMY_STRUCTURE_DESTROYED)
 		Protocol.Event.BUILDING_PLACED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				var c := _footprint_center(e)
 				_play_at(SfxNames.BUILD_PLACE, c.x, c.y, RANGE_MEDIUM)
 		Protocol.Event.BUILDING_COMPLETED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.CONSTRUCT_TICK)
 		Protocol.Event.PRODUCTION_STARTED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.BUILDING if _is_structure(e) else VoiceLines.TRAINING)
 		Protocol.Event.PRODUCTION_COMPLETED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				if _is_structure(e):
 					_play_ui(SfxNames.READY)
 					_sink.say(VoiceLines.CONSTRUCTION_COMPLETE)
 				else:
 					_sink.say(VoiceLines.UNIT_READY)
 		Protocol.Event.INSUFFICIENT_FUNDS:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.ERROR)
 				_sink.say(VoiceLines.INSUFFICIENT_FUNDS)
 		Protocol.Event.UNDER_ATTACK:
 			_on_under_attack(e)
 		Protocol.Event.LOW_POWER:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.POWER_DOWN)
 				_sink.say(VoiceLines.LOW_POWER)
 		Protocol.Event.SILOS_NEEDED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.SILOS_NEEDED)
 		Protocol.Event.HARVEST_UNLOADED:
-			if _is_mine(e, "owner"):
-				_play_at(SfxNames.CREDITS, _x(e), _y(e), RANGE_SMALL, 0.8)
+			if e.is_owned_by(_player, "owner"):
+				_play_at(SfxNames.CREDITS, e.x(), e.y(), RANGE_SMALL, 0.8)
 		Protocol.Event.DEPLOYED:
-			_play_at(SfxNames.DEPLOY, _x(e), _y(e), RANGE_MEDIUM)
+			_play_at(SfxNames.DEPLOY, e.x(), e.y(), RANGE_MEDIUM)
 		Protocol.Event.DEPLOY_FAILED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.ERROR)
 				_sink.say(VoiceLines.CANNOT_PLACE)
 		Protocol.Event.SOLD:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				var c := _footprint_center(e)
 				_play_at(SfxNames.SELL, c.x, c.y, RANGE_MEDIUM)
 		Protocol.Event.CAPTURED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.CAPTURE)
 				_sink.say(VoiceLines.BUILDING_CAPTURED)
-			elif _is_mine(e, "previousOwner"):
+			elif e.is_owned_by(_player, "previousOwner"):
 				_sink.say(VoiceLines.BUILDING_LOST)
 		Protocol.Event.BEAST_SURFACED:
-			_play_at(SfxNames.BEAST_ROAR, _x(e), _y(e), RANGE_LARGE)
-			if _is_audible(_x(e), _y(e), RANGE_LARGE):
+			_play_at(SfxNames.BEAST_ROAR, e.x(), e.y(), RANGE_LARGE)
+			if _is_audible(e.x(), e.y(), RANGE_LARGE):
 				_sink.say(VoiceLines.BEAST_SIGHTED)
 		Protocol.Event.BEAST_ATE:
-			_play_at(SfxNames.BEAST_RUMBLE, _x(e), _y(e), RANGE_LARGE)
-			if _is_mine(e, "victimOwner"):
+			_play_at(SfxNames.BEAST_RUMBLE, e.x(), e.y(), RANGE_LARGE)
+			if e.is_owned_by(_player, "victimOwner"):
 				_sink.say(VoiceLines.UNIT_LOST)
 		Protocol.Event.DROPSHIP_ARRIVED:
-			_play_at(SfxNames.DROPSHIP_ENGINE, _x(e), _y(e), RANGE_LARGE)
-			if _is_mine(e, "owner"):
+			_play_at(SfxNames.DROPSHIP_ENGINE, e.x(), e.y(), RANGE_LARGE)
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.LANDING)
 		Protocol.Event.DROPSHIP_LANDED:
-			_play_at(SfxNames.DROPSHIP_LAND, _x(e), _y(e), RANGE_LARGE)
+			_play_at(SfxNames.DROPSHIP_LAND, e.x(), e.y(), RANGE_LARGE)
 		Protocol.Event.DROPSHIP_DEPARTED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_play_ui(SfxNames.DROPSHIP_ENGINE, 0.5)
 		Protocol.Event.REINFORCEMENTS_ARRIVED:
-			if _is_mine(e, "owner"):
+			if e.is_owned_by(_player, "owner"):
 				_sink.say(VoiceLines.REINFORCEMENTS)
 		Protocol.Event.MESSAGE_POSTED:
-			var warning := String(e.get("kind", "")) == String(Protocol.MessageKind.WARNING)
+			var warning := e.text("kind") == String(Protocol.MessageKind.WARNING)
 			_play_ui(SfxNames.ALARM if warning else SfxNames.TYPING, 0.6 if warning else 1.0)
 		Protocol.Event.OBJECTIVE_COMPLETED:
 			_play_ui(SfxNames.READY)
@@ -166,22 +169,22 @@ func update() -> void:
 
 # ---------------------------------------------------------------- Handler mit Logik
 
-func _on_weapon_fired(e: Dictionary) -> void:
-	var weapon: Dictionary = WeaponDefs.WEAPONS.get(String(e.get("weapon", "")), {})
+func _on_weapon_fired(e: SimEvent) -> void:
+	var weapon: Dictionary = WeaponDefs.WEAPONS.get(e.text("weapon"), {})
 	var sound := String(weapon.get("sound", ""))
-	if sound == "" or not _is_audible(_x(e), _y(e), RANGE_MEDIUM) or not _take_fire_slot():
+	if sound == "" or not _is_audible(e.x(), e.y(), RANGE_MEDIUM) or not _take_fire_slot():
 		return
-	if _play_at(sound, _x(e), _y(e), RANGE_MEDIUM):
+	if _play_at(sound, e.x(), e.y(), RANGE_MEDIUM):
 		_last_combat = _sink.now()
 
 
-func _on_under_attack(e: Dictionary) -> void:
-	if not _is_mine(e, "owner"):
+func _on_under_attack(e: SimEvent) -> void:
+	if not e.is_owned_by(_player, "owner"):
 		return
 	_last_combat = _sink.now()
-	if bool(e.get("isHarvester", false)):
+	if bool(e.data.get("isHarvester", false)):
 		_sink.say(VoiceLines.HARVESTER_UNDER_ATTACK)
-	elif String(e.get("targetKind", "")) == "building":
+	elif e.text("targetKind") == "building":
 		_play_ui(SfxNames.ALARM)
 		_sink.say(VoiceLines.BASE_UNDER_ATTACK)
 
@@ -233,26 +236,10 @@ func _take_fire_slot() -> bool:
 
 # ---------------------------------------------------------------- Ereignis-Hilfen
 
-func _is_mine(e: Dictionary, key: String) -> bool:
-	return int(e.get(key, NO_OWNER)) == _player if e.has(key) and e[key] != null else false
-
-
-func _is_structure(e: Dictionary) -> bool:
-	return String(e.get("category", "")) == String(Protocol.Category.STRUCTURE)
-
-
-func _num(e: Dictionary, key: String) -> float:
-	return float(e.get(key, 0.0))
-
-
-func _x(e: Dictionary) -> float:
-	return _num(e, "x")
-
-
-func _y(e: Dictionary) -> float:
-	return _num(e, "y")
+func _is_structure(e: SimEvent) -> bool:
+	return e.text("category") == String(Protocol.Category.STRUCTURE)
 
 
 ## Mitte (Tiles) des Gebäude-Grundrisses {tx, ty, w, h}.
-func _footprint_center(e: Dictionary) -> Vector2:
-	return Vector2(_num(e, "tx") + _num(e, "w") / 2.0, _num(e, "ty") + _num(e, "h") / 2.0)
+func _footprint_center(e: SimEvent) -> Vector2:
+	return Vector2(e.number("tx") + e.number("w") / 2.0, e.number("ty") + e.number("h") / 2.0)

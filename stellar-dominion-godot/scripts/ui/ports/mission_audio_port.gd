@@ -1,7 +1,8 @@
 class_name MissionAudioPort
 extends RefCounted
-## Einsatzklang: Klang-Director während einer Mission, Ansagen und Einzelklänge der Landung. Null-Objekt-Basisklasse;
-## die App liefert den Adapter auf den echten Audiodienst.
+## Einsatzklang (Soundtrack einer Mission): der Klang-Director, der Sim-Ereignisse in Effekte, Ansagen und Musik-Intensität übersetzt,
+## und das Signal für Ansagen-Untertitel. Nur das Spielmodell kennt diesen Port; Einzelansagen und -effekte laufen über `Announcer`.
+## Null-Objekt-Basisklasse; die App liefert den Adapter auf den echten Audiodienst.
 ##
 ## Lebenszyklus einer Mission: `begin_mission` → pro Sim-Ereignis `on_event` (nicht beim stillen Vorspulen), pro Frame `update`
 ## (auch während der Pause) → `end_mission`.
@@ -26,14 +27,4 @@ func update() -> void:
 
 
 func end_mission() -> void:
-	pass
-
-
-## Sagt eine Zeile an (Schlüssel aus `VoiceLines`, z. B. `VoiceLines.CANNOT_PLACE`).
-func announce(_line: String) -> void:
-	pass
-
-
-## Spielt einen Einzelklang (Schlüssel aus `SfxNames`), z. B. das Triebwerk der Landung.
-func play_effect(_sfx_name: String, _volume: float = 1.0) -> void:
 	pass

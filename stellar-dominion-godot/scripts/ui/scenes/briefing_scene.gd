@@ -23,11 +23,11 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	mission = services.mission(id)
 	_planet = add_planet(String(mission["biome"]), 150, PlanetOptions.with_seed(id * 13))
 	_layout_text()
-	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.GALAXY))
+	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.ports.scenes.go_to(SceneNames.GALAXY))
 	escape_target = SceneNames.GALAXY
 	launch_button = add_button(Rect2i(492, 332, 140, 22), "Landung starten", func() -> void:
-		services.sounds.confirm()
-		services.scenes.go_to(SceneNames.LANDING, MissionParams.to_params(id)))
+		services.ports.sounds.confirm()
+		services.ports.scenes.go_to(SceneNames.LANDING, MissionParams.to_params(id)))
 	ui.set_focus(launch_button)
 	_update_planet()
 
@@ -41,7 +41,7 @@ func _layout_text() -> void:
 
 
 func enter() -> void:
-	services.music.play("briefing")
+	services.ports.music.play("briefing")
 
 
 func update(dt: float) -> void:
@@ -52,7 +52,7 @@ func update(dt: float) -> void:
 		revealed = minf(total_chars, revealed + dt * CHARS_PER_SECOND)
 		_type_clock -= dt
 		if floori(revealed) > before and _type_clock <= 0.0:
-			services.sounds.typing()
+			services.ports.sounds.typing()
 			_type_clock = 0.07
 
 
@@ -76,7 +76,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var m := mission
-	var difficulty := services.settings.difficulty
+	var difficulty := services.ports.settings.difficulty
 	var diff_label := difficulty
 	for d: Dictionary in OptionDefs.DIFFICULTIES:
 		if d["key"] == difficulty:
@@ -97,7 +97,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	font.draw(canvas, "Karte: %d x %d" % [int(m["mapSize"]), int(m["mapSize"])], Vector2(111, 270), UiPainter.plain("grey").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	painter.panel(canvas, Rect2(20, 288, 182, 28), UiPainter.PanelStyle.INSET)
 	font.draw(canvas, "MISSIONSCODE", Vector2(111, 292), UiPainter.plain("grey").with_align(HORIZONTAL_ALIGNMENT_CENTER))
-	font.draw(canvas, services.progress.code_for(int(m["id"])), Vector2(111, 303), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
+	font.draw(canvas, services.ports.progress.code_for(int(m["id"])), Vector2(111, 303), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	# Lauftext
 	font.draw(canvas, String(m["title"]).to_upper(), Vector2(TEXT_X, 38), UiPainter.shadowed("amber").with_scale(2))
 	var left := floori(revealed)

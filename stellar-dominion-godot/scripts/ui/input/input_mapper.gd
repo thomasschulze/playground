@@ -13,8 +13,8 @@ extends RefCounted
 ##
 ## Anbindung: Eine Szene bindet sich mit `bind_game` (Spielsteuerung, Szenentasten an) oder `bind_menu` (nur Vorab-Handler,
 ## Buchstaben erreichen Textfelder) und löst sich mit `unbind`; jede dieser Aufrufe setzt Empfänger, Vorab-Handler, Szenentasten,
-## Pause und Szenensperren in einem Schritt. Gesperrt wird nur mit Besitzer (`set_blocked`), damit sich Überblendung und
-## Missionsende nicht überschreiben.
+## und Sperren in einem Schritt. Gesperrt wird nur mit Besitzer (`set_blocked`), damit sich Überblendung, Missionsende und Pause
+## nicht überschreiben.
 
 ## Szenenweite Tastenaktionen (Signal `scene_key`).
 enum SceneKey { MENU, PAUSE, HELP, SPEED_UP, SPEED_DOWN }
@@ -22,9 +22,18 @@ enum SceneKey { MENU, PAUSE, HELP, SPEED_UP, SPEED_DOWN }
 ## Wird bei jeder Szenentaste gemeldet, solange die Szene sie mit `bind_game` eingeschaltet hat.
 signal scene_key(key: SceneKey)
 
-## Sperrbesitzer: die Überblendung des `SceneManager` und der Missionsabschluss des Spielmodells.
+## Wie weit eine Sperre reicht.
+enum BlockScope {
+	## Nichts kommt durch (Überblendung, Missionsende)
+	ALL,
+	## Nur die Spielsteuerung ruht (Vorab-Handler und Empfänger); die Szenentasten wirken weiter, damit P die Pause beenden kann
+	GAME,
+}
+
+## Sperrbesitzer: die Überblendung des `SceneManager`, der Missionsabschluss und die Pause des Spielmodells.
 const BLOCK_TRANSITION := &"transition"
 const BLOCK_MISSION_END := &"mission_end"
+const BLOCK_PAUSE := &"pause"
 
 ## Hotkey-Aktion → Szenentaste.
 const SCENE_KEYS := {
@@ -37,8 +46,6 @@ const SCENE_KEYS := {
 
 ## Eingabezustand (Zeiger, gehaltene Tasten) für die Spielsteuerung.
 var state: InputState
-## Spiel pausiert: nur szenenweite Tasten wirken.
-var paused: bool = false
 var position_scale: Vector2 = Vector2.ONE
 var position_offset: Vector2 = Vector2.ZERO
 ## Zeitquelle in Sekunden (für Doppelklick); in Tests ersetzbar.
@@ -52,7 +59,7 @@ var _receiver: InputReceiver = null
 ## `(ev: UiInputEvent) -> bool`: Vorab-Handler (Menü, Seitenleiste), true = verbraucht
 var _pre_handler: Callable
 var _scene_keys_enabled: bool = false
-var _blockers: Dictionary = {} ## Besitzer → true
+var _blockers: Dictionary[StringName, BlockScope] = {} ## Besitzer → Reichweite der Sperre
 var _clicks: ClickTracker = ClickTracker.new()
 var _touch: TouchGestures
 
@@ -76,7 +83,7 @@ func bind_menu(handler: Callable) -> void:
 	_rebind(null, handler, false)
 
 
-## Löst die aktuelle Szene: kein Empfänger, kein Vorab-Handler, keine Szenentasten, nicht pausiert, Szenensperren aufgehoben.
+## Löst die aktuelle Szene: kein Empfänger, kein Vorab-Handler, keine Szenentasten, Szenensperren (auch die Pause) aufgehoben.
 func unbind() -> void:
 	_rebind(null, Callable(), false)
 
@@ -85,22 +92,29 @@ func _rebind(receiver: InputReceiver, pre_handler: Callable, scene_keys: bool) -
 	_receiver = receiver
 	_pre_handler = pre_handler
 	_scene_keys_enabled = scene_keys
-	paused = false
+	var transition_scope: BlockScope = _blockers.get(BLOCK_TRANSITION, BlockScope.ALL)
 	var transition := _blockers.has(BLOCK_TRANSITION)
 	_blockers.clear()
 	if transition:
-		_blockers[BLOCK_TRANSITION] = true # gehört dem SceneManager, nicht der Szene
+		_blockers[BLOCK_TRANSITION] = transition_scope # gehört dem SceneManager, nicht der Szene
 
 
-## Sperrt oder entsperrt die Eingabe für einen Besitzer (`BLOCK_*`); gesperrt ist, solange irgendein Besitzer sperrt.
-func set_blocked(source: StringName, on: bool) -> void:
+## Sperrt oder entsperrt die Eingabe für einen Besitzer (`BLOCK_*`); gesperrt ist, solange irgendein Besitzer sperrt. `scope`:
+## `ALL` lässt nichts durch, `GAME` lässt die Szenentasten durch (Pause).
+func set_blocked(source: StringName, on: bool, scope: BlockScope = BlockScope.ALL) -> void:
 	if on:
-		_blockers[source] = true
+		_blockers[source] = scope
 	else:
 		_blockers.erase(source)
 
 
+## Lässt irgendeine Sperre gar nichts durch (`BlockScope.ALL`)?
 func is_blocked() -> bool:
+	return _blockers.values().has(BlockScope.ALL)
+
+
+## Ruht die Spielsteuerung (jede Sperre, auch die Pause)?
+func is_game_blocked() -> bool:
 	return not _blockers.is_empty()
 
 
@@ -142,20 +156,20 @@ func on_focus_lost() -> void:
 
 ## Zeiger hat das Spielfenster verlassen (Kantenscrollen endet).
 func on_pointer_left() -> void:
-	state.inside = false
+	state.leave_window()
 
 
 func _to_game(p: Vector2) -> Vector2:
 	return p * position_scale + position_offset
 
 
-## Verteilt ein Ereignis in der Reihenfolge der Spielszene: Szenentasten, Pause, Vorab-Handler, Empfänger.
+## Verteilt ein Ereignis in der Reihenfolge der Spielszene: Szenentasten, (bei ruhender Spielsteuerung Schluss), Vorab-Handler, Empfänger.
 func _emit(ev: UiInputEvent) -> bool:
 	if is_blocked():
 		return false
 	if ev.kind == UiInputEvent.Kind.KEY_DOWN and _scene_keys_enabled and _scene_key(ev):
 		return true
-	if paused:
+	if is_game_blocked():
 		return false
 	if _pre_handler.is_valid() and bool(_pre_handler.call(ev)):
 		return true
@@ -227,7 +241,7 @@ func _mouse_motion(e: InputEventMouseMotion) -> bool:
 func _track_mouse(position: Vector2, shift_pressed: bool) -> Vector2:
 	var p := _to_game(position)
 	state.move_to(p, InputState.PointerType.MOUSE)
-	state.shift_down = shift_pressed
+	state.set_shift(shift_pressed)
 	return p
 
 
@@ -261,7 +275,7 @@ func _key(e: InputEventKey) -> bool:
 	ev.x = state.x
 	ev.y = state.y
 	if keycode == KEY_SHIFT:
-		state.shift_down = e.pressed
+		state.set_shift(e.pressed)
 	if action != &"":
 		state.set_action_held(action, e.pressed)
 	return _emit(ev)

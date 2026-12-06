@@ -150,13 +150,43 @@ func test_title_new_campaign_asks_before_reset() -> void:
 	h.dispose()
 
 
+func test_menu_scene_modal_window_takes_all_input() -> void:
+	var h := UiHarness.new(tree)
+	h.progress.conquer(1, 2)
+	var title := h.start(SceneNames.TITLE) as TitleScene
+	check(not title._is_modal_open() and title._modal_group() != null, "Rückfrage zu, Modalgruppe vorhanden")
+	h.click_widget(UiHarness.find_button(title.ui, "Neue Kampagne"))
+	check(title._is_modal_open(), "Rückfrage ist das modale Fenster")
+	var options := UiHarness.find_button(title.ui, "Optionen")
+	h.click(options.x + 5, options.y + 5)
+	h.settle()
+	check_equal(h.scene_name(), SceneNames.TITLE, "hinter dem modalen Fenster reagieren die Menüknöpfe nicht")
+	check(title.confirm_reset, "Rückfrage bleibt offen")
+	h.click(324 + 40, 196 + 9)
+	check(not title.confirm_reset and not title._is_modal_open(), "Abbrechen schließt das Fenster")
+	h.click(options.x + 5, options.y + 5)
+	h.settle()
+	check_equal(h.scene_name(), SceneNames.OPTIONS, "danach reagieren die Menüknöpfe wieder")
+	h.dispose()
+
+
+func test_title_uses_the_menu_scene_template_and_landing_does_not() -> void:
+	var title_script: GDScript = TitleScene
+	var overrides := FileAccess.get_file_as_string(title_script.resource_path).contains("func on_event(")
+	check(not overrides, "TitleScene überschreibt on_event nicht (Vorlage des MenuScene)")
+	var h := UiHarness.new(tree)
+	var landing: Object = h.start(SceneNames.LANDING, MissionParams.to_params(1))
+	check(landing is UiScene and not (landing is MenuScene), "Landung ist eine UiScene ohne Menü-Template")
+	h.dispose()
+
+
 func test_title_start_gate_waits_for_input() -> void:
 	var h := UiHarness.new(tree, true)
 	var title := h.start(SceneNames.TITLE) as TitleScene
 	check(title.gate, "Sperre aktiv")
 	h.click(100, 100)
 	check(not title.gate, "Klick hebt die Sperre auf")
-	check(not h.services.start_gate, "Sperre bleibt weg")
+	check(not h.services.start_gate.is_waiting(), "Sperre bleibt weg")
 	h.dispose()
 
 

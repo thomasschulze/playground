@@ -38,7 +38,7 @@ func click(hover: HoverInfo) -> void:
 		ctx.sounds.error()
 		ctx.announcer.announce(VoiceLines.CANNOT_PLACE)
 		return
-	ctx.issue.call({ "type": Protocol.Command.PLACE, "item": item, "tx": p.tile.x, "ty": p.tile.y })
+	ctx.issue.call(UiCommands.place(item, p.tile))
 	ctx.return_to_normal()
 
 
