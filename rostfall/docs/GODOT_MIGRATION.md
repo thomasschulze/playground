@@ -477,7 +477,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 | Phase | Status | Notizen |
 |---|---|---|
 | 0 Werkzeuge/Gerüst | **fertig** (2026-12-06) | Godot 4.5.1 headless installiert, `rostfall/godot/` mit `project.godot` (GL Compatibility, Nearest, Pixel-Snap, 1280×720, InputMap mit physischen Tasten: WASD/Pfeile/Numpad/QEZYC, 1–6, Leertaste/./Num5, F/Enter, R, X, H, G, I/K/J, Esc), Pixelify Sans + OFL (von `raw.githubusercontent.com`, `github.com/.../raw` liefert 403 am Proxy), `theme.tres`, Testrunner + `test_case.gd` aus chronos7 kopiert. Tests: 3/3 grün (Dummy-Tests). Export-Templates bewusst noch nicht geladen (Phase 8). |
-| 1 Brückenwerkzeuge | offen | |
+| 1 Brückenwerkzeuge | **fertig** (2026-12-06) | `tools/godot/`: `export_data.mjs` (9 Datenmodule → `scripts/data/*.gd`, `xpForLevel` bleibt von Hand), `export_golden.mjs`, `bake_art.mjs` (+ `bake_entry.js`), `bake_audio.mjs` (+ `bake_audio_entry.js`). Alle laufen deterministisch (zweiter Lauf ändert nichts) **außer** den WAVs: vereinzelt weichen Samples um 1 LSB ab (Chromium-Float-Rundung), siehe Abweichungen. `npm test` grün. Details siehe unten. |
 | 2 Kern/Daten | offen | |
 | 3 Welt/Generatoren | offen | |
 | 4 Spiellogik | offen | |
@@ -485,6 +485,43 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 | 6 UI/Speichern/Audio | offen | |
 | 7 Held/Feinschliff | offen | |
 | 8 Export/Umstellung | offen | |
+
+### Phase-1-Notizen (Formate, Abweichungen)
+
+- **Golden-Dateien** in `godot/tests/golden/` sind `*.json.gz` (spart 12 MB → 1 MB). Lesen in GDScript:
+  `FileAccess.get_buffer(...).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()` → `JSON.parse_string`
+  (geprüft). **Achtung:** Godots JSON liefert *alle* Zahlen als `float`, Ganzzahlen für Vergleiche mit `int()` umwandeln.
+  `save_<klasse>.txt` sind Export-Codes (Base64, JS-Format `v: 3`) des Endzustands der Skriptpartien.
+  Inhalt: `rng`, `noise`, `misc` (`xpForLevel`, `tierFor`), `levels_777`/`levels_1234` (alle 9 Level-IDs; Generator-RNG
+  `new RNG(seed)` wird über alle Level geteilt, Reihenfolge `lager, ruinen:0-2, fabrik:0-2, kern:0-1`; `rngAfter` = Zustand danach),
+  `levels_777_bossdead` (RNG-Seed 778, `bossKilled` alle wahr), `grid` (line/hasLOS/fov-Besuchsreihenfolge/findPath/bfs auf 4 Leveln),
+  `loot` (makeItem/randomGear/rollLoot mit RNG-Zustand je Schritt), `playthrough_{brecher,spaeher,hacker}`.
+- **Skriptpartie:** Datei enthält `commands` (Kommandos mit Parametern, vom JS-Treiber vorab aufgezeichnet – die Godot-Seite spielt sie
+  nur nach, sie braucht keine Strategie) und `snapshots` (Index 0 = nach `newGame`, danach je Kommando eines). Kommandos: `cheat`
+  (`level`, `gold`, `hp`), `enter`, `teleport`, `step`, `explore`, `travel` (startTravel + travelStep bis fertig), `attack` (x,y),
+  `skill` (id, optional x,y), `wait`, `rest`, `quickheal`, `useitem` (Inventar-Index, optional Ziel), `equip`/`drop` (Inventar-Index),
+  `interact`, `point`, `accept`, `turnin`, `buy` (Index in `[...consumables, ...gear]`), `sell`, `upgrade`, `heal_service`,
+  `rest_service`, `respawn`. Referenzimplementierung: `apply()` in `export_golden.mjs`. Snapshot-Felder: `t` Zug, `m` Modus, `L` Level-ID,
+  `rng` RNG-Zustand (`g.rng.s`), `p` = [x,y,hp,maxHp,energy,xp,level,gold,shield,points], `cd`, `st`, `inv`, `eq`, `en`
+  (Gegner: tpl,x,y,hp,state,energy,#Status,#Gefahrenfelder), `gi` (Bodenobjekte), `ks` (Kills), `q`, `log` (neue Logzeilen).
+  Abgedeckt: alle 3 Klassen und Fertigkeiten, Bosse Abrissmeister/Gerd/MAMA (Hacker-Partie endet mit Sieg), Tod/Respawn, Händler,
+  Schmied, Heiler, Rast, Quests, Truhen, zerschlagbare Props, Wurfgegenstände. `Date.now` ist im Export auf einen festen Wert gesetzt,
+  damit auch UIDs (nicht verglichen!) deterministisch sind.
+- **Atlanten:** `godot/assets/generated/art/{tiles,props,actors,icons}.png` + `manifest.json`. Schlüssel: `floors["<tile>:<variante>"]`
+  (6 Varianten), `fronts["<art>:<v>"]` (6), `tops["<art>:<v>"]` (4), `wallKinds` (Kachel-ID → Wandart), `leds` (Serverwand-LEDs je Variante),
+  `props["<typ>:<sv>"]` ({w,h,ground,fps,frames[],glow[]; glow = null, wenn leer}), `actors["<sprite>"]` und `hero:<klasse>` / `hero_title:<klasse>`
+  ({w,h,frames{pose},glow{pose}}), `icons["item:<icon>"|"skill:<icon>"]`, `iconUse` (Item-/Skill-/Status-ID → Icon). Rechtecke sind `[x,y,w,h]`
+  im jeweiligen Atlas; identische Bilder teilen sich ein Rechteck. Referenzbilder des Helden (12 Kombinationen, 5 Posen nebeneinander)
+  liegen in `godot/tests/golden/hero/` mit `hero_combos.json`.
+- **Audio:** `godot/assets/generated/audio/{sfx,music}/*.wav` (16 Bit mono) + `audio_manifest.json`. SFX 44,1 kHz (`step_0..2`, ohne
+  Zufallsfrequenz), Musik: je Biom 5 Pad-Akkorde (`pad_<biom>_<stufe>`, 8,6 s, 11,025 kHz, tiefpassgefiltert) und 5 Arpeggio-Töne
+  (`arp_<biom>_<stufe>`, 22,05 kHz), Schleifen `rain` (4 s), `hum_fabrik`/`hum_kern` (5 s, nahtlos). Gesamt 6 MB. Die Pad-Länge ist fest
+  8,6 s statt zufällig 7–10 s. Der `music_director` darf Variation über Lautstärke und Tonhöhe (`pitch_scale`) erzeugen.
+- **Abweichung Audio-Determinismus:** In Chromium sind einzelne Samples (≈ 1 von 100.000) zwischen zwei Läufen um 1 LSB verschieden.
+  Das ist inhaltlich irrelevant, führt aber dazu, dass `git status` nach erneutem Backen vereinzelt WAVs als geändert zeigt.
+  Alle anderen Werkzeuge sind bitgleich.
+- **Pfad `rostfall/` Brückenwerkzeuge nutzen `playwright`:** `require('playwright')` funktioniert im Container, Fallback ist
+  `/opt/node-tools/node_modules/playwright`.
 
 ---
 
