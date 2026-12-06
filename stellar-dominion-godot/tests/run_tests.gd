@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless test runner: godot --headless --path . -s tests/run_tests.gd
 ## Discovers every tests/test_*.gd (a TestCase subclass) and runs all its test_* methods.
-## Exits with code 1 when any check fails.
+## Exits with code 1 when any check fails. `-- --only=<teil des dateinamens>` führt nur passende Dateien aus.
 
 const TEST_DIR := "res://tests"
 
@@ -9,8 +9,17 @@ const TEST_DIR := "res://tests"
 func _initialize() -> void:
 	var failures: Array[String] = []
 	var count := 0
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--only="):
+			only = arg.substr(7)
 	for file in _test_files():
+		if only != "" and not file.contains(only):
+			continue
 		var script: GDScript = load(TEST_DIR.path_join(file))
+		if script == null or not script.can_instantiate():
+			failures.append("%s: Skript lässt sich nicht laden" % file.get_basename())
+			continue
 		var case: TestCase = script.new()
 		case.tree = self
 		for method in case.get_method_list():

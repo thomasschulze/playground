@@ -50,6 +50,18 @@ app ──► ui ──► gfx ──► data
   `test_production`, `test_simulation_api`, `test_architecture`, `test_soak` (nur mit `-- --long`).
   Hilfsklassen für Tests: `tests/sim_helpers.gd` (flache Testwelt), `tests/golden_util.gd` (FNV, Zustandsstring, Trace).
 
+- **Phase 4** (Asset-Bake Grafik): fertig. `tools/bake/*.mjs` (Node + Playwright; ein kleiner statischer Server liefert das Repo, die Seiten
+  importieren `stellar-dominion/src/gfx/**` direkt, kein Bundler nötig): `bake_sprites.mjs` (units, buildings, fx → `assets/sprites/*.png|json`),
+  `bake_terrain.mjs` (`assets/terrain/m1..m8/{base,liquid_mask,minimap}.png`, `meta.json`, `liquid_<art>.png` mit 8 Frames), `bake_ui.mjs`
+  (Icons, Cursor, Pixel-Font `assets/fonts/pixel_font.{png,json}`, Sternenfelder `assets/backdrops`, Planeten-Referenzbilder `tests/golden/planets`).
+  Bake ist deterministisch (zweiter Lauf bitgleich). Alle 6 Teamfarben und alle 6 Kristallfarben sind direkt gebacken (gleiche Pixel
+  werden dedupliziert): Sprites 3,7 MiB + Gelände 12 MiB; **kein Palette-Swap nötig**.
+  Atlas-Format: `{pages:[{file,w,h}], frames:{key:[page,x,y,w,h,ox,oy,meta?]}, meta}`; Laufzeit-Zugriff über `SpriteAtlas`/`AtlasFrame`
+  (`scripts/gfx/`). Schlüsselschemata stehen in `tools/bake/sprites_page.js`. Vorschau: `tools/sprite_sheet.tscn` (Screenshot-Vergleich mit
+  `node tools/bake/js_sheet.mjs <out.png>` visuell gleich).
+  **Planeten** werden nicht gebacken (96 Rotationsschritte × Größen × Seeds wären > 20 MiB): Phase 5 portiert `renderPlanet` als Shader
+  und prüft ihn gegen die Referenzbilder in `tests/golden/planets/`. UiPainter (Panels, Buttons, Balken) wird in Phase 7 direkt in GDScript gezeichnet.
+
 ## Offene Punkte
 
 - Phasen 4–8 siehe Plan (Bake, Grafik, Audio, UI/App, Export).
