@@ -34,7 +34,7 @@ export function mapHashes(map) {
     terrain: hex(fnv1a(map.terrain)),
     resource: hex(fnv1a(res16)),
     springs: hex(hashStr(map.springs.map((s) => `${s.x},${s.y};`).join(''))),
-    decor: hex(hashStr(map.decor.map((d) => `${d.kind},${d.x},${d.y},${d.variant};`).join(''))),
+    decor: hex(hashStr(map.decor.map((d) => `${d.kind},${fx(d.x)},${fx(d.y)},${d.variant};`).join(''))),
     zones: hex(hashStr(map.zones.map((z) => `${fx(z.x)},${fx(z.y)},${fx(z.radius ?? 0)};`).join(''))),
   };
 }
