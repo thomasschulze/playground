@@ -1,0 +1,8 @@
+wache: Halt! Wer da? Nenn mir die Losung der Nacht!
+- „Donnerwetter!“
+	wache: … Donnerwetter. Richtig. Ausgerechnet in dieser Nacht.
+	[signal arg="burg.losung_richtig"]
+- „Sesam, öffne dich!“
+	wache: Falsch! Verschwinde, bevor ich es mir anders überlege.
+- „Ich hab die Losung vergessen.“
+	wache: Dann hast du im Turm nichts verloren. Steht doch alles im Wachplan!

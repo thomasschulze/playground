@@ -1,0 +1,709 @@
+{
+ "urwald.lichtung": {
+  "base": "jura_lichtung.png",
+  "variants": {
+   "urwald.fisch": "jura_lichtung__0.png",
+   "picked-up:feuerstein": "jura_lichtung__1.png",
+   "urwald.farn": "jura_lichtung__2.png"
+  },
+  "hotspots": [
+   {
+    "id": "himmel",
+    "rect": [
+     0,
+     0,
+     320,
+     44
+    ]
+   },
+   {
+    "id": "vulkan",
+    "rect": [
+     30,
+     44,
+     92,
+     64
+    ]
+   },
+   {
+    "id": "bach",
+    "rect": [
+     0,
+     150,
+     100,
+     30
+    ]
+   },
+   {
+    "id": "maschine",
+    "rect": [
+     134,
+     92,
+     52,
+     52
+    ]
+   },
+   {
+    "id": "saurier",
+    "rect": [
+     182,
+     130,
+     20,
+     12
+    ]
+   },
+   {
+    "id": "feuerstein",
+    "rect": [
+     112,
+     143,
+     18,
+     13
+    ]
+   },
+   {
+    "id": "farn",
+    "rect": [
+     236,
+     104,
+     66,
+     60
+    ]
+   },
+   {
+    "id": "links",
+    "rect": [
+     0,
+     56,
+     16,
+     96
+    ]
+   },
+   {
+    "id": "rechts",
+    "rect": [
+     304,
+     56,
+     16,
+     96
+    ]
+   }
+  ]
+ },
+ "urwald.vulkan": {
+  "base": "jura_vulkan.png",
+  "variants": {
+   "picked-up:liane": "jura_vulkan__0.png",
+   "picked-up:ast": "jura_vulkan__1.png"
+  },
+  "hotspots": [
+   {
+    "id": "vulkan",
+    "rect": [
+     100,
+     20,
+     130,
+     110
+    ]
+   },
+   {
+    "id": "baum",
+    "rect": [
+     228,
+     44,
+     72,
+     128
+    ]
+   },
+   {
+    "id": "lava",
+    "rect": [
+     8,
+     138,
+     124,
+     38
+    ]
+   },
+   {
+    "id": "ast",
+    "rect": [
+     190,
+     148,
+     36,
+     14
+    ]
+   },
+   {
+    "id": "liane",
+    "rect": [
+     264,
+     62,
+     12,
+     60
+    ]
+   },
+   {
+    "id": "rechts",
+    "rect": [
+     304,
+     56,
+     16,
+     96
+    ]
+   }
+  ]
+ },
+ "urwald.felsen": {
+  "base": "jura_felsen.png",
+  "variants": {
+   "urwald.echse": "jura_felsen__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "spuren",
+    "rect": [
+     60,
+     152,
+     62,
+     18
+    ]
+   },
+   {
+    "id": "hoehle",
+    "rect": [
+     142,
+     66,
+     78,
+     86
+    ]
+   },
+   {
+    "id": "echse",
+    "rect": [
+     140,
+     112,
+     44,
+     40
+    ]
+   },
+   {
+    "id": "links",
+    "rect": [
+     0,
+     56,
+     16,
+     96
+    ]
+   }
+  ]
+ },
+ "urwald.hoehle": {
+  "base": "jura_hoehle.png",
+  "variants": {
+   "urwald.bernstein": "jura_hoehle__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "tropfsteine",
+    "rect": [
+     40,
+     0,
+     240,
+     30
+    ]
+   },
+   {
+    "id": "knochen",
+    "rect": [
+     70,
+     136,
+     56,
+     26
+    ]
+   },
+   {
+    "id": "ader",
+    "rect": [
+     204,
+     64,
+     42,
+     30
+    ]
+   },
+   {
+    "id": "hinaus",
+    "rect": [
+     120,
+     160,
+     80,
+     20
+    ]
+   }
+  ]
+ },
+ "burg.hof": {
+  "base": "burg_hof.png",
+  "variants": {
+   "burg.wache": "burg_hof__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "himmel",
+    "rect": [
+     96,
+     0,
+     224,
+     52
+    ]
+   },
+   {
+    "id": "turm",
+    "rect": [
+     14,
+     0,
+     80,
+     108
+    ]
+   },
+   {
+    "id": "turmtuer",
+    "rect": [
+     42,
+     108,
+     26,
+     42
+    ]
+   },
+   {
+    "id": "wache",
+    "rect": [
+     66,
+     92,
+     26,
+     60
+    ]
+   },
+   {
+    "id": "wache_beiseite",
+    "rect": [
+     92,
+     92,
+     26,
+     60
+    ]
+   },
+   {
+    "id": "brunnen",
+    "rect": [
+     144,
+     92,
+     52,
+     56
+    ]
+   },
+   {
+    "id": "fackel",
+    "rect": [
+     112,
+     80,
+     14,
+     26
+    ]
+   },
+   {
+    "id": "maschine",
+    "rect": [
+     222,
+     84,
+     82,
+     72
+    ]
+   },
+   {
+    "id": "rechts",
+    "rect": [
+     304,
+     60,
+     16,
+     80
+    ]
+   }
+  ]
+ },
+ "burg.schmiede": {
+  "base": "burg_schmiede.png",
+  "variants": {
+   "burg.draht": "burg_schmiede__0.png",
+   "picked-up:zange": "burg_schmiede__1.png",
+   "picked-up:wachplan": "burg_schmiede__2.png"
+  },
+  "hotspots": [
+   {
+    "id": "esse",
+    "rect": [
+     36,
+     18,
+     100,
+     130
+    ]
+   },
+   {
+    "id": "amboss",
+    "rect": [
+     158,
+     120,
+     70,
+     32
+    ]
+   },
+   {
+    "id": "hammer",
+    "rect": [
+     174,
+     22,
+     46,
+     70
+    ]
+   },
+   {
+    "id": "trog",
+    "rect": [
+     246,
+     138,
+     60,
+     24
+    ]
+   },
+   {
+    "id": "zange",
+    "rect": [
+     234,
+     56,
+     18,
+     40
+    ]
+   },
+   {
+    "id": "wachplan",
+    "rect": [
+     272,
+     52,
+     24,
+     28
+    ]
+   },
+   {
+    "id": "links",
+    "rect": [
+     0,
+     60,
+     16,
+     90
+    ]
+   }
+  ]
+ },
+ "burg.turm": {
+  "base": "burg_turm.png",
+  "variants": {
+   "picked-up:glaskolben": "burg_turm__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "regal",
+    "rect": [
+     20,
+     18,
+     112,
+     50
+    ]
+   },
+   {
+    "id": "destille",
+    "rect": [
+     28,
+     88,
+     28,
+     24
+    ]
+   },
+   {
+    "id": "buch",
+    "rect": [
+     88,
+     102,
+     36,
+     12
+    ]
+   },
+   {
+    "id": "glaskolben",
+    "rect": [
+     56,
+     92,
+     16,
+     22
+    ]
+   },
+   {
+    "id": "blitzableiter",
+    "rect": [
+     196,
+     20,
+     70,
+     90
+    ]
+   },
+   {
+    "id": "treppe",
+    "rect": [
+     274,
+     128,
+     46,
+     52
+    ]
+   }
+  ]
+ },
+ "station.bucht": {
+  "base": "station_bucht.png",
+  "variants": {
+   "station.schrank": "station_bucht__0.png",
+   "picked-up:drohne": "station_bucht__1.png"
+  },
+  "hotspots": [
+   {
+    "id": "fenster",
+    "rect": [
+     56,
+     12,
+     208,
+     74
+    ]
+   },
+   {
+    "id": "tafel",
+    "rect": [
+     224,
+     90,
+     40,
+     20
+    ]
+   },
+   {
+    "id": "schrank",
+    "rect": [
+     10,
+     86,
+     44,
+     66
+    ]
+   },
+   {
+    "id": "drohne",
+    "rect": [
+     60,
+     98,
+     26,
+     16
+    ]
+   },
+   {
+    "id": "maschine",
+    "rect": [
+     134,
+     96,
+     52,
+     56
+    ]
+   },
+   {
+    "id": "rechts",
+    "rect": [
+     282,
+     84,
+     38,
+     66
+    ]
+   }
+  ]
+ },
+ "station.kontrolle": {
+  "base": "station_kontrolle.png",
+  "variants": {
+   "station.zelle": "station_kontrolle__0.png",
+   "station.offen": "station_kontrolle__1.png"
+  },
+  "hotspots": [
+   {
+    "id": "monitor",
+    "rect": [
+     90,
+     20,
+     140,
+     46
+    ]
+   },
+   {
+    "id": "konsole",
+    "rect": [
+     76,
+     70,
+     168,
+     80
+    ]
+   },
+   {
+    "id": "notiz",
+    "rect": [
+     116,
+     102,
+     14,
+     12
+    ]
+   },
+   {
+    "id": "automat",
+    "rect": [
+     246,
+     80,
+     38,
+     64
+    ]
+   },
+   {
+    "id": "reaktortuer",
+    "rect": [
+     12,
+     66,
+     52,
+     86
+    ]
+   },
+   {
+    "id": "terminal",
+    "rect": [
+     62,
+     92,
+     20,
+     24
+    ]
+   },
+   {
+    "id": "rechts",
+    "rect": [
+     288,
+     58,
+     32,
+     92
+    ]
+   }
+  ]
+ },
+ "station.terminal": {
+  "base": "station_terminal.png",
+  "variants": {
+   "station.offen": "station_terminal__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "ziffer1",
+    "rect": [
+     86,
+     44,
+     30,
+     52
+    ]
+   },
+   {
+    "id": "ziffer2",
+    "rect": [
+     126,
+     44,
+     30,
+     52
+    ]
+   },
+   {
+    "id": "ziffer3",
+    "rect": [
+     166,
+     44,
+     30,
+     52
+    ]
+   },
+   {
+    "id": "ziffer4",
+    "rect": [
+     206,
+     44,
+     30,
+     52
+    ]
+   },
+   {
+    "id": "ok",
+    "rect": [
+     130,
+     108,
+     60,
+     20
+    ]
+   },
+   {
+    "id": "zurueck",
+    "rect": [
+     10,
+     152,
+     60,
+     20
+    ]
+   }
+  ]
+ },
+ "station.reaktor": {
+  "base": "station_reaktor.png",
+  "variants": {
+   "station.plasma": "station_reaktor__0.png"
+  },
+  "hotspots": [
+   {
+    "id": "kern",
+    "rect": [
+     122,
+     0,
+     76,
+     150
+    ]
+   },
+   {
+    "id": "warnschild",
+    "rect": [
+     28,
+     58,
+     50,
+     38
+    ]
+   },
+   {
+    "id": "zelle",
+    "rect": [
+     210,
+     94,
+     60,
+     56
+    ]
+   },
+   {
+    "id": "hinaus",
+    "rect": [
+     0,
+     150,
+     50,
+     30
+    ]
+   }
+  ]
+ }
+}

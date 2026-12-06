@@ -1,0 +1,726 @@
+{
+ "format": 1,
+ "scene_id": "lab",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#3e4270",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "cabinet_ajar",
+   "image": "cabinet_ajar.png",
+   "pos": [
+    100,
+    145
+   ],
+   "z": -8,
+   "when": {
+    "flag": "lab.werkzeugkiste",
+    "invert": false
+   },
+   "normal": "cabinet_ajar_n.png"
+  },
+  {
+   "name": "window_lights",
+   "image": "window_lights.png",
+   "pos": [
+    318,
+    12
+   ],
+   "z": -7,
+   "unshaded": true
+  },
+  {
+   "name": "jar_glow",
+   "image": "jar_glow.png",
+   "pos": [
+    212,
+    35
+   ],
+   "z": -7,
+   "unshaded": true
+  },
+  {
+   "name": "monitor_screen",
+   "image": "monitor_screen.png",
+   "pos": [
+    367,
+    98
+   ],
+   "z": -7,
+   "unshaded": true
+  },
+  {
+   "name": "fuse_warning",
+   "image": "fuse_warning.png",
+   "pos": [
+    448,
+    100
+   ],
+   "z": -6,
+   "unshaded": true,
+   "when": {
+    "flag": "lab.power",
+    "invert": true
+   }
+  },
+  {
+   "name": "power_lamps",
+   "image": "power_lamps.png",
+   "pos": [
+    365,
+    30
+   ],
+   "z": -6,
+   "unshaded": true,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  },
+  {
+   "name": "generator_on",
+   "image": "generator_on.png",
+   "pos": [
+    227,
+    81
+   ],
+   "z": -5,
+   "unshaded": true,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  },
+  {
+   "name": "generator_halo",
+   "image": "generator_halo.png",
+   "pos": [
+    284,
+    76
+   ],
+   "z": -4,
+   "blend": "add",
+   "unshaded": true,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  }
+ ],
+ "lights": [
+  {
+   "name": "lampe",
+   "pos": [
+    202,
+    18
+   ],
+   "color": "#ff9a3c",
+   "energy": 1.7,
+   "scale": 2.2,
+   "height": 55,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "lampe_boden",
+   "pos": [
+    205,
+    200
+   ],
+   "color": "#ff8a30",
+   "energy": 0.8,
+   "scale": 1.7,
+   "height": 30,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "mond",
+   "pos": [
+    334,
+    30
+   ],
+   "color": "#5a78d8",
+   "energy": 0.8,
+   "scale": 1.6,
+   "height": 70,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "mast",
+   "pos": [
+    332,
+    13
+   ],
+   "color": "#ff3a2a",
+   "energy": 0.6,
+   "scale": 0.25,
+   "height": 10,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "monitor",
+   "pos": [
+    386,
+    112
+   ],
+   "color": "#3ae0c8",
+   "energy": 0.9,
+   "scale": 0.9,
+   "height": 25,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "glas",
+   "pos": [
+    215,
+    38
+   ],
+   "color": "#60ff80",
+   "energy": 0.5,
+   "scale": 0.4,
+   "height": 12,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "warnung",
+   "pos": [
+    450,
+    102
+   ],
+   "color": "#ff3020",
+   "energy": 0.9,
+   "scale": 0.6,
+   "height": 15,
+   "flicker": "blink",
+   "shadow": false,
+   "when": {
+    "flag": "lab.power",
+    "invert": true
+   }
+  },
+  {
+   "name": "sicherung_ok",
+   "pos": [
+    456,
+    98
+   ],
+   "color": "#50ff70",
+   "energy": 0.8,
+   "scale": 0.7,
+   "height": 20,
+   "flicker": "steady",
+   "shadow": false,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  },
+  {
+   "name": "generator",
+   "pos": [
+    312,
+    105
+   ],
+   "color": "#38d8ff",
+   "energy": 1.6,
+   "scale": 2.4,
+   "height": 45,
+   "flicker": "pulse",
+   "shadow": false,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  },
+  {
+   "name": "emitter",
+   "pos": [
+    340,
+    103
+   ],
+   "color": "#9af0ff",
+   "energy": 0.7,
+   "scale": 0.6,
+   "height": 20,
+   "flicker": "neon",
+   "shadow": false,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  }
+ ],
+ "particles": [
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    168,
+    24,
+    76,
+    190
+   ],
+   "color": "#ffd8a0",
+   "amount": 22,
+   "z": 5
+  },
+  {
+   "name": "staub_mond",
+   "preset": "dust",
+   "rect": [
+    300,
+    60,
+    60,
+    150
+   ],
+   "color": "#a0b8ff",
+   "amount": 10,
+   "z": 5
+  },
+  {
+   "name": "funken",
+   "preset": "sparks",
+   "rect": [
+    450,
+    104,
+    6,
+    4
+   ],
+   "color": "#ffb060",
+   "amount": 8,
+   "z": 6,
+   "when": {
+    "flag": "lab.power",
+    "invert": true
+   }
+  },
+  {
+   "name": "feld",
+   "preset": "dust",
+   "rect": [
+    270,
+    70,
+    90,
+    150
+   ],
+   "color": "#80f0ff",
+   "amount": 26,
+   "z": 6,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  }
+ ],
+ "effects": [
+  {
+   "name": "lichtkegel",
+   "shader": "light_shaft",
+   "rect": [
+    146,
+    16,
+    116,
+    236
+   ],
+   "polygon": [
+    [
+     184.0,
+     16.0
+    ],
+    [
+     222.0,
+     16.0
+    ],
+    [
+     262.0,
+     252.0
+    ],
+    [
+     146.0,
+     252.0
+    ]
+   ],
+   "params": {
+    "tint": "#ff9440",
+    "strength": 0.17,
+    "angle": 0.0,
+    "speed": 0.15
+   },
+   "z": 4
+  },
+  {
+   "name": "mondlicht",
+   "shader": "light_shaft",
+   "rect": [
+    250,
+    56,
+    104,
+    194
+   ],
+   "polygon": [
+    [
+     314.0,
+     56.0
+    ],
+    [
+     354.0,
+     56.0
+    ],
+    [
+     330.0,
+     250.0
+    ],
+    [
+     250.0,
+     250.0
+    ]
+   ],
+   "params": {
+    "tint": "#6080e0",
+    "strength": 0.08,
+    "angle": 0.3,
+    "speed": 0.1
+   },
+   "z": 4
+  },
+  {
+   "name": "bodennebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    205,
+    480,
+    65
+   ],
+   "params": {
+    "tint": "#3a4888",
+    "strength": 0.16,
+    "speed": 0.04
+   },
+   "z": 4
+  },
+  {
+   "name": "feldflimmern",
+   "shader": "heat_haze",
+   "rect": [
+    262,
+    60,
+    110,
+    170
+   ],
+   "params": {
+    "strength": 0.003
+   },
+   "z": 3,
+   "when": {
+    "flag": "lab.power",
+    "invert": false
+   }
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "fenster",
+   "polygon": [
+    [
+     312.0,
+     2.0
+    ],
+    [
+     357.0,
+     2.0
+    ],
+    [
+     357.0,
+     59.0
+    ],
+    [
+     312.0,
+     59.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "whiteboard",
+   "polygon": [
+    [
+     234.0,
+     4.0
+    ],
+    [
+     301.0,
+     4.0
+    ],
+    [
+     301.0,
+     45.0
+    ],
+    [
+     234.0,
+     45.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "uhr",
+   "polygon": [
+    [
+     175.0,
+     27.0
+    ],
+    [
+     173.5,
+     32.5
+    ],
+    [
+     169.5,
+     36.5
+    ],
+    [
+     164.0,
+     38.0
+    ],
+    [
+     158.5,
+     36.5
+    ],
+    [
+     154.5,
+     32.5
+    ],
+    [
+     153.0,
+     27.0
+    ],
+    [
+     154.5,
+     21.5
+    ],
+    [
+     158.5,
+     17.5
+    ],
+    [
+     164.0,
+     16.0
+    ],
+    [
+     169.5,
+     17.5
+    ],
+    [
+     173.5,
+     21.5
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "regal",
+   "polygon": [
+    [
+     152.0,
+     30.0
+    ],
+    [
+     230.0,
+     30.0
+    ],
+    [
+     232.0,
+     57.0
+    ],
+    [
+     152.0,
+     57.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "monitor",
+   "polygon": [
+    [
+     364.0,
+     95.0
+    ],
+    [
+     410.0,
+     95.0
+    ],
+    [
+     410.0,
+     129.0
+    ],
+    [
+     364.0,
+     129.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "notiz",
+   "polygon": [
+    [
+     372.0,
+     133.0
+    ],
+    [
+     390.0,
+     133.0
+    ],
+    [
+     390.0,
+     152.0
+    ],
+    [
+     372.0,
+     152.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "kaffee",
+   "polygon": [
+    [
+     232.0,
+     209.0
+    ],
+    [
+     248.0,
+     209.0
+    ],
+    [
+     248.0,
+     224.0
+    ],
+    [
+     232.0,
+     224.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "werkzeugkiste",
+   "polygon": [
+    [
+     32.0,
+     140.0
+    ],
+    [
+     146.0,
+     150.0
+    ],
+    [
+     146.0,
+     214.0
+    ],
+    [
+     120.0,
+     232.0
+    ],
+    [
+     34.0,
+     232.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "sicherungskasten",
+   "polygon": [
+    [
+     440.0,
+     58.0
+    ],
+    [
+     480.0,
+     58.0
+    ],
+    [
+     480.0,
+     205.0
+    ],
+    [
+     440.0,
+     205.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "maschine",
+   "polygon": [
+    [
+     222.0,
+     76.0
+    ],
+    [
+     296.0,
+     44.0
+    ],
+    [
+     310.0,
+     34.0
+    ],
+    [
+     330.0,
+     82.0
+    ],
+    [
+     362.0,
+     92.0
+    ],
+    [
+     362.0,
+     128.0
+    ],
+    [
+     382.0,
+     222.0
+    ],
+    [
+     346.0,
+     258.0
+    ],
+    [
+     276.0,
+     258.0
+    ],
+    [
+     250.0,
+     228.0
+    ],
+    [
+     222.0,
+     230.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

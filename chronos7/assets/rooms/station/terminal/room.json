@@ -1,0 +1,304 @@
+{
+ "format": 1,
+ "scene_id": "station.terminal",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#3a4068",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "screens",
+   "image": "screens.png",
+   "pos": [
+    85,
+    40
+   ],
+   "z": -6,
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "crt",
+   "pos": [
+    104,
+    60
+   ],
+   "color": "#40ff90",
+   "energy": 0.9,
+   "scale": 1.0,
+   "height": 25,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "display",
+   "pos": [
+    169,
+    90
+   ],
+   "color": "#40e0dc",
+   "energy": 0.9,
+   "scale": 1.0,
+   "height": 20,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "ok",
+   "pos": [
+    180,
+    143
+   ],
+   "color": "#50ff70",
+   "energy": 0.6,
+   "scale": 0.5,
+   "height": 15,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "status",
+   "pos": [
+    237,
+    128
+   ],
+   "color": "#ff3020",
+   "energy": 0.6,
+   "scale": 0.5,
+   "height": 15,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "raum",
+   "pos": [
+    380,
+    40
+   ],
+   "color": "#6070d0",
+   "energy": 0.5,
+   "scale": 2.5,
+   "height": 60,
+   "flicker": "steady",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    0,
+    0,
+    480,
+    240
+   ],
+   "color": "#a0c0ff",
+   "amount": 18,
+   "z": 5
+  }
+ ],
+ "effects": [],
+ "markers": {},
+ "readouts": [
+  {
+   "name": "digit_1",
+   "value": "station.code",
+   "at_hotspot": "ziffer1",
+   "index": 0,
+   "size": [
+    16,
+    15
+   ],
+   "color": "#4ae0dc",
+   "background": "#061418",
+   "z": 9
+  },
+  {
+   "name": "digit_2",
+   "value": "station.code",
+   "at_hotspot": "ziffer2",
+   "index": 1,
+   "size": [
+    16,
+    15
+   ],
+   "color": "#4ae0dc",
+   "background": "#061418",
+   "z": 9
+  },
+  {
+   "name": "digit_3",
+   "value": "station.code",
+   "at_hotspot": "ziffer3",
+   "index": 2,
+   "size": [
+    16,
+    15
+   ],
+   "color": "#4ae0dc",
+   "background": "#061418",
+   "z": 9
+  },
+  {
+   "name": "digit_4",
+   "value": "station.code",
+   "at_hotspot": "ziffer4",
+   "index": 3,
+   "size": [
+    16,
+    15
+   ],
+   "color": "#4ae0dc",
+   "background": "#061418",
+   "z": 9
+  }
+ ],
+ "hotspots": [
+  {
+   "id": "ziffer1",
+   "polygon": [
+    [
+     131.0,
+     82.0
+    ],
+    [
+     149.0,
+     82.0
+    ],
+    [
+     149.0,
+     99.0
+    ],
+    [
+     131.0,
+     99.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziffer2",
+   "polygon": [
+    [
+     150.0,
+     82.0
+    ],
+    [
+     168.0,
+     82.0
+    ],
+    [
+     168.0,
+     99.0
+    ],
+    [
+     150.0,
+     99.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziffer3",
+   "polygon": [
+    [
+     169.0,
+     82.0
+    ],
+    [
+     187.0,
+     82.0
+    ],
+    [
+     187.0,
+     99.0
+    ],
+    [
+     169.0,
+     99.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziffer4",
+   "polygon": [
+    [
+     188.0,
+     82.0
+    ],
+    [
+     206.0,
+     82.0
+    ],
+    [
+     206.0,
+     99.0
+    ],
+    [
+     188.0,
+     99.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ok",
+   "polygon": [
+    [
+     144.0,
+     118.0
+    ],
+    [
+     200.0,
+     118.0
+    ],
+    [
+     200.0,
+     152.0
+    ],
+    [
+     144.0,
+     152.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "zurueck",
+   "polygon": [
+    [
+     100.0,
+     244.0
+    ],
+    [
+     380.0,
+     244.0
+    ],
+    [
+     380.0,
+     270.0
+    ],
+    [
+     100.0,
+     270.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

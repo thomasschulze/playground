@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://l06nnbbh4bpj"
+path="res://.godot/imported/chronos_outline.fnt-ec7319933db3a913d9c186bb5af084b3.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/chronos_outline.fnt"
+dest_files=["res://.godot/imported/chronos_outline.fnt-ec7319933db3a913d9c186bb5af084b3.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://ofkuaf4sty03"
+path="res://.godot/imported/chronos_text.fnt-4ba1e6a260dcbc37f014148a47b48684.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/chronos_text.fnt"
+dest_files=["res://.godot/imported/chronos_text.fnt-4ba1e6a260dcbc37f014148a47b48684.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

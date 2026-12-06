@@ -1,0 +1,397 @@
+{
+ "format": 1,
+ "scene_id": "station.reaktor",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#34305c",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "kern_plasma",
+   "image": "kern_plasma.png",
+   "pos": [
+    99,
+    0
+   ],
+   "z": -6,
+   "unshaded": true
+  },
+  {
+   "name": "kern_halo",
+   "image": "kern_halo.png",
+   "pos": [
+    86,
+    9
+   ],
+   "z": -5,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "warnschild",
+   "image": "warnschild.png",
+   "pos": [
+    397,
+    11
+   ],
+   "z": -6,
+   "unshaded": true
+  },
+  {
+   "name": "anzeigen",
+   "image": "anzeigen.png",
+   "pos": [
+    402,
+    61
+   ],
+   "z": -6,
+   "unshaded": true
+  },
+  {
+   "name": "plasmazelle",
+   "image": "plasmazelle.png",
+   "pos": [
+    443,
+    111
+   ],
+   "z": -5,
+   "unshaded": true,
+   "when": {
+    "flag": "station.plasma",
+    "invert": true
+   }
+  },
+  {
+   "name": "strahlungsfeld",
+   "image": "strahlungsfeld.png",
+   "pos": [
+    433,
+    108
+   ],
+   "z": -4,
+   "blend": "add",
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "kern",
+   "pos": [
+    114,
+    55
+   ],
+   "color": "#ff40d0",
+   "energy": 2.0,
+   "scale": 3.0,
+   "height": 50,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "kern_cyan",
+   "pos": [
+    114,
+    90
+   ],
+   "color": "#40d8ff",
+   "energy": 0.9,
+   "scale": 1.6,
+   "height": 30,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "zelle",
+   "pos": [
+    448,
+    121
+   ],
+   "color": "#ff50e0",
+   "energy": 1.0,
+   "scale": 1.0,
+   "height": 20,
+   "flicker": "pulse",
+   "shadow": false,
+   "when": {
+    "flag": "station.plasma",
+    "invert": true
+   }
+  },
+  {
+   "name": "feld",
+   "pos": [
+    448,
+    121
+   ],
+   "color": "#8040ff",
+   "energy": 0.5,
+   "scale": 1.2,
+   "height": 30,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "warnung",
+   "pos": [
+    418,
+    26
+   ],
+   "color": "#ffa020",
+   "energy": 0.8,
+   "scale": 0.8,
+   "height": 20,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "boxen",
+   "pos": [
+    430,
+    66
+   ],
+   "color": "#ff40c0",
+   "energy": 0.5,
+   "scale": 1.0,
+   "height": 20,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "treppe",
+   "pos": [
+    360,
+    150
+   ],
+   "color": "#5060c0",
+   "energy": 0.4,
+   "scale": 2.0,
+   "height": 60,
+   "flicker": "steady",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "dampf",
+   "preset": "steam",
+   "rect": [
+    60,
+    104,
+    80,
+    8
+   ],
+   "color": "#e0b0ff",
+   "amount": 16,
+   "z": 5
+  },
+  {
+   "name": "dampf_rohr",
+   "preset": "steam",
+   "rect": [
+    270,
+    125,
+    40,
+    6
+   ],
+   "color": "#c0c0ff",
+   "amount": 10,
+   "z": 5
+  },
+  {
+   "name": "plasma",
+   "preset": "embers",
+   "rect": [
+    104,
+    10,
+    20,
+    90
+   ],
+   "color": "#ff80f0",
+   "amount": 14,
+   "z": 4
+  },
+  {
+   "name": "feld",
+   "preset": "dust",
+   "rect": [
+    426,
+    102,
+    44,
+    36
+   ],
+   "color": "#ff80ff",
+   "amount": 14,
+   "z": 5
+  },
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    0,
+    0,
+    480,
+    230
+   ],
+   "color": "#c0a0ff",
+   "amount": 20,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "flimmern",
+   "shader": "heat_haze",
+   "rect": [
+    424,
+    100,
+    50,
+    42
+   ],
+   "params": {
+    "strength": 0.004
+   },
+   "z": 3
+  },
+  {
+   "name": "kernflimmern",
+   "shader": "heat_haze",
+   "rect": [
+    96,
+    0,
+    36,
+    112
+   ],
+   "params": {
+    "strength": 0.003
+   },
+   "z": 3
+  },
+  {
+   "name": "nebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    160,
+    480,
+    110
+   ],
+   "params": {
+    "tint": "#5a2a8a",
+    "strength": 0.2,
+    "speed": 0.05
+   },
+   "z": 4
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "kern",
+   "polygon": [
+    [
+     96.0,
+     0.0
+    ],
+    [
+     132.0,
+     0.0
+    ],
+    [
+     134.0,
+     112.0
+    ],
+    [
+     150.0,
+     150.0
+    ],
+    [
+     60.0,
+     150.0
+    ],
+    [
+     94.0,
+     112.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "warnschild",
+   "polygon": [
+    [
+     396.0,
+     10.0
+    ],
+    [
+     440.0,
+     10.0
+    ],
+    [
+     440.0,
+     46.0
+    ],
+    [
+     396.0,
+     46.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "zelle",
+   "polygon": [
+    [
+     424.0,
+     100.0
+    ],
+    [
+     472.0,
+     100.0
+    ],
+    [
+     472.0,
+     140.0
+    ],
+    [
+     424.0,
+     140.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "hinaus",
+   "polygon": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     46.0,
+     0.0
+    ],
+    [
+     46.0,
+     215.0
+    ],
+    [
+     0.0,
+     215.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

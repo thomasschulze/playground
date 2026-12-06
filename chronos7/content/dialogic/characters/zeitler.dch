@@ -1,0 +1,15 @@
+{
+"@path": "res://addons/dialogic/Resources/character.gd",
+"@subpath": NodePath(""),
+&"_translation_id": "",
+&"color": Color(1, 0.7764706, 0.3529412, 1),
+&"custom_info": {},
+&"default_portrait": "",
+&"description": "Erfinderin von CHRONOS-7.",
+&"display_name": "Prof. Zeitler",
+&"mirror": false,
+&"nicknames": [],
+&"offset": Vector2(0, 0),
+&"portraits": {},
+&"scale": 1.0
+}

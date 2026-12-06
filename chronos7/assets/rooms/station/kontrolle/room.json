@@ -1,0 +1,452 @@
+{
+ "format": 1,
+ "scene_id": "station.kontrolle",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#383e68",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "screens",
+   "image": "screens.png",
+   "pos": [
+    193,
+    4
+   ],
+   "z": -7,
+   "unshaded": true
+  },
+  {
+   "name": "automat_an",
+   "image": "automat_an.png",
+   "pos": [
+    100,
+    26
+   ],
+   "z": -6,
+   "unshaded": true,
+   "when": {
+    "flag": "station.zelle",
+    "invert": true
+   }
+  },
+  {
+   "name": "automat_offen",
+   "image": "automat_offen.png",
+   "pos": [
+    119,
+    65
+   ],
+   "z": -6,
+   "when": {
+    "flag": "station.zelle",
+    "invert": false
+   },
+   "normal": "automat_offen_n.png"
+  },
+  {
+   "name": "tuer_rot",
+   "image": "tuer_rot.png",
+   "pos": [
+    427,
+    11
+   ],
+   "z": -6,
+   "unshaded": true,
+   "when": {
+    "flag": "station.offen",
+    "invert": true
+   }
+  },
+  {
+   "name": "tuer_offen",
+   "image": "tuer_offen.png",
+   "pos": [
+    385,
+    11
+   ],
+   "z": -6,
+   "unshaded": true,
+   "when": {
+    "flag": "station.offen",
+    "invert": false
+   }
+  }
+ ],
+ "lights": [
+  {
+   "name": "monitore",
+   "pos": [
+    280,
+    14
+   ],
+   "color": "#40d0e0",
+   "energy": 1.0,
+   "scale": 1.6,
+   "height": 40,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "konsole",
+   "pos": [
+    262,
+    102
+   ],
+   "color": "#40e0a0",
+   "energy": 0.8,
+   "scale": 2.2,
+   "height": 30,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "kaffee",
+   "pos": [
+    108,
+    52
+   ],
+   "color": "#ffa850",
+   "energy": 0.8,
+   "scale": 0.9,
+   "height": 20,
+   "flicker": "steady",
+   "shadow": false,
+   "when": {
+    "flag": "station.zelle",
+    "invert": true
+   }
+  },
+  {
+   "name": "tuer_warn",
+   "pos": [
+    430,
+    13
+   ],
+   "color": "#ff3020",
+   "energy": 0.8,
+   "scale": 0.6,
+   "height": 15,
+   "flicker": "blink",
+   "shadow": false,
+   "when": {
+    "flag": "station.offen",
+    "invert": true
+   }
+  },
+  {
+   "name": "reaktorlicht",
+   "pos": [
+    430,
+    56
+   ],
+   "color": "#ff40d0",
+   "energy": 1.8,
+   "scale": 2.4,
+   "height": 40,
+   "flicker": "pulse",
+   "shadow": false,
+   "when": {
+    "flag": "station.offen",
+    "invert": false
+   }
+  },
+  {
+   "name": "terminal",
+   "pos": [
+    378,
+    44
+   ],
+   "color": "#40d8ff",
+   "energy": 0.6,
+   "scale": 0.6,
+   "height": 15,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "uhr",
+   "pos": [
+    50,
+    28
+   ],
+   "color": "#8080ff",
+   "energy": 0.3,
+   "scale": 0.8,
+   "height": 20,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "funken",
+   "pos": [
+    64,
+    76
+   ],
+   "color": "#ffb060",
+   "energy": 0.6,
+   "scale": 0.5,
+   "height": 15,
+   "flicker": "storm",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "funken",
+   "preset": "sparks",
+   "rect": [
+    60,
+    74,
+    8,
+    4
+   ],
+   "color": "#ffc070",
+   "amount": 10,
+   "z": 6
+  },
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    0,
+    0,
+    480,
+    240
+   ],
+   "color": "#a0c0ff",
+   "amount": 24,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "bodennebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    180,
+    480,
+    90
+   ],
+   "params": {
+    "tint": "#2c3a80",
+    "strength": 0.16,
+    "speed": 0.03
+   },
+   "z": 4
+  },
+  {
+   "name": "reaktorschein",
+   "shader": "light_shaft",
+   "rect": [
+    330,
+    82,
+    190,
+    188
+   ],
+   "polygon": [
+    [
+     393.0,
+     82.0
+    ],
+    [
+     467.0,
+     82.0
+    ],
+    [
+     520.0,
+     270.0
+    ],
+    [
+     330.0,
+     270.0
+    ]
+   ],
+   "params": {
+    "tint": "#ff40c0",
+    "strength": 0.12,
+    "angle": 0.0,
+    "speed": 0.3
+   },
+   "z": 4,
+   "when": {
+    "flag": "station.offen",
+    "invert": false
+   }
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "monitor",
+   "polygon": [
+    [
+     236.0,
+     2.0
+    ],
+    [
+     322.0,
+     2.0
+    ],
+    [
+     322.0,
+     26.0
+    ],
+    [
+     236.0,
+     26.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "konsole",
+   "polygon": [
+    [
+     160.0,
+     80.0
+    ],
+    [
+     392.0,
+     80.0
+    ],
+    [
+     392.0,
+     118.0
+    ],
+    [
+     340.0,
+     128.0
+    ],
+    [
+     160.0,
+     128.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "automat",
+   "polygon": [
+    [
+     93.0,
+     22.0
+    ],
+    [
+     139.0,
+     22.0
+    ],
+    [
+     139.0,
+     78.0
+    ],
+    [
+     93.0,
+     78.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "reaktortuer",
+   "polygon": [
+    [
+     390.0,
+     24.0
+    ],
+    [
+     470.0,
+     24.0
+    ],
+    [
+     470.0,
+     84.0
+    ],
+    [
+     390.0,
+     84.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "terminal",
+   "polygon": [
+    [
+     356.0,
+     28.0
+    ],
+    [
+     388.0,
+     28.0
+    ],
+    [
+     388.0,
+     78.0
+    ],
+    [
+     356.0,
+     78.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "notiz",
+   "polygon": [
+    [
+     353.0,
+     95.0
+    ],
+    [
+     369.0,
+     95.0
+    ],
+    [
+     369.0,
+     110.0
+    ],
+    [
+     353.0,
+     110.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "rechts",
+   "polygon": [
+    [
+     454.0,
+     92.0
+    ],
+    [
+     480.0,
+     88.0
+    ],
+    [
+     480.0,
+     200.0
+    ],
+    [
+     454.0,
+     200.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}
