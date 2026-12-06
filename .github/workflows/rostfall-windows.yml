@@ -1,0 +1,101 @@
+name: ROSTFALL Windows-Build
+
+# Baut nach jedem Push auf main, der rostfall/ betrifft, die Windows-Version und veröffentlicht sie als
+#   - Workflow-Artefakt (Actions → Lauf → Artifacts) und
+#   - Release „windows-latest“ (immer die neueste Version unter Releases):
+#     https://github.com/<besitzer>/<repo>/releases/download/windows-latest/ROSTFALL-windows.zip
+on:
+  push:
+    branches: [main, claude/magical-knuth-auvpct]
+    paths:
+      - "rostfall/**"
+      - ".github/workflows/rostfall-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rostfall-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.5.1"
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot und Windows-Export-Template zwischenspeichern
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-windows-v1
+
+      - name: Godot und Export-Template laden
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSLO "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -o -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          curl -fsSLO "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -o -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" templates/windows_release_x86_64.exe templates/version.txt -d templates
+          rm -f ./*.zip ./*.tpz
+
+      - name: Export-Template installieren
+        run: |
+          set -euo pipefail
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dir"
+          cp ~/godot-cache/templates/* "$dir/"
+          sudo ln -sf ~/godot-cache/godot /usr/local/bin/godot
+          godot --version
+
+      - name: Projekt importieren
+        run: godot --headless --path rostfall --import
+
+      - name: Windows exportieren
+        run: |
+          set -euo pipefail
+          mkdir -p rostfall/build/windows
+          godot --headless --path rostfall --export-release Windows build/windows/rostfall.exe
+          ls -l rostfall/build/windows
+          test -s rostfall/build/windows/rostfall.exe
+
+      - name: Zip erstellen
+        run: |
+          set -euo pipefail
+          cd rostfall/build/windows
+          mv rostfall.exe ROSTFALL.exe
+          zip -9 ROSTFALL-windows.zip ROSTFALL.exe
+          ls -l ROSTFALL-windows.zip
+
+      - name: Als Workflow-Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROSTFALL-windows
+          path: rostfall/build/windows/ROSTFALL-windows.zip
+          if-no-files-found: error
+
+      - name: Release „windows-latest“ aktualisieren
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Automatischer Windows-Build von Commit ${GITHUB_SHA::7} ($(date -u +'%Y-%m-%d %H:%M UTC')). ZIP entpacken und ROSTFALL.exe starten."
+          gh release delete windows-latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create windows-latest rostfall/build/windows/ROSTFALL-windows.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ROSTFALL – Windows (neuester Stand von main)" \
+            --notes "$notes" \
+            --prerelease
