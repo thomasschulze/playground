@@ -71,6 +71,15 @@ app ──► ui ──► gfx ──► data
   `tools/check_planets.sh` (braucht xvfb/OpenGL, nicht headless) vergleicht alle 7 Biome gegen `tests/golden/planets/*_64.png`: 100 % pixelgleich.
   Paletten (`palette.gd`) werden von `tools/golden/gen_palette.mjs` erzeugt. Test: `test_gfx` (Hilfen, Font-Maße, Paletten).
 
+- **Phase 6** (Audio): fertig. `node tools/bake/audio.mjs [--only=sfx|voice|music] [--verify]` bakt aus dem JS-DSP nach `assets/audio/`
+  (84 SFX-Dateien, 27 Chirps, 13 Musik-Tracks als Stems; OGG 5,2 MB gesamt, ≤ 6 MiB geprüft; Bake bitgleich, ~7,5 min). `manifest.json` hält
+  Pfad/SHA256/Pegel je Datei. `scripts/audio/`: `AudioService` (Node; Busse Master/Music/SFX/Voice mit Ducking), `SfxPlayer` (24 Stimmen),
+  `MusicPlayer` (Stems per `AudioStreamSynchronized`, Intensität blendet Drums/Lead), `VoiceAnnouncer` (deutsche Texte 1:1, TTS-Backend mit
+  Chirp-Fallback, Untertitel immer), `SoundDirector` (Port von `director.js`). Abweichungen: kein 4-Takt-Intro, feste Lead-Aufnahme je Track,
+  Master-Lautstärke nach dem Kompressor. Test: `test_audio`. Ungetestet: echte TTS-Stimme, `AudioStreamSynchronized` im Web-Build.
+- **Phase 8 (Teil)**: `export_presets.cfg` (Web ohne Threads, Linux, Windows; `include_filter="*.json"`), `tools/export_web.sh` (gzip+Base64-Shim, je Datei < 32 MiB;
+  aktuell .pck ≈ 12 MB), `tools/web_smoke.mjs` (Web-Build im headless Chromium, scheitert bei Konsolenfehlern).
+
 ## Offene Punkte
 
-- Phasen 6–8 siehe Plan (Audio, UI/App, Export).
+- Phase 7 (Szenen, Sidebar, App) und Rest von Phase 8 (Review, Abschluss-Doku) siehe Plan.
