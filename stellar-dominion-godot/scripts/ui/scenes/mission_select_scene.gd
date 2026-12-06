@@ -18,7 +18,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		var rect := Rect2i(60 + (i % 2) * 264, 70 + (i >> 1) * 46, 256, 40)
 		var b := add_button(rect, "", func() -> void: services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		b.enabled_when = func() -> bool: return progress.is_unlocked(id)
-		var planet := add_planet(String(m["biome"]), 28, { "seed": id * 13 })
+		var planet := add_planet(String(m["biome"]), 28, PlanetOptions.with_seed(id * 13))
 		_entries.append({ "mission": m, "button": b, "planet": planet })
 	field = UiTextField.new(Rect2i(250, 274, 90, 16), 6, "^[A-Z0-9]$", _redeem)
 	field.placeholder = "CODE"

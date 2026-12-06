@@ -14,11 +14,11 @@ func draw_shadow(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 
 func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 	var u := entity as Unit
-	var team_color := _ctx.color_of(u.owner)
+	var color_name := _ctx.color_name_of(u.owner)
 	var f := GfxMath.facing_index(u.facing, Const.VEHICLE_FACINGS)
 	var x := roundf(u.x * Const.TILE - origin.x)
 	var y := roundf(u.y * Const.TILE - origin.y - GfxMath.altitude_px(u.z))
-	_ctx.bank.vehicle(u.type, team_color, f, int(_ctx.time * 12.0) % 2, 0, _ctx.crystal_key).draw(canvas, Vector2(x, y))
+	_ctx.bank.vehicle(u.type, color_name, f, int(_ctx.time * 12.0) % 2, 0, _ctx.crystal_key).draw(canvas, Vector2(x, y))
 	if u.fire_flash > 0.0:
 		var l := float(UnitVisuals.unit_visual(u.type)["barrel"])
 		EffectsSystem.draw_muzzle(canvas, roundf(x + cos(u.facing) * l), roundf(y + sin(u.facing) * l), u.facing, 1)

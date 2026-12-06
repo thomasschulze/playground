@@ -27,7 +27,7 @@ func _init(sim: SimView, sprite_bank: SpriteBank, crystal: String) -> void:
 
 
 ## Teamfarbname (`"blue"`, `"red"` …) des Besitzers; Neutrale und Unbekannte zeigen Gelb.
-func color_of(owner: int) -> String:
+func color_name_of(owner: int) -> String:
 	if owner >= 0 and owner < world.players.size():
 		return world.players[owner].color
 	return "yellow"

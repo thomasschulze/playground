@@ -156,6 +156,17 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   der Befehls-Callable der UI ist `(Dictionary) -> bool` (der Rückgabewert wird weitergereicht, Quittierungsklänge hängen nicht davon ab).
 
   **Nacharbeit Runde 2** (nach 3b; kleine Befunde der zweiten Review-Runde, 236 Tests, Bilder unverändert): siehe „Offene Punkte“ – dort steht, was behoben und was bewusst offen ist.
+  **Nacharbeit Paket 4** (API-Design, bildgleich zu vorher, 248 Tests; Sim unberührt):
+  *Enums statt Tags*: `UiCursors.Kind` ist ein echtes `enum` (`UiCursors.atlas_key(kind)` liefert den Atlas-Schlüssel; `CameraScroller.has_edge_cursor()` statt leerem Namen), `ContextOrder.Ack { NONE, MOVE, ATTACK }`,
+  `PauseMenu.Page` (`show_menu`/`open_menu(start_page)`), `Layout.Column` für `grid_column`, `MessageLog` nur mit `Protocol.MessageKind.*` (`INFO`/`VOICE` dort ergänzt, die Sim sendet sie nie).
+  *Datensätze*: `MinimapLayout` (origin, size, scale) statt Dictionary, `Minimap.to_tile`/`WorldViewPort.radar_tile` liefern `Vector2` und `NO_TILE` (`WorldViewPort.has_tile`), `ChoiceOption` (UiChoice), `SliderSpec` (OptionsPanel),
+  `MessageEntry` (text, kind, time_left, lines, `alpha()`), `PlanetOptions` (`with_seed`, `Clouds`, `atmosphere`) statt Dictionary für `PlanetSprite.create`.
+  *Stille Rückfälle*: `PlanetSprite.create` warnt bei unbekanntem Biom; `SettingsPort`-Setter lassen bei ungültigem Wert den bisherigen stehen und warnen (`try_coerce` → `null` bei ungültig, `coerce` = Standard für das Laden und prüft den Schlüssel);
+  `MusicPlayer.play` meldet unbekannte Tracks einmal je Schlüssel (`unknown_keys()`); `UiPainter.color_named` meldet unbekannte Namen einmal (`push_error`) und liefert Magenta.
+  *Zweiphasen-Init*: `EffectsSystem(…, can_decal)` im Konstruktor, `AudioService.create()`, `SfxPlayer.create(manifest, bus, clock)`, `MusicPlayer.create(manifest, bus)`; `play`/`apply_settings` ohne Aufbau melden `push_error` statt abzustürzen.
+  *Widgets*: `is_enabled()`/`is_visible_now()` einzige Lesestellen (`set_enabled`/`set_visible`), `UiWidget.handle_key`, `WidgetVisualState` per `hovered()/held()/focused()` bzw. benannte Felder, `UiTextField` prüft `on_submit`, `WidgetGroup.hover/pressed/focus/time` nur lesbar (`set_focus`).
+  *Namen*: `color_name` (Parameter), `RenderContext.color_name_of`, `GfxPalette.team_color_of`; `DirectorSink.play_music/set_music_intensity`, `VoiceAnnouncer.enabled` (nur Eigenschaft), `MissionAudioPort.line_spoken`; `Selection.set_ids(Array[int])`,
+  `Array[String]` bei `SpriteAtlas.keys/missing_keys`, `SfxPlayer.unknown_names`, `VoiceAnnouncer.unknown_keys`; `Services.create(ports, TitleStart, Storage)`.
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
   `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
@@ -180,13 +191,11 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
   `GameScreenModel.shutdown()` stoppt die Musik bewusst nicht (der Titel würde bei Neustart/Nachbesprechung neu beginnen; die nächste Szene wählt ihre Musik selbst).
 - **Szenenparameter** laufen als Dictionary durch `SceneNavigator` (typisierte Klassen nur zum Bauen/Lesen), `storage_persistent` ist ein Schnappschuss beim Start.
 - **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
-- **Typisierung (Rest nach 3b)**: `PlanetSprite.create(…, opts)` nimmt weiter ein Dictionary (`seed/clouds/atmosphere`; Aufrufer in Tools/Tests, drei Schlüssel – kein Gewinn für den Aufwand);
-  `UnitVisuals` (`drawer`, `box` …) und die Zeilen des `MessageLog` bleiben Dictionaries (reine Datentabellen, Hotpath); `SpriteBank.vehicle/building` behalten ihre Positionsparameter
+- **Typisierung (Rest nach Paket 4)**: `UnitVisuals` (`drawer`, `box` …) bleibt ein Dictionary (reine Datentabelle, Hotpath); `SpriteBank.vehicle/building` behalten ihre Positionsparameter
   (viele Aufrufer in gfx, kein gemeinsamer Parameterträger ohne Allokation pro Sprite); `SidebarView` hat noch fünf Konstruktorparameter (Zeichner, Atlas, Cursor, Sidebar, Minimap – alle verschieden und nötig);
-  `Frames.draw_window` nimmt vier Ganzzahlen statt `Rect2i` (nur vier Aufrufer, unverändert gelassen); Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale (audio nicht angefasst).
+  `Frames.draw_window` nimmt vier Ganzzahlen statt `Rect2i` (nur vier Aufrufer, unverändert gelassen); Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale (der `MusicPlayer` meldet unbekannte jetzt einmal je Schlüssel).
 - **Aufteilung**: `GameController` bleibt der Verteiler für Zeigerereignisse, Hotkeys und Befehle (Modi, Kamera und Hotkey-Tabelle sind ausgelagert); `InputMapper` übersetzt weiter Tastatur, Maus und Touch
   in einer Klasse (Doppelklick und Gesten sind getrennt).
-- **Stiller Fehlschlag**: `MusicPlayer.play` liefert bei unbekanntem Track weiter nur `false` ohne Meldung; `SettingsPort`-Setter ersetzen ungültige Werte still durch den Standard; `PlanetSprite.create` fällt bei unbekanntem Biom auf „desert“ zurück.
 
 **2. Review-Runde (nach 3b)**: 0 kritisch in allen drei Berichten. Behoben: Architekturtest liest Code zeichenweise (`#` in Zeichenketten, Anführungszeichen in Kommentaren), `SimulationApi` ist in ui/app nur in `GameSession` (und app/dev) erlaubt,
 `GameScreenModel.world` ist `SimView`, `ModeContext` bekommt alles im Konstruktor, `WorldView.create` meldet fehlende Geländedateien per `push_error` + `null` (kein `assert`), `CampaignProgress.is_unlocked` ist für unbekannte Ids `false`, Literal im `SoundDirector`, Volumes-Kommentar.
@@ -194,9 +203,9 @@ Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
 - *Clean Architecture*: `GameScreenPorts` hält konkrete `UiPainter`/`PixelFont` (Port für Textmaße fehlt); in `sim` gibt es nicht überwachte Paketzyklen (map↔path, `SimWorld`↔`SimView.OWNER_ANY`) – `SIM_PACKAGES`-Matrix im Architekturtest fehlt; `SceneManager` prüft zusätzlich `SceneFactory.has_scene`.
 - *OO*: `BuildColumn.click_option` ist statisch am `GameController` (Befehls-Dictionaries an ~10 Stellen von Hand gebaut → `UiCommands`-Fabrik); `GameScreenModel` bündelt Aufbau, Lebenszyklus, Eingabebindung, Missionsende und Ereignisweiterleitung (Kandidaten `MissionEndTracker`, `GameEventRouter`, `HudState`);
   Sichtbarkeitsregel (Nebel) steht dreifach (`WorldView`, `Minimap`, `GameController`; Minimap prüft Gebäude an der Ecke statt Mitte → `SimView.can_see` nur mit Pixel-Vergleich); Typ-Klassifikation ohne Instanz (`def["move"] == "air"` …) an ~13 Stellen; `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
-  Rest-Dictionaries (`SimView.stats`, `AiProfile`, `Minimap.layout_for`); Sidebar-Tooltip schlägt Defs in der UI nach.
-- *API*: `PixelFont.draw` hat 8 Positionsparameter bei 89 Aufrufern (→ `TextStyle`); `UiCursors.Kind`, `ContextOrder.ack`, `PauseMenu.PAGE_*`, Meldungsarten sind noch String-Tags statt Enums; Farbnamen (`team_color: String`, `color_named`) uneinheitlich benannt;
-  `Minimap.layout_for`/`UiChoice.options`/`OptionsPanel`-Slider als Dictionaries, `to_tile`/`radar_tile` liefern `Variant`; zweiphasige Initialisierung in `AudioService`/`SfxPlayer`/`MusicPlayer`/`EffectsSystem.can_decal`; kleinere Namens- und Typlücken (`Selection.set_ids`, `Array` statt `Array[String]`, `x, y` neben `Vector2`).
+  Rest-Dictionaries (`SimView.stats`, `AiProfile`); Sidebar-Tooltip schlägt Defs in der UI nach.
+- *API*: `PixelFont.draw` hat 8 Positionsparameter bei 89 Aufrufern (→ `TextStyle`); `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
+  `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
 
 Betrieb:
 - Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), echte Sprachausgabe (keine deutsche Stimme headless), `AudioStreamSynchronized`/`HardLimiter` im Web-Build.

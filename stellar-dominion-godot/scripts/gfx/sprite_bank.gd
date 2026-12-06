@@ -3,7 +3,7 @@ extends RefCounted
 ## Zugriff auf die gebackenen Sprites mit derselben Aufrufform wie die JS-`SpriteBank`
 ## (Schlüsselschema: tools/bake/sprites_page.js). Alle Methoden liefern einen `AtlasFrame`; für einen unbekannten Schlüssel
 ## den Platzhalter des Atlas (siehe `SpriteAtlas.frame`).
-## `team_color` ist der Farbname eines Spielers (`"blue"`, `"red"` …, siehe `GfxPalette.TEAM_RAMPS`) und nicht zu verwechseln
+## `color_name` ist der Farbname eines Spielers (`"blue"`, `"red"` …, siehe `GfxPalette.TEAM_RAMPS`) und nicht zu verwechseln
 ## mit dem Bündnis (`PlayerState.team`); `crystal` ist die Kristallfarbe der Karte.
 
 ## Rauchton einer Wolke. `DUST` nimmt die Staubfarbe des Bioms (`set_biome`).
@@ -22,13 +22,13 @@ func _init() -> void:
 	fx = SpriteAtlas.load_atlas("fx")
 
 
-## Biom für die Staubfarbe (`smoke(r, "dust")`).
+## Biom für die Staubfarbe (`smoke(r, SmokeTone.DUST)`).
 func set_biome(biome: String) -> void:
 	_biome = biome
 
 
-func vehicle(type: String, team_color: String, facing: int, frame: int = 0, variant: int = 0, crystal: String = "cyan") -> AtlasFrame:
-	var key := "v/%s/%s/%d/%d/%d" % [type, team_color, facing, frame, variant]
+func vehicle(type: String, color_name: String, facing: int, frame: int = 0, variant: int = 0, crystal: String = "cyan") -> AtlasFrame:
+	var key := "v/%s/%s/%d/%d/%d" % [type, color_name, facing, frame, variant]
 	if variant > 0:
 		key += "/" + crystal
 	return units.frame(key)
@@ -47,26 +47,26 @@ func turret_lift(type: String) -> int:
 	return int((units.meta.get("turretLift", {}) as Dictionary).get(type, 0))
 
 
-func turret(type: String, team_color: String, facing: int) -> AtlasFrame:
-	return units.frame("t/%s/%s/%d" % [type, team_color, facing])
+func turret(type: String, color_name: String, facing: int) -> AtlasFrame:
+	return units.frame("t/%s/%s/%d" % [type, color_name, facing])
 
 
-func infantry(type: String, team_color: String, dir: int, frame: int) -> AtlasFrame:
-	return units.frame("i/%s/%s/%d/%d" % [type, team_color, dir, frame])
+func infantry(type: String, color_name: String, dir: int, frame: int) -> AtlasFrame:
+	return units.frame("i/%s/%s/%d/%d" % [type, color_name, dir, frame])
 
 
-func building(type: String, team_color: String, damaged: bool = false, powered: bool = true, crystal: String = "cyan") -> AtlasFrame:
-	return buildings.frame("b/%s/%s/%d/%d/%s" % [type, team_color, 1 if damaged else 0, 1 if powered else 0, crystal])
+func building(type: String, color_name: String, damaged: bool = false, powered: bool = true, crystal: String = "cyan") -> AtlasFrame:
+	return buildings.frame("b/%s/%s/%d/%d/%s" % [type, color_name, 1 if damaged else 0, 1 if powered else 0, crystal])
 
 
 ## Drehende Gebäudeteile: turret, rturret, radar, citadel.
-func head(type: String, team_color: String, facing: int) -> AtlasFrame:
-	return buildings.frame("h/%s/%s/%d" % [type, team_color, facing])
+func head(type: String, color_name: String, facing: int) -> AtlasFrame:
+	return buildings.frame("h/%s/%s/%d" % [type, color_name, facing])
 
 
 ## Mauer; `mask`: Nachbarn gleicher Besitzer als Bits, 1 = N, 2 = O, 4 = S, 8 = W (wie im JS).
-func wall(team_color: String, mask: int, damaged: bool = false) -> AtlasFrame:
-	return buildings.frame("w/%s/%d/%d" % [team_color, mask, 1 if damaged else 0])
+func wall(color_name: String, mask: int, damaged: bool = false) -> AtlasFrame:
+	return buildings.frame("w/%s/%d/%d" % [color_name, mask, 1 if damaged else 0])
 
 
 func crystal(key: String, level: int, variant: int) -> AtlasFrame:

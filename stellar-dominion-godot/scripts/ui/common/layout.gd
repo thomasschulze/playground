@@ -31,7 +31,11 @@ const FOOTER_H := 20
 const EDGE_SCROLL_MARGIN := 4
 
 
-## Lage der Bau-Spalte `i` (0 = Gebäude, 1 = Einheiten).
-static func grid_column(i: int) -> GridColumnRect:
-	var bounds := Rect2i(GRID_X + i * (GRID_COL_W + GRID_GAP), GRID_Y, GRID_COL_W, GRID_ROWS * GRID_ROW_H)
+## Spalten des Bau-Rasters.
+enum Column { STRUCTURES, UNITS }
+
+
+## Lage der Bau-Spalte `column`.
+static func grid_column(column: Column) -> GridColumnRect:
+	var bounds := Rect2i(GRID_X + int(column) * (GRID_COL_W + GRID_GAP), GRID_Y, GRID_COL_W, GRID_ROWS * GRID_ROW_H)
 	return GridColumnRect.new(bounds, GRID_ROW_H, GRID_ROWS)

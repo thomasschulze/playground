@@ -84,30 +84,29 @@ func _init(backends: Array[VoiceBackend], now: Callable, volume: Callable = Call
 
 
 ## Schlüssel, die angefragt wurden, aber nicht in `LINES` stehen (je einmal; für Tests und Diagnose).
-func unknown_keys() -> Array:
-	return _warned_keys.keys()
+func unknown_keys() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_warned_keys.keys())
+	return out
 
 
 static func keys() -> PackedStringArray:
 	return PackedStringArray(LINES.keys())
 
 
+## Ob gesprochen wird; beim Ausschalten werden wartende und laufende Ansagen verworfen. (Untertitel gibt es immer.)
 var enabled: bool:
 	get:
 		return _enabled
 	set(value):
-		set_enabled(value)
+		_enabled = value
+		if not _enabled:
+			_pending = {}
+			_interrupt()
 
 var speaking: bool:
 	get:
 		return not _current.is_empty()
-
-
-func set_enabled(value: bool) -> void:
-	_enabled = value
-	if not _enabled:
-		_pending = {}
-		_interrupt()
 
 
 ## Wurde die Zeile angenommen und wird (jetzt oder gleich) gesprochen?

@@ -74,7 +74,7 @@ func _shot_planet() -> void:
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	var planet := PlanetSprite.create(biome, 64, { "seed": 13 })
+	var planet := PlanetSprite.create(biome, 64, PlanetOptions.with_seed(13))
 	planet.position = Vector2(span / 2, span / 2)
 	planet.rotation_angle = 0.7
 	vp.add_child(planet)

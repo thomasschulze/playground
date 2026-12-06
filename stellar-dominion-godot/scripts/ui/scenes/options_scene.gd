@@ -7,7 +7,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, params)
 	OptionsPanel.add_widgets(ui, services.settings, Rect2i(190, 86, 260, 0))
 	add_back_button(270, 262)
-	ui.focus = ui.first_visible()
+	ui.set_focus(ui.first_visible())
 
 
 func _paint_background(canvas: CanvasItem) -> void:

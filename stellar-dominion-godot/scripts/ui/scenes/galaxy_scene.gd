@@ -39,7 +39,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		var g: Dictionary = m["galaxy"]
 		var node := MapNode.new(m, GfxMath.js_round(40.0 + float(g["x"]) * 560.0), GfxMath.js_round(MAP_TOP + 36.0 + float(g["y"]) * 240.0),
 				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
-		node.planet = add_planet(String(m["biome"]), node.size, { "seed": int(m["id"]) * 13 })
+		node.planet = add_planet(String(m["biome"]), node.size, PlanetOptions.with_seed(int(m["id"]) * 13))
 		nodes.append(node)
 	selected = _node_for(services.progress.next_mission_id())
 	if selected == null:
@@ -226,5 +226,5 @@ func on_unhandled_event(ev: UiInputEvent) -> bool:
 	return false
 
 
-func cursor() -> StringName:
+func cursor() -> UiCursors.Kind:
 	return UiCursors.Kind.SELECT if hover != null and _is_unlocked(hover) else UiCursors.Kind.DEFAULT

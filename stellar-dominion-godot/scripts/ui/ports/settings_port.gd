@@ -110,12 +110,16 @@ func get_value(key: String) -> Variant:
 	return _values[key]
 
 
-## Setzt einen Wert (geprüft gegen das Schema); meldet `changed` nur bei echter Änderung.
+## Setzt einen Wert (geprüft gegen das Schema); meldet `changed` nur bei echter Änderung. Zahlen außerhalb des Bereichs
+## werden geklemmt; ein ungültiger Wert (falscher Typ, nicht erlaubt) meldet `push_warning` und lässt den bisherigen Wert stehen.
 func set_value(key: String, value: Variant) -> void:
 	if not SCHEMA.has(key):
 		push_error("Unbekannte Einstellung: %s" % key)
 		return
-	var coerced: Variant = coerce(key, value)
+	var coerced: Variant = try_coerce(key, value)
+	if coerced == null:
+		push_warning("Einstellung %s: ungültiger Wert %s wird ignoriert (bleibt %s)" % [key, str(value), str(_values[key])])
+		return
 	if _values[key] == coerced:
 		return
 	_values[key] = coerced
@@ -139,26 +143,37 @@ func step_game_speed(direction: int) -> float:
 	return game_speed
 
 
-## Zwingt einen Wert in den Typ des Standardwerts und in den erlaubten Bereich; ungültige Eingaben ergeben den Standardwert.
-static func coerce(key: String, value: Variant) -> Variant:
+## Zwingt einen Wert in den Typ des Standardwerts und in den erlaubten Bereich. Ungültige Eingaben (falscher Typ, nicht
+## erlaubter Wert) ergeben `null`; Zahlen außerhalb von min/max werden geklemmt. Ein unbekannter Schlüssel ist ein Programmierfehler.
+static func try_coerce(key: String, value: Variant) -> Variant:
+	if not SCHEMA.has(key):
+		push_error("Unbekannte Einstellung: %s" % key)
+		return null
 	var spec: Dictionary = SCHEMA[key]
-	var fallback: Variant = spec["default"]
 	var allowed: Array = spec.get("allowed", [])
-	match typeof(fallback):
+	match typeof(spec["default"]):
 		TYPE_BOOL:
-			return value if typeof(value) == TYPE_BOOL else fallback
+			return value if typeof(value) == TYPE_BOOL else null
 		TYPE_FLOAT:
 			if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
-				return fallback
+				return null
 			var number := float(value)
 			if not allowed.is_empty():
-				return number if allowed.has(number) else fallback
+				return number if allowed.has(number) else null
 			return clampf(number, float(spec["min"]), float(spec["max"]))
 		TYPE_STRING:
 			if not allowed.is_empty():
-				return value if allowed.has(value) else fallback
+				return value if allowed.has(value) else null
 			return str(value)
-	return fallback
+	return null
+
+
+## Wie `try_coerce`, aber ungültige Eingaben ergeben den Standardwert (für das Laden gespeicherter Werte). Unbekannter Schlüssel: `null`.
+static func coerce(key: String, value: Variant) -> Variant:
+	var coerced: Variant = try_coerce(key, value)
+	if coerced == null and SCHEMA.has(key):
+		return SCHEMA[key]["default"]
+	return coerced
 
 
 ## Haken für Unterklassen: wird nach jeder echten Änderung vor dem Signal aufgerufen (Dateispeicher).

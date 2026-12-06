@@ -1,11 +1,11 @@
 class_name UiChoice
 extends UiWidget
-## Auswahl „< Wert >“, die durch eine Liste von `{label, value}` blättert (Port von `Choice` in widgets.js).
+## Auswahl „< Wert >“, die durch eine Liste von `ChoiceOption` (Text, Wert) blättert (Port von `Choice` in widgets.js).
 
 const ARROW_W := 14
 
 var label: String
-var options: Array[Dictionary]
+var options: Array[ChoiceOption]
 var getter: Callable
 var setter: Callable
 var label_w: int = 110
@@ -13,7 +13,7 @@ var label_w: int = 110
 var _press_direction: int = 1
 
 
-func _init(rect: Rect2i, choice_label: String, choice_options: Array[Dictionary], value_getter: Callable, value_setter: Callable) -> void:
+func _init(rect: Rect2i, choice_label: String, choice_options: Array[ChoiceOption], value_getter: Callable, value_setter: Callable) -> void:
 	super._init(rect)
 	label = choice_label
 	options = choice_options
@@ -24,7 +24,7 @@ func _init(rect: Rect2i, choice_label: String, choice_options: Array[Dictionary]
 func current_index() -> int:
 	var current: Variant = getter.call()
 	for i in options.size():
-		if options[i]["value"] == current:
+		if options[i].value == current:
 			return i
 	return 0
 
@@ -39,7 +39,7 @@ func activate() -> void:
 
 func adjust(direction: int) -> bool:
 	var n := options.size()
-	setter.call(options[(current_index() + direction + n) % n]["value"])
+	setter.call(options[(current_index() + direction + n) % n].value)
 	return true
 
 
@@ -52,5 +52,5 @@ func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> v
 	var arrow := UiPainter.color_named("amber") if hot else UiPainter.color_named("amberDim")
 	painter.font.draw(canvas, "<", bx + 5, y + 3, arrow)
 	painter.font.draw(canvas, ">", bx + bw - 9, y + 3, arrow)
-	painter.font.draw(canvas, String(options[current_index()]["label"]), bx + (bw >> 1), y + 3,
+	painter.font.draw(canvas, options[current_index()].label, bx + (bw >> 1), y + 3,
 			UiPainter.color_named("white") if hot else UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER)

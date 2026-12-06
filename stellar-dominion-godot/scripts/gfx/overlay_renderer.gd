@@ -29,8 +29,8 @@ func draw_placement(canvas: CanvasItem, placement: PlacementPreview, origin: Vec
 	var h := int(size[1])
 	var x := float(placement.tile.x * TILE - origin.x)
 	var y := float(placement.tile.y * TILE - origin.y)
-	var team_color := _ctx.color_of(placement.player)
-	var spr: AtlasFrame = _ctx.bank.wall(team_color, 0) if def.get("wall", false) else _ctx.bank.building(item, team_color, false, true, _ctx.crystal_key)
+	var color_name := _ctx.color_name_of(placement.player)
+	var spr: AtlasFrame = _ctx.bank.wall(color_name, 0) if def.get("wall", false) else _ctx.bank.building(item, color_name, false, true, _ctx.crystal_key)
 	spr.draw(canvas, Vector2(x, y), Color(1, 1, 1, 0.55))
 	var cells := placement.cells
 	for j in h:
@@ -77,7 +77,7 @@ func _draw_building(canvas: CanvasItem, b: Building, origin: Vector2i, selected:
 	# Mauern haben keinen hohen Sprite: Klammern und Balken sitzen knapp über dem Feld.
 	var top := y - 8.0
 	if not b.is_wall:
-		top = y - _ctx.bank.building(b.type, _ctx.color_of(b.owner), false, true, _ctx.crystal_key).oy + 4.0
+		top = y - _ctx.bank.building(b.type, _ctx.color_name_of(b.owner), false, true, _ctx.crystal_key).oy + 4.0
 	if selected:
 		UiPainter.draw_brackets(canvas, x, top, w, y + h - top, BRACKET_COLOR)
 	UiPainter.draw_health_bar(canvas, x + 2.0, top - 5.0, w - 4, b.hp / maxf(b.max_hp, 1.0))

@@ -49,13 +49,17 @@ func has_frame(key: String) -> bool:
 	return _frames.has(key)
 
 
-func keys() -> Array:
-	return _frames.keys()
+func keys() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_frames.keys())
+	return out
 
 
 ## Schlüssel, die angefragt wurden, aber im Atlas fehlen (je einmal; für Tests und Diagnose).
-func missing_keys() -> Array:
-	return _missing.keys()
+func missing_keys() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_missing.keys())
+	return out
 
 
 ## Liefert den Rahmen zum Schlüssel; fehlt er, den Platzhalter (und einmalig eine Warnung).

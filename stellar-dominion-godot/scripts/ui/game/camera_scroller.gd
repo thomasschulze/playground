@@ -51,9 +51,14 @@ func update(dt: float, dragging: bool) -> void:
 		_camera.scroll_by(dir.x * speed, dir.y * speed)
 
 
-## Scrollpfeil-Zeigerart der aktuellen Kantenrichtung oder leer, wenn der Zeiger nicht am Rand steht.
-func edge_cursor() -> StringName:
-	return EDGE_CURSORS.get(edge_direction, &"")
+## Steht der Zeiger am Rand (und scrollt dort)? Nur dann gilt `edge_cursor()`.
+func has_edge_cursor() -> bool:
+	return EDGE_CURSORS.has(edge_direction)
+
+
+## Scrollpfeil-Zeigerart der aktuellen Kantenrichtung (nur sinnvoll, wenn `has_edge_cursor()`; sonst `DEFAULT`).
+func edge_cursor() -> UiCursors.Kind:
+	return EDGE_CURSORS.get(edge_direction, UiCursors.Kind.DEFAULT)
 
 
 static func _edge_of(p: Vector2) -> Vector2i:

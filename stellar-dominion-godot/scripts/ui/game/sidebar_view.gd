@@ -22,7 +22,7 @@ func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: 
 		(pair[1] as UiButton).icon_painter = _arrow_icon(1)
 
 
-func _cursor_icon(kind: StringName) -> Callable:
+func _cursor_icon(kind: UiCursors.Kind) -> Callable:
 	return func(canvas: CanvasItem, cx: int, cy: int, _state: UiPainter.ButtonState) -> void:
 		_cursors.draw(canvas, kind, Vector2(cx - 1, cy - 1), 0.0)
 
@@ -86,14 +86,13 @@ func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
 
 func _draw_pings(canvas: CanvasItem, sb: Sidebar) -> void:
 	var l := _minimap.layout_for(Rect2(Layout.RADAR))
-	var scale: float = l["scale"]
 	for pg in sb.pings:
 		var t := pg.time_left
 		if int(floorf(t * 4.0)) % 2 == 0:
 			continue
 		var rad := 2 + GfxMath.js_round((Sidebar.PING_TIME - t) * 2.0) % 6
-		var x := GfxMath.js_round(float(l["ox"]) + pg.tile.x * scale)
-		var y := GfxMath.js_round(float(l["oy"]) + pg.tile.y * scale)
+		var x := GfxMath.js_round(l.origin.x + pg.tile.x * l.scale)
+		var y := GfxMath.js_round(l.origin.y + pg.tile.y * l.scale)
 		BuildColumnView.outline(canvas, x - rad, y - rad, rad * 2 + 1, rad * 2 + 1, Color("#ec4a38"))
 
 

@@ -20,8 +20,15 @@ var _clock: Callable = Callable()
 var _unknown_warned: Dictionary = {}
 
 
-## `target_bus` muss existieren; `clock` liefert Sekunden (Standard: Engine-Zeit), austauschbar für Tests.
-func setup(manifest: AudioManifest, target_bus: StringName = &"SFX", clock: Callable = Callable()) -> void:
+## Erzeugt einen einsatzbereiten Player mit seinen Stimmen-Plätzen. `target_bus` muss existieren; `clock` liefert Sekunden
+## (Standard: Engine-Zeit), austauschbar für Tests.
+static func create(manifest: AudioManifest, target_bus: StringName = &"SFX", clock: Callable = Callable()) -> SfxPlayer:
+	var player := SfxPlayer.new()
+	player._configure(manifest, target_bus, clock)
+	return player
+
+
+func _configure(manifest: AudioManifest, target_bus: StringName, clock: Callable) -> void:
 	_manifest = manifest
 	_target_bus = target_bus
 	_clock = clock
@@ -60,9 +67,12 @@ func _exit_tree() -> void:
 ## wurde (false auch bei Mindestabstand, zu leise oder fehlendem Baum). Ein Name, den das Manifest nicht kennt, ist ein
 ## Programmierfehler und meldet einmal je Name eine Warnung.
 func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float = 1.0) -> bool:
-	var entry: Dictionary = _manifest.sfx_entry(sfx_name) if _manifest != null else {}
+	if _manifest == null:
+		push_error("SfxPlayer.play: Player ohne Manifest (mit SfxPlayer.create erzeugen)")
+		return false
+	var entry: Dictionary = _manifest.sfx_entry(sfx_name)
 	if entry.is_empty():
-		if _manifest != null and not _unknown_warned.has(sfx_name):
+		if not _unknown_warned.has(sfx_name):
 			_unknown_warned[sfx_name] = true
 			push_warning("SfxPlayer: unbekannter Effekt '%s'" % sfx_name)
 		return false
@@ -113,8 +123,10 @@ func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float =
 
 
 ## Namen, die angefragt wurden, dem Manifest aber fehlen (je einmal; für Tests und Diagnose).
-func unknown_names() -> Array:
-	return _unknown_warned.keys()
+func unknown_names() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_unknown_warned.keys())
+	return out
 
 
 ## Anzahl gerade klingender Effekte (für Tests und Diagnose).

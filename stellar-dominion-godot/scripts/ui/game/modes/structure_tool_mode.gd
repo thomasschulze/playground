@@ -22,7 +22,7 @@ func _valid(target: Entity) -> bool:
 	return tool == Kind.SELL or target.hp < target.max_hp
 
 
-func cursor(hover: HoverInfo) -> StringName:
+func cursor(hover: HoverInfo) -> UiCursors.Kind:
 	if not _valid(hover.target):
 		return UiCursors.Kind.NOPE
 	return UiCursors.Kind.SELL if tool == Kind.SELL else UiCursors.Kind.REPAIR

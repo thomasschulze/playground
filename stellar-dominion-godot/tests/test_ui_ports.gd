@@ -14,7 +14,7 @@ class RecordingView:
 	func advance(dt: float) -> void:
 		advanced += dt
 
-	func radar_tile(_x: float, _y: float, _radar: Rect2) -> Variant:
+	func radar_tile(_x: float, _y: float, _radar: Rect2) -> Vector2:
 		return Vector2(30, 28)
 
 
@@ -49,7 +49,7 @@ func test_services_create_takes_ports_unchanged() -> void:
 	ports.mission_audio = rig.mission
 	ports.scenes = nav
 	ports.input = input
-	var s := Services.create(ports, true, false)
+	var s := Services.create(ports, Services.TitleStart.WAIT_FOR_INPUT, Services.Storage.NOT_PERSISTENT)
 	check(s.sounds == rig.ui and s.music == rig.music and s.mission_audio == rig.mission, "Klang-Ports übernommen")
 	check(s.scenes == nav and s.input == input, "Navigator und Eingabezustand übernommen")
 	check(s.start_gate and not s.storage_persistent, "Schalter übernommen")
@@ -75,7 +75,7 @@ func test_null_objects_do_nothing() -> void:
 	var view := WorldViewPort.new()
 	view.handle_event({})
 	view.advance(0.1)
-	check(view.radar_tile(1.0, 2.0, Rect2()) == null, "kein Radar ohne Weltansicht")
+	check(not WorldViewPort.has_tile(view.radar_tile(1.0, 2.0, Rect2())), "kein Radar ohne Weltansicht")
 	check(not InputReceiver.new().handle(UiInputEvent.key_down(KEY_A)), "Empfänger verbraucht nichts")
 	var nav := SceneNavigator.new()
 	nav.go_to(SceneNames.TITLE)
@@ -126,22 +126,22 @@ func test_model_with_existing_session_starts_and_shuts_down_cleanly() -> void:
 	check(model.world == model.session.world, "Welt der übergebenen Sitzung")
 	check_equal(rig.mission.begun, 0, "Konstruktor beginnt keinen Klang")
 	check(rig.sounds.is_empty(), "Konstruktor spielt keine Musik")
-	check_equal(rig.mission.subtitle.get_connections().size(), 0, "keine Verbindung vor start()")
+	check_equal(rig.mission.line_spoken.get_connections().size(), 0, "keine Verbindung vor start()")
 	model.start()
 	model.start()
 	check_equal(rig.mission.begun, 1, "start ist idempotent")
 	check_equal(rig.sounds, ["music:%s" % MissionDefs.mission_by_id(1)["biome"]], "Biom-Musik")
-	check_equal(rig.mission.subtitle.get_connections().size(), 1, "eine Untertitel-Verbindung")
+	check_equal(rig.mission.line_spoken.get_connections().size(), 1, "eine Untertitel-Verbindung")
 	check_equal(model.session.event_dispatched.get_connections().size(), 1, "eine Ereignis-Verbindung")
 	model.update(1.0 / 30.0)
 	check(view.advanced > 0.0, "Weltansicht rückt vor")
 	model.shutdown()
 	model.shutdown()
 	check_equal(rig.mission.ended, 1, "shutdown ist idempotent")
-	check_equal(rig.mission.subtitle.get_connections().size(), 0, "Untertitel-Verbindung gelöst")
+	check_equal(rig.mission.line_spoken.get_connections().size(), 0, "Untertitel-Verbindung gelöst")
 	check_equal(model.session.event_dispatched.get_connections().size(), 0, "Ereignis-Verbindung gelöst")
 	model.start()
-	check_equal(rig.mission.subtitle.get_connections().size(), 1, "erneuter Start verbindet wieder genau einmal")
+	check_equal(rig.mission.line_spoken.get_connections().size(), 1, "erneuter Start verbindet wieder genau einmal")
 	model.shutdown()
 
 

@@ -21,14 +21,14 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 21, 2.0, 50)
 	var id := MissionParams.from_dict(params).mission_id
 	mission = services.mission(id)
-	_planet = add_planet(String(mission["biome"]), 150, { "seed": id * 13 })
+	_planet = add_planet(String(mission["biome"]), 150, PlanetOptions.with_seed(id * 13))
 	_layout_text()
 	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.GALAXY))
 	escape_target = SceneNames.GALAXY
 	launch_button = add_button(Rect2i(492, 332, 140, 22), "Landung starten", func() -> void:
 		services.sounds.confirm()
 		services.scenes.go_to(SceneNames.LANDING, MissionParams.to_params(id)))
-	ui.focus = launch_button
+	ui.set_focus(launch_button)
 	_update_planet()
 
 

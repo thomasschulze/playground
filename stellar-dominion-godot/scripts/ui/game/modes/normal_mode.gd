@@ -24,7 +24,7 @@ func _order(hover: HoverInfo) -> ContextOrder:
 	return OrderResolver.resolve_order(ctx.world, ctx.player, ctx.selection.own_units(), hover.target, hover.tile)
 
 
-func cursor(hover: HoverInfo) -> StringName:
+func cursor(hover: HoverInfo) -> UiCursors.Kind:
 	return _order(hover).cursor
 
 
@@ -45,7 +45,7 @@ func click(hover: HoverInfo) -> void:
 		return
 	for cmd in order.commands:
 		ctx.issue.call(cmd)
-	if order.ack == &"attack":
+	if order.ack == ContextOrder.Ack.ATTACK:
 		ctx.sounds.ack_attack()
-	elif order.ack == &"move":
+	elif order.ack == ContextOrder.Ack.MOVE:
 		ctx.sounds.ack_move()

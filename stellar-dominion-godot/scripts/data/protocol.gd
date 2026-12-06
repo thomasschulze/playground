@@ -88,11 +88,13 @@ class Category:
 const CATEGORIES: Array[StringName] = [Category.STRUCTURE, Category.INFANTRY, Category.VEHICLE, Category.AIR]
 
 
-## `messagePosted.kind`.
+## `messagePosted.kind`. `INFO` und `VOICE` sendet die Sim nie; sie gehören zur Oberfläche (Standardart, Untertitel der Ansage).
 class MessageKind:
 	const HINT := &"hint"
 	const OBJECTIVE := &"objective"
 	const WARNING := &"warning"
+	const INFO := &"info"
+	const VOICE := &"voice"
 
 
 ## `mission.status`.

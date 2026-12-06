@@ -48,11 +48,11 @@ func _build_menu() -> void:
 	]
 	for item in items:
 		var b := add_button(Rect2i(x, y, MENU_W, 18), String(item[0]), item[1])
-		b.visible = bool(item[2])
-		if b.visible:
+		b.set_visible(bool(item[2]))
+		if b.is_visible_now():
 			y += MENU_ROW
 		_menu_buttons.append(b)
-	ui.focus = ui.first_visible()
+	ui.set_focus(ui.first_visible())
 	_confirm.add(UiButton.new(Rect2i(236, 196, 80, 18), "Ja", _reset_and_start))
 	_confirm.add(UiButton.new(Rect2i(324, 196, 80, 18), "Abbrechen", func() -> void: confirm_reset = false))
 
@@ -97,7 +97,7 @@ func _update_planets() -> void:
 func _menu_height() -> int:
 	var visible_count := 0
 	for b in _menu_buttons:
-		if b.visible:
+		if b.is_visible_now():
 			visible_count += 1
 	return visible_count * MENU_ROW - 3
 

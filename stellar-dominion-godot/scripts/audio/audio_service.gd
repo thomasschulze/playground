@@ -6,8 +6,9 @@ extends Node
 ##   SFX   ─┼─► Master (Kompressor + Limiter) ─► Ausgabe        SFX-Plätze (je ein Bus mit Panner) ─► SFX
 ##   Stimme ┘
 ##
-## Nutzung (Composition Root): `var audio := AudioService.new(); add_child(audio)`, danach `audio.music.play("menu")`,
-## `audio.sfx.play(SfxNames.CLICK)`, `audio.voice.say(VoiceLines.SELECT)`, `audio.create_director(...)`. Nach `_ready()` ist alles einsatzbereit.
+## Nutzung (Composition Root): `var audio := AudioService.create(); add_child(audio)`, danach `audio.music.play("menu")`,
+## `audio.sfx.play(SfxNames.CLICK)`, `audio.voice.say(VoiceLines.SELECT)`, `audio.create_director(...)`. `create()` baut Busse, Player
+## und Ansager sofort auf; ein mit `new()` erzeugter Dienst baut sie erst in `_ready()` bzw. `setup()` auf (davor meldet `apply_settings` einen Fehler).
 ## Lautstärken und Ansage-Schalter setzt `apply_settings(Volumes, voice_enabled)`; die Standardwerte stehen in `Volumes`.
 
 ## Jede angenommene Ansage (Untertitel), auch bei ausgeschalteter Stimme oder ohne Sprachausgabe.
@@ -33,24 +34,29 @@ var _duck_current := 1.0
 var _chirp_player: AudioStreamPlayer
 
 
+## Erzeugt den Dienst und baut Busse, Player und Ansager sofort auf (kein Zwischenzustand ohne Player).
+static func create() -> AudioService:
+	var service := AudioService.new()
+	service.setup()
+	return service
+
+
 func _ready() -> void:
 	setup()
 
 
-## Baut Busse, Player und Ansager auf (idempotent). `_ready()` ruft das auf; Tests ohne laufenden Szenenbaum rufen es selbst.
+## Baut Busse, Player und Ansager auf (idempotent). `create()` und `_ready()` rufen das auf.
 func setup() -> void:
 	if manifest != null:
 		return
 	manifest = AudioManifest.load_default()
 	setup_buses()
-	sfx = SfxPlayer.new()
+	sfx = SfxPlayer.create(manifest, BUS_SFX)
 	sfx.name = "Sfx"
 	add_child(sfx)
-	sfx.setup(manifest, BUS_SFX)
-	music = MusicPlayer.new()
+	music = MusicPlayer.create(manifest, BUS_MUSIC)
 	music.name = "Music"
 	add_child(music)
-	music.setup(manifest, BUS_MUSIC)
 	_chirp_player = AudioStreamPlayer.new()
 	_chirp_player.name = "Chirp"
 	_chirp_player.bus = BUS_VOICE
@@ -94,14 +100,20 @@ static func setup_buses() -> void:
 
 ## Übernimmt die Lautstärken (Kopie; spätere Änderungen an `volumes` wirken nicht).
 func set_volumes(volumes: Volumes) -> void:
+	if manifest == null:
+		push_error("AudioService.set_volumes vor setup()/create()")
+		return
 	_volumes = volumes.copy()
 	_apply_volumes()
 
 
 ## Übernimmt Lautstärken und Ansage-Schalter der Einstellungen in einem Schritt.
 func apply_settings(volumes: Volumes, voice_enabled: bool) -> void:
+	if voice == null:
+		push_error("AudioService.apply_settings vor setup()/create()")
+		return
 	set_volumes(volumes)
-	voice.set_enabled(voice_enabled)
+	voice.enabled = voice_enabled
 
 
 ## Die aktuellen Lautstärken (Kopie).

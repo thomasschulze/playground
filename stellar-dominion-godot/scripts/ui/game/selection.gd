@@ -25,10 +25,10 @@ func has(id: int) -> bool:
 
 
 ## Ersetzt die Auswahl.
-func set_ids(new_ids: Array) -> void:
+func set_ids(new_ids: Array[int]) -> void:
 	ids = {}
 	for id in new_ids:
-		ids[int(id)] = true
+		ids[id] = true
 
 
 func clear() -> void:

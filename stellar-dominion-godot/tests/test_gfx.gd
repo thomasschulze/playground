@@ -51,11 +51,14 @@ func test_planet_span() -> void:
 
 func test_cursors_have_all_kinds_and_phases() -> void:
 	var atlas := SpriteAtlas.load_atlas("cursors")
-	var kinds: Array = (UiCursors.Kind as GDScript).get_script_constant_map().values()
-	check_equal(kinds.size(), 19, "19 Zeigerarten in UiCursors.Kind")
-	for kind: StringName in kinds:
+	check_equal(UiCursors.Kind.size(), 19, "19 Zeigerarten in UiCursors.Kind")
+	var seen: Dictionary = {}
+	for kind: UiCursors.Kind in UiCursors.Kind.values():
+		var key := UiCursors.atlas_key(kind)
+		check(not seen.has(key), "Atlas-Schlüssel %s ist eindeutig" % key)
+		seen[key] = true
 		for pulse in 2:
-			check(atlas.has_frame("%s/%d" % [kind, pulse]), "Cursor %s/%d" % [kind, pulse])
+			check(atlas.has_frame("%s/%d" % [key, pulse]), "Cursor %s/%d" % [key, pulse])
 
 
 func test_ui_palette_colors() -> void:
@@ -96,7 +99,7 @@ func test_missing_atlas_key_gives_visible_placeholder_once() -> void:
 
 
 func test_planet_factory_and_placement() -> void:
-	var planet := PlanetSprite.create("lava", 40, { "seed": 5 })
+	var planet := PlanetSprite.create("lava", 40, PlanetOptions.with_seed(5))
 	check_equal(planet.diameter, 40, "Durchmesser")
 	check(planet.material != null, "sofort benutzbar (Shader gesetzt)")
 	planet.place_at(Vector2(10, 20), 0.0)
@@ -158,7 +161,71 @@ func test_unit_renderer_maps_drawer_names() -> void:
 func test_render_context_colors_and_alliances() -> void:
 	var sim := Sim.create_world(MissionDefs.mission_by_id(1), { Sim.OPT_DIFFICULTY: "normal", Sim.OPT_AI_FOR_HUMAN: false })
 	var ctx := RenderContext.new(sim, SpriteBank.new(), "cyan")
-	check_equal(ctx.color_of(0), sim.players[0].color, "Spielerfarbe")
-	check_equal(ctx.color_of(Const.NEUTRAL), "yellow", "Neutrale gelb")
+	check_equal(ctx.color_name_of(0), sim.players[0].color, "Spielerfarbe")
+	check_equal(ctx.color_name_of(Const.NEUTRAL), "yellow", "Neutrale gelb")
 	check(ctx.is_friendly(0) and not ctx.is_friendly(Const.NEUTRAL), "eigene Einheiten freundlich, Neutrale nicht")
 	check(not ctx.is_friendly(1), "Gegner nicht freundlich")
+
+
+func test_minimap_layout_and_tile_lookup() -> void:
+	var sim := Sim.create_world(MissionDefs.mission_by_id(1), { Sim.OPT_DIFFICULTY: "normal", Sim.OPT_AI_FOR_HUMAN: false })
+	var terrain := TerrainAssets.load_mission(1)
+	var minimap := Minimap.new(sim, terrain.minimap_colors, terrain.crystal_key)
+	var rect := Rect2(100, 50, 120, 90)
+	var l := minimap.layout_for(rect)
+	var expected_scale := minf(rect.size.x / sim.map.w, rect.size.y / sim.map.h)
+	check_equal(l.scale, expected_scale, "Maßstab = kleinere Seite")
+	check_equal(l.size, Vector2i(floori(sim.map.w * expected_scale), floori(sim.map.h * expected_scale)), "Bildgröße")
+	check(rect.encloses(l.image_rect()), "Kartenbild liegt im Rechteck")
+	var mid := l.origin + Vector2(l.size) / 2.0
+	var tile := minimap.to_tile(mid.x, mid.y, rect)
+	check(tile != Minimap.NO_TILE and absf(tile.x - sim.map.w / 2.0) < 1.0, "Bildmitte = Kartenmitte")
+	check_equal(minimap.to_tile(l.origin.x + 0.5, l.origin.y + 0.5, rect), Vector2(0.5 / l.scale, 0.5 / l.scale), "obere linke Ecke")
+	check_equal(minimap.to_tile(l.origin.x - 1.0, l.origin.y, rect), Minimap.NO_TILE, "links außerhalb")
+	check_equal(minimap.to_tile(l.origin.x, l.origin.y + float(l.size.y) + 4.0, rect), Minimap.NO_TILE, "unten außerhalb")
+
+
+func test_planet_options_and_unknown_biome() -> void:
+	var plain := PlanetSprite.create("jungle", 30)
+	check_equal((plain.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEED["jungle"], "ohne Optionen: Startwert des Bioms")
+	check_equal((plain.material as ShaderMaterial).get_shader_parameter("clouds"), true, "Dschungel hat Wolken")
+	plain.free()
+	var options := PlanetOptions.with_seed(99)
+	options.clouds = PlanetOptions.Clouds.OFF
+	options.atmosphere = false
+	var custom := PlanetSprite.create("jungle", 30, options)
+	var m := custom.material as ShaderMaterial
+	check(m.get_shader_parameter("seed_value") == 99 and m.get_shader_parameter("clouds") == false and m.get_shader_parameter("atmosphere") == false, "Optionen wirken")
+	custom.free()
+	var clouds_on := PlanetOptions.new()
+	clouds_on.clouds = PlanetOptions.Clouds.ON
+	var desert := PlanetSprite.create("desert", 30, clouds_on)
+	check_equal((desert.material as ShaderMaterial).get_shader_parameter("clouds"), true, "Wolken erzwungen")
+	desert.free()
+	var unknown := PlanetSprite.create("gibt_es_nicht", 30)
+	check_equal((unknown.material as ShaderMaterial).get_shader_parameter("seed_value"), PlanetSprite.BIOME_SEED["desert"], "unbekanntes Biom zeigt desert")
+	unknown.free()
+
+
+func test_unknown_ui_color_is_visible() -> void:
+	check_equal(UiPainter.color_named("gibt_es_nicht"), UiPainter.UNKNOWN_COLOR, "unbekannte Farbe ist Magenta")
+	check_equal(UiPainter.color_named("gibt_es_nicht"), Color.MAGENTA, "auch beim zweiten Mal")
+	check_equal(UiPainter.color_named("amber"), Color("#f2b544"), "bekannte Farbe unverändert")
+	check_equal(GfxPalette.team_color_of("gibt_es_nicht"), GfxPalette.team_color_of("blue"), "unbekannte Teamfarbe fällt auf Blau")
+
+
+func test_effects_system_asks_can_decal() -> void:
+	var asked: Array[Vector2] = []
+	var allow: Array[bool] = [false]
+	var can_decal := func(px: float, py: float) -> bool:
+		asked.append(Vector2(px, py))
+		return allow[0]
+	var effects := EffectsSystem.new(SpriteBank.new(), PixelFont.new(), DecalLayer.new(64, 64), can_decal)
+	effects.scorch(10.0, 12.0, 5.0)
+	check_equal(asked, [Vector2(10, 12)] as Array[Vector2], "Brandfleck fragt nach")
+	allow[0] = true
+	effects.scorch(20.0, 22.0, 5.0)
+	check_equal(asked.size(), 2, "auch bei erlaubtem Fleck")
+	var open_world := EffectsSystem.new(SpriteBank.new(), PixelFont.new(), DecalLayer.new(64, 64))
+	open_world.scorch(10.0, 12.0, 5.0)
+	check(true, "ohne can_decal überall erlaubt (kein Absturz)")

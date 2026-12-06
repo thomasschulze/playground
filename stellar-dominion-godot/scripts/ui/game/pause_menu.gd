@@ -14,15 +14,12 @@ signal abandon_requested
 ## Wozu die Rückfrage gestellt wird.
 enum Confirm { NONE, RESTART, ABANDON }
 
-const PAGE_MAIN := &"main"
-const PAGE_OPTIONS := &"options"
-const PAGE_OBJECTIVES := &"objectives"
-const PAGE_HELP := &"help"
-const PAGE_CONFIRM := &"confirm"
+## Seiten des Menüs.
+enum Page { MAIN, OPTIONS, OBJECTIVES, HELP, CONFIRM }
 
 var is_open: bool = false
-var page: StringName = PAGE_MAIN
-## Aktion der Rückfrage (Seite `PAGE_CONFIRM`)
+var page: Page = Page.MAIN
+## Aktion der Rückfrage (Seite `Page.CONFIRM`)
 var confirm_action: Confirm = Confirm.NONE
 
 var _painter: UiPainter
@@ -30,7 +27,7 @@ var _sounds: UiSounds
 var _settings: SettingsPort
 ## Die Sim-Sicht für die Missionsziele
 var _world: SimView
-var _pages: Dictionary = {}
+var _pages: Dictionary[Page, WidgetGroup] = {}
 
 
 func _init(ports: GameScreenPorts, world: SimView) -> void:
@@ -39,15 +36,15 @@ func _init(ports: GameScreenPorts, world: SimView) -> void:
 	_settings = ports.settings
 	_world = world
 	_pages = {
-		PAGE_MAIN: _main_page(),
-		PAGE_OPTIONS: _options_page(),
-		PAGE_OBJECTIVES: _back_only_page(),
-		PAGE_HELP: _back_only_page(),
-		PAGE_CONFIRM: _confirm_page(),
+		Page.MAIN: _main_page(),
+		Page.OPTIONS: _options_page(),
+		Page.OBJECTIVES: _back_only_page(),
+		Page.HELP: _back_only_page(),
+		Page.CONFIRM: _confirm_page(),
 	}
 
 
-func show_menu(start_page: StringName = PAGE_MAIN) -> void:
+func show_menu(start_page: Page = Page.MAIN) -> void:
 	is_open = true
 	page = start_page
 	_sounds.confirm()
@@ -66,42 +63,42 @@ func _main_page() -> WidgetGroup:
 	var g := WidgetGroup.new(_sounds)
 	var items: Array[Array] = [
 		["Fortsetzen", func() -> void: resume_requested.emit()],
-		["Missionsziele", func() -> void: page = PAGE_OBJECTIVES],
-		["Optionen", func() -> void: page = PAGE_OPTIONS],
-		["Steuerung", func() -> void: page = PAGE_HELP],
+		["Missionsziele", func() -> void: page = Page.OBJECTIVES],
+		["Optionen", func() -> void: page = Page.OPTIONS],
+		["Steuerung", func() -> void: page = Page.HELP],
 		["Mission neu starten", func() -> void: _ask(Confirm.RESTART)],
 		["Aufgeben", func() -> void: _ask(Confirm.ABANDON)],
 	]
 	for i in items.size():
 		g.add(UiButton.new(Rect2i(250, 118 + i * 22, 140, 18), String(items[i][0]), items[i][1]))
-	g.focus = g.first_visible()
+	g.set_focus(g.first_visible())
 	return g
 
 
 func _options_page() -> WidgetGroup:
 	var g := WidgetGroup.new(_sounds)
 	OptionsPanel.add_widgets(g, _settings, Rect2i(190, 96, 260, 0))
-	g.add(UiButton.new(Rect2i(270, 268, 100, 18), "Zurück", func() -> void: page = PAGE_MAIN))
+	g.add(UiButton.new(Rect2i(270, 268, 100, 18), "Zurück", func() -> void: page = Page.MAIN))
 	return g
 
 
 func _back_only_page() -> WidgetGroup:
 	var g := WidgetGroup.new(_sounds)
-	g.add(UiButton.new(Rect2i(270, 300, 100, 18), "Zurück", func() -> void: page = PAGE_MAIN))
-	g.focus = g.first_visible()
+	g.add(UiButton.new(Rect2i(270, 300, 100, 18), "Zurück", func() -> void: page = Page.MAIN))
+	g.set_focus(g.first_visible())
 	return g
 
 
 func _confirm_page() -> WidgetGroup:
 	var g := WidgetGroup.new(_sounds)
 	g.add(UiButton.new(Rect2i(236, 196, 80, 18), "Ja", _confirmed))
-	g.add(UiButton.new(Rect2i(324, 196, 80, 18), "Nein", func() -> void: page = PAGE_MAIN))
+	g.add(UiButton.new(Rect2i(324, 196, 80, 18), "Nein", func() -> void: page = Page.MAIN))
 	return g
 
 
 func _ask(action: Confirm) -> void:
 	confirm_action = action
-	page = PAGE_CONFIRM
+	page = Page.CONFIRM
 
 
 func _confirmed() -> void:
@@ -117,10 +114,10 @@ func update(dt: float) -> void:
 
 ## Esc: von einer Unterseite zurück, im Hauptmenü weiterspielen.
 func escape() -> void:
-	if page == PAGE_MAIN:
+	if page == Page.MAIN:
 		resume_requested.emit()
 	else:
-		page = PAGE_MAIN
+		page = Page.MAIN
 
 
 ## Verarbeitet ein Ereignis; verbraucht immer (das Menü ist modal).
@@ -135,15 +132,15 @@ func handle(ev: UiInputEvent) -> bool:
 func draw(canvas: CanvasItem) -> void:
 	Frames.dim_screen(canvas, 0.6)
 	match page:
-		PAGE_MAIN:
+		Page.MAIN:
 			Frames.draw_window(canvas, _painter, 230, 84, 180, 168, "SPIEL PAUSIERT")
-		PAGE_OPTIONS:
+		Page.OPTIONS:
 			Frames.draw_window(canvas, _painter, 176, 64, 288, 230, "OPTIONEN")
-		PAGE_OBJECTIVES:
+		Page.OBJECTIVES:
 			_draw_objectives(canvas, Frames.draw_window(canvas, _painter, 120, 60, 400, 264, "MISSIONSZIELE"))
-		PAGE_HELP:
+		Page.HELP:
 			HelpContent.draw(canvas, _painter, Frames.draw_window(canvas, _painter, 60, 30, 520, 296, "STEUERUNG"))
-		PAGE_CONFIRM:
+		Page.CONFIRM:
 			var r := Frames.draw_window(canvas, _painter, 200, 140, 240, 84, "NEU STARTEN" if confirm_action == Confirm.RESTART else "AUFGEBEN")
 			_painter.font.draw(canvas, "Sind Sie sicher, Kommandant?", 320, r.position.y + 4, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
 	current_widgets().draw(canvas, _painter)

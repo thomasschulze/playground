@@ -233,10 +233,10 @@ class RecordingSink:
 		says.append(key)
 		return true
 
-	func music_play(key: String, fade: float) -> void:
+	func play_music(key: String, fade: float) -> void:
 		music_calls.append([key, fade])
 
-	func music_set_intensity(level: float) -> void:
+	func set_music_intensity(level: float) -> void:
 		intensities.append(level)
 
 
@@ -445,6 +445,28 @@ func test_tts_backend_degrades_without_voices() -> void:
 
 # ---------------------------------------------------------------- Dienst, Effekte, Musik (mit Szenenbaum)
 
+func test_use_before_setup_reports_instead_of_crashing() -> void:
+	var service := AudioService.new()
+	service.apply_settings(Volumes.defaults(), true)
+	service.set_volumes(Volumes.defaults())
+	check(service.voice == null and service.manifest == null, "ohne setup() entsteht nichts nebenbei")
+	service.free()
+	var sfx := SfxPlayer.new()
+	check(not sfx.play(SfxNames.CLICK), "Effekt-Player ohne Manifest bleibt stumm")
+	sfx.free()
+	var music := MusicPlayer.new()
+	check(not music.play("desert"), "Musik-Player ohne Manifest bleibt stumm")
+	music.free()
+
+
+func test_create_builds_ready_service() -> void:
+	var service := AudioService.create()
+	check(service.manifest != null and service.sfx != null and service.music != null and service.voice != null, "create() baut alles sofort")
+	service.apply_settings(Volumes.new(0.4, 0.4, 0.4, 0.4), false)
+	check_equal(service.get_volumes().master, 0.4, "Lautstärken ohne Szenenbaum")
+	service.free()
+
+
 func test_service_sfx_music_and_buses() -> void:
 	var service := AudioService.new()
 	tree.root.add_child(service)
@@ -494,6 +516,8 @@ func test_service_sfx_music_and_buses() -> void:
 	service.music.stop(0.1)
 	check_equal(service.music.current_key, "", "gestoppt")
 	check(not service.music.play("gibt_es_nicht"), "unbekannter Track")
+	check(not service.music.play("gibt_es_nicht"), "unbekannter Track (zweites Mal)")
+	check_equal(service.music.unknown_keys(), ["gibt_es_nicht"], "unbekannter Track wird einmal gemeldet")
 
 	var heard: Array = []
 	service.line_spoken.connect(func(key: String, _text: String, _priority: int) -> void: heard.append(key))

@@ -75,7 +75,7 @@ func fade_alpha() -> float:
 	return roundf(fade * 8.0) / 8.0
 
 
-func cursor() -> StringName:
+func cursor() -> UiCursors.Kind:
 	return current.cursor() if current != null else UiCursors.Kind.DEFAULT
 
 

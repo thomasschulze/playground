@@ -20,7 +20,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	mission = services.mission(parsed.mission_id)
 	var last: Dictionary = services.missions[services.missions.size() - 1]
 	is_final = won and int(mission["id"]) == int(last["id"])
-	_planet = add_planet(String(mission["biome"]), 110, { "seed": int(mission["id"]) * 13 })
+	_planet = add_planet(String(mission["biome"]), 110, PlanetOptions.with_seed(int(mission["id"]) * 13))
 	_planet.place_at(Vector2(54, 70), 0.0)
 	var scenes := services.scenes
 	if won:
@@ -30,7 +30,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 		var id := int(mission["id"])
 		add_button(Rect2i(482, 330, 150, 22), "Erneut versuchen", func() -> void: scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		add_button(Rect2i(8, 334, 120, 18), "Galaxiekarte", func() -> void: scenes.go_to(SceneNames.GALAXY))
-	ui.focus = ui.widgets[0]
+	ui.set_focus(ui.widgets[0])
 
 
 func enter() -> void:

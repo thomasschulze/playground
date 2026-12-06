@@ -13,8 +13,8 @@ func _init(painter: UiPainter, icon_atlas: SpriteAtlas) -> void:
 	_icons = icon_atlas
 
 
-## `team_color`: Teamfarbe des Spielers (Icons), `time`: Zeit für das Blinken, `hover`: Option unter dem Zeiger (oder null).
-func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: float, hover: BuildOption) -> void:
+## `color_name`: Teamfarbe des Spielers (Icons), `time`: Zeit für das Blinken, `hover`: Option unter dem Zeiger (oder null).
+func draw(canvas: CanvasItem, column: BuildColumn, color_name: String, time: float, hover: BuildOption) -> void:
 	var font := _painter.font
 	for i in column.rect.rows:
 		var origin := column.rect.row_origin(i)
@@ -25,7 +25,7 @@ func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: flo
 			_painter.panel(canvas, Rect2(x, y, BuildColumn.ICON_W, BuildColumn.ICON_H), UiPainter.PanelStyle.INSET)
 			continue
 		var o := column.options[index]
-		var frame := _icons.frame("%s/%s" % [o.item, team_color])
+		var frame := _icons.frame("%s/%s" % [o.item, color_name])
 		if frame != null:
 			frame.draw(canvas, Vector2(x, y))
 		var met := o.prerequisites_met

@@ -108,11 +108,11 @@ func draw_message_log(canvas: CanvasItem, messages: MessageLog, x: float, bottom
 	var y := bottom
 	for i in range(messages.messages.size() - 1, -1, -1):
 		var m := messages.messages[i]
-		var style := MessageLog.style_of(m["kind"])
-		var lines: PackedStringArray = m["lines"]
+		var style := MessageLog.style_of(m.kind)
+		var lines := m.lines
 		var h := lines.size() * 10 + 3
 		y -= h
-		var alpha := MessageLog.alpha_of(m)
+		var alpha := m.alpha()
 		var w := 0
 		for l in lines:
 			w = maxi(w, _painter.font.measure(l))

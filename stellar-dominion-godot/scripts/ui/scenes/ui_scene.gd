@@ -34,7 +34,7 @@ func on_event(_ev: UiInputEvent) -> bool:
 
 
 ## Cursor-Art am Mauszeiger (siehe `UiCursors`).
-func cursor() -> StringName:
+func cursor() -> UiCursors.Kind:
 	return UiCursors.Kind.DEFAULT
 
 

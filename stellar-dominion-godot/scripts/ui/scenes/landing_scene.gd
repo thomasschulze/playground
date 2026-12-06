@@ -63,7 +63,7 @@ func _build_planet_viewport() -> void:
 	_planet_viewport.transparent_bg = true
 	_planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_planet_viewport)
-	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, { "seed": mission_id * 13 })
+	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, PlanetOptions.with_seed(mission_id * 13))
 	_planet_sprite.position = Vector2(span, span) / 2.0
 	_planet_viewport.add_child(_planet_sprite)
 

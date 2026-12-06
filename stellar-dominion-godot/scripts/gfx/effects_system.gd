@@ -37,22 +37,29 @@ class Particle extends RefCounted:
 var sprites: SpriteBank
 var font: PixelFont
 var decals: DecalLayer
-## Darf an Weltpixel (x, y) ein Brandfleck liegen? (nicht auf Flüssigkeit)
-var can_decal: Callable = func(_px: float, _py: float) -> bool: return true
 var particles: Array[Particle] = []
 var time := 0.0
+## `(px: float, py: float) -> bool`: darf an Weltpixel (x, y) ein Brandfleck liegen? (nicht auf Flüssigkeit)
+var _can_decal: Callable
 var _seed := 1
 var _recent_booms: Array[Dictionary] = []
 var _fire: Array[Color] = []
 var _fire_hex: Array = GfxPalette.RAMPS["fire"]
 
 
-func _init(sprite_bank: SpriteBank, pixel_font: PixelFont, decal_layer: DecalLayer = null) -> void:
+## `decal_layer`: Brandflecken-Ebene (null = keine Brandflecken); `can_decal`: `(px, py) -> bool`, ob dort einer liegen darf
+## (ohne Angabe überall).
+func _init(sprite_bank: SpriteBank, pixel_font: PixelFont, decal_layer: DecalLayer = null, can_decal: Callable = Callable()) -> void:
 	sprites = sprite_bank
 	font = pixel_font
 	decals = decal_layer
+	_can_decal = can_decal
 	for hex: String in _fire_hex:
 		_fire.append(Color(hex))
+
+
+func _decal_allowed(px: float, py: float) -> bool:
+	return not _can_decal.is_valid() or bool(_can_decal.call(px, py))
 
 
 func _rand() -> float:
@@ -216,7 +223,7 @@ func text(x: float, y: float, str: String, color: Color = Color("#6ee26a"), owne
 
 ## Dauerhafter Brandfleck auf dem Gelände.
 func scorch(x: float, y: float, r: float) -> void:
-	if decals == null or not can_decal.call(x, y):
+	if decals == null or not _decal_allowed(x, y):
 		return
 	var rr := clampi(GfxMath.js_round(r), 3, 12)
 	decals.blit(sprites.scorch(rr, int(floorf(GfxMath.hash2(int(x), int(y), 3) * 4.0))), x, y)
@@ -231,7 +238,7 @@ func rubble(x: float, y: float, w: float, h: float) -> void:
 	for i in n:
 		var px := x + GfxMath.hash2(i, int(x), 9) * w
 		var py := y + GfxMath.hash2(i, int(y), 10) * h
-		if not can_decal.call(px, py):
+		if not _decal_allowed(px, py):
 			continue
 		decals.fill_rect(Rect2i(GfxMath.js_round(px), GfxMath.js_round(py), 2 + (i % 2), 1 + (1 if i % 3 == 0 else 0)), colors[i % 3])
 	scorch(x + w / 2.0, y + h / 2.0, minf(12.0, maxf(w, h) / 2.0))

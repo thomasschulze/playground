@@ -36,7 +36,7 @@ func on_cancel() -> bool:
 	return true
 
 
-func cursor(_hover: HoverInfo) -> StringName:
+func cursor(_hover: HoverInfo) -> UiCursors.Kind:
 	return UiCursors.Kind.DEFAULT
 
 

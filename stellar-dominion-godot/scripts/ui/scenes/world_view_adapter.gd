@@ -17,5 +17,6 @@ func advance(dt: float) -> void:
 	_view.advance(dt)
 
 
-func radar_tile(x: float, y: float, radar: Rect2) -> Variant:
-	return _view.minimap.to_tile(x, y, radar)
+func radar_tile(x: float, y: float, radar: Rect2) -> Vector2:
+	var tile := _view.minimap.to_tile(x, y, radar)
+	return tile if tile != Minimap.NO_TILE else NO_TILE

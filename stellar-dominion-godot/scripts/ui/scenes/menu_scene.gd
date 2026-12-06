@@ -81,8 +81,8 @@ func add_button(rect: Rect2i, label: String, on_click: Callable) -> UiButton:
 
 
 ## Fügt einen Planeten als Kind hinzu (zwischen Hintergrund und Vordergrund).
-func add_planet(biome: String, size: int, opts: Dictionary = {}) -> PlanetSprite:
-	var planet := PlanetSprite.create(biome, size, opts)
+func add_planet(biome: String, size: int, options: PlanetOptions = null) -> PlanetSprite:
+	var planet := PlanetSprite.create(biome, size, options)
 	planet.z_index = Z_PLANETS
 	add_child(planet)
 	return planet
