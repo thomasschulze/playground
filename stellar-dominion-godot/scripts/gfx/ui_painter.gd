@@ -34,11 +34,12 @@ static func _r(canvas: CanvasItem, x: float, y: float, w: float, h: float, color
 	canvas.draw_rect(Rect2(x, y, w, h), color)
 
 
-func panel(canvas: CanvasItem, px: float, py: float, pw: float, ph: float, style: PanelStyle = PanelStyle.PLATE) -> void:
-	var x := roundf(px)
-	var y := roundf(py)
-	var w := roundf(pw)
-	var h := roundf(ph)
+## Platte, Bildschirm oder Einlass im Rechteck `area` (Bildschirmpixel, auf ganze Pixel gerundet).
+func panel(canvas: CanvasItem, area: Rect2, style: PanelStyle = PanelStyle.PLATE) -> void:
+	var x := roundf(area.position.x)
+	var y := roundf(area.position.y)
+	var w := roundf(area.size.x)
+	var h := roundf(area.size.y)
 	if style == PanelStyle.SCREEN or style == PanelStyle.INSET:
 		_r(canvas, x, y, w, h, color_named("edgeDark"))
 		_r(canvas, x + 1, y + 1, w - 2, h - 2, color_named("screen") if style == PanelStyle.SCREEN else color_named("plateDark"))
@@ -69,11 +70,13 @@ func panel(canvas: CanvasItem, px: float, py: float, pw: float, ph: float, style
 			_r(canvas, p.x, p.y, 1, 1, color_named("edgeLight"))
 
 
-## `text_color` überschreibt die Textfarbe (`STATE_TEXT_COLOR` = nach Zustand), `scale` die Schriftgröße.
-func button(canvas: CanvasItem, bx: float, by: float, w: float, h: float, label: String, state: ButtonState = ButtonState.NORMAL,
+## Knopf im Rechteck `area`. `text_color` überschreibt die Textfarbe (`STATE_TEXT_COLOR` = nach Zustand), `scale` die Schriftgröße.
+func button(canvas: CanvasItem, area: Rect2, label: String, state: ButtonState = ButtonState.NORMAL,
 		text_color: Color = STATE_TEXT_COLOR, scale: int = 1) -> void:
-	var x := roundf(bx)
-	var y := roundf(by)
+	var x := roundf(area.position.x)
+	var y := roundf(area.position.y)
+	var w := area.size.x
+	var h := area.size.y
 	var pressed := state == ButtonState.PRESSED or state == ButtonState.ACTIVE
 	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	var fill := color_named("plateMid")
@@ -104,9 +107,12 @@ func button(canvas: CanvasItem, bx: float, by: float, w: float, h: float, label:
 		font.draw(canvas, label, x + floorf(w / 2.0) + off, ty, label_color, HORIZONTAL_ALIGNMENT_CENTER, Color("#05070a"), scale)
 
 
-## Segmentierter LED-Balken, `ratio` 0..1. `segment` = 0 schaltet die Segmentierung ab.
-func bar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: float, color: Color = Color("#6ee26a"),
-		segment: int = 3) -> void:
+## Segmentierter LED-Balken im Rechteck `area`, `ratio` 0..1. `segment` = 0 schaltet die Segmentierung ab.
+func bar(canvas: CanvasItem, area: Rect2, ratio: float, color: Color = Color("#6ee26a"), segment: int = 3) -> void:
+	var x := area.position.x
+	var y := area.position.y
+	var w := area.size.x
+	var h := area.size.y
 	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, Color("#0b0f12"))
 	var inner := w - 2.0
@@ -120,9 +126,12 @@ func bar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: floa
 			i += segment + 1
 
 
-## Senkrechter LED-Balken (z. B. Energieanzeige); `marker` (0..1) zeichnet eine weiße Marke, `-1` = keine.
-func vbar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: float, color: Color = Color("#6ee26a"),
-		marker: float = -1.0) -> void:
+## Senkrechter LED-Balken im Rechteck `area` (z. B. Energieanzeige); `marker` (0..1) zeichnet eine weiße Marke, `-1` = keine.
+func vbar(canvas: CanvasItem, area: Rect2, ratio: float, color: Color = Color("#6ee26a"), marker: float = -1.0) -> void:
+	var x := area.position.x
+	var y := area.position.y
+	var w := area.size.x
+	var h := area.size.y
 	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, Color("#0b0f12"))
 	var inner := h - 2.0
@@ -137,8 +146,10 @@ func vbar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: flo
 		_r(canvas, x - 1, my, w + 2, 1, color_named("white"))
 
 
-## Kleine bernsteinfarbene Überschrift mit Trennlinie (Panel-Kopf).
-func caption(canvas: CanvasItem, x: float, y: float, w: float, text: String) -> void:
+## Kleine bernsteinfarbene Überschrift mit Trennlinie (Panel-Kopf) ab `origin` über die Breite `w`.
+func caption(canvas: CanvasItem, origin: Vector2, w: float, text: String) -> void:
+	var x := origin.x
+	var y := origin.y
 	font.draw(canvas, text, x, y, color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Color("#05070a"))
 	var tw := font.measure(text) + 3
 	_r(canvas, x + tw, y + 4, maxf(0.0, w - tw), 1, color_named("amberDark"))

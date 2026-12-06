@@ -1,7 +1,7 @@
 class_name SceneManager
 extends SceneNavigator
-## Besitzt die aktive Szene und blendet beim Wechsel über Schwarz (Port von app/SceneManager.js). Szenen entstehen über die
-## `SceneFactory`; der Manager hängt sie unter `host` und verbindet sie mit dem Eingabeübersetzer.
+## Besitzt die aktive Szene und blendet beim Wechsel über Schwarz (Port von app/SceneManager.js). Szenen entstehen über den
+## Bauauftrag (`SceneFactory`); der Manager hängt sie unter `host` und verbindet sie mit dem Eingabeübersetzer.
 
 const FADE_TIME := 0.28
 
@@ -12,7 +12,8 @@ var fade: float = 0.0
 
 var _host: Node
 var _mapper: InputMapper
-var _services: Services
+## `(scene_name: StringName, params: Dictionary) -> UiScene`: baut eine Szene (die App bindet hier `SceneFactory` und die Dienste an)
+var _build_scene: Callable
 var _pending_name: StringName = &""
 var _pending_params: Dictionary = {}
 var _has_pending: bool = false
@@ -20,14 +21,22 @@ var _has_pending: bool = false
 var _fade_dir: int = 0
 
 
-func _init(host: Node, mapper: InputMapper, services: Services) -> void:
+func _init(host: Node, mapper: InputMapper, scene_builder: Callable) -> void:
 	_host = host
 	_mapper = mapper
-	_services = services
+	_build_scene = scene_builder
 
 
-func go(scene_name: StringName, params: Dictionary = {}, instant: bool = false) -> void:
-	if not SceneNames.is_scene(scene_name):
+func go_to(scene_name: StringName, params: Dictionary = {}) -> void:
+	_go(scene_name, params, false)
+
+
+func go_to_immediately(scene_name: StringName, params: Dictionary = {}) -> void:
+	_go(scene_name, params, true)
+
+
+func _go(scene_name: StringName, params: Dictionary, instant: bool) -> void:
+	if not SceneFactory.has_scene(scene_name):
 		push_error("Unbekannte Szene: %s" % scene_name)
 		return
 	_pending_name = scene_name
@@ -39,7 +48,7 @@ func go(scene_name: StringName, params: Dictionary = {}, instant: bool = false) 
 		_fade_dir = 0 if instant else -1
 	else:
 		_fade_dir = 1
-		_mapper.blocked = true
+		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, true)
 
 
 ## Läuft gerade ein Übergang?
@@ -85,11 +94,13 @@ func _swap() -> void:
 		_host.remove_child(current)
 		current.queue_free()
 		current = null
-	var next := SceneFactory.create(_pending_name, _pending_params, _services)
+	var next := _build_scene.call(_pending_name, _pending_params) as UiScene
 	if next == null:
+		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false)
 		return
 	current = next
 	current_name = _pending_name
 	_host.add_child(current)
 	current.bind_input(_mapper)
+	_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false) # die neue Szene ist gebunden: Eingabe frei (auch während des Einblendens)
 	current.enter()

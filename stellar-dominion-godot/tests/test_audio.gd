@@ -181,10 +181,10 @@ func test_total_size_within_budget() -> void:
 func test_volumes_defaults_are_the_single_source() -> void:
 	var v := Volumes.defaults()
 	check_equal(v.master, Volumes.DEFAULT_MASTER, "Master")
-	check_equal(Settings.DEFAULTS["master"], Volumes.DEFAULT_MASTER, "Einstellungen: Master")
-	check_equal(Settings.DEFAULTS["music"], Volumes.DEFAULT_MUSIC, "Einstellungen: Musik")
-	check_equal(Settings.DEFAULTS["sfx"], Volumes.DEFAULT_SFX, "Einstellungen: SFX")
-	check_equal(Settings.DEFAULTS["voice"], Volumes.DEFAULT_VOICE, "Einstellungen: Stimme")
+	check_equal(SettingsPort.SCHEMA[SettingsPort.MASTER]["default"], Volumes.DEFAULT_MASTER, "Einstellungen: Master")
+	check_equal(SettingsPort.SCHEMA[SettingsPort.MUSIC]["default"], Volumes.DEFAULT_MUSIC, "Einstellungen: Musik")
+	check_equal(SettingsPort.SCHEMA[SettingsPort.SFX]["default"], Volumes.DEFAULT_SFX, "Einstellungen: SFX")
+	check_equal(SettingsPort.SCHEMA[SettingsPort.VOICE]["default"], Volumes.DEFAULT_VOICE, "Einstellungen: Stimme")
 	for channel: Volumes.Channel in [Volumes.Channel.MASTER, Volumes.Channel.MUSIC, Volumes.Channel.SFX, Volumes.Channel.VOICE]:
 		check(v.of(channel) > 0.0 and v.of(channel) <= 1.0, "Standard im Bereich (%s)" % channel)
 

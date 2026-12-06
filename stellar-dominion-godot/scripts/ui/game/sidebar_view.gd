@@ -6,10 +6,13 @@ extends RefCounted
 var _painter: UiPainter
 var _column_view: BuildColumnView
 var _cursors: UiCursors
+var _minimap: Minimap
 
 
-func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: Sidebar) -> void:
+## `minimap`: die Radarkarte der Weltansicht (nur die Darstellung kennt sie; das `Sidebar`-Modell nicht).
+func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: Sidebar, minimap: Minimap) -> void:
 	_painter = painter
+	_minimap = minimap
 	_cursors = cursors
 	_column_view = BuildColumnView.new(painter, icons)
 	sidebar.repair_button.icon_painter = _cursor_icon(UiCursors.Kind.REPAIR)
@@ -36,10 +39,10 @@ func _arrow_icon(dir: int) -> Callable:
 func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	var p := sb.world.players[sb.player]
 	var font := _painter.font
-	_painter.panel(canvas, Layout.SIDEBAR_X, 0, Layout.SIDEBAR_W, Const.SCREEN_H, UiPainter.PanelStyle.PLATE)
+	_painter.panel(canvas, Rect2(Layout.SIDEBAR_X, 0, Layout.SIDEBAR_W, Layout.SCREEN_H), UiPainter.PanelStyle.PLATE)
 	# Credits
 	var hd := Layout.HEADER
-	_painter.panel(canvas, hd.position.x + 3, hd.position.y + 2, hd.size.x - 6, hd.size.y - 3, UiPainter.PanelStyle.SCREEN)
+	_painter.panel(canvas, Rect2(hd.position.x + 3, hd.position.y + 2, hd.size.x - 6, hd.size.y - 3), UiPainter.PanelStyle.SCREEN)
 	font.draw(canvas, "CR", hd.position.x + 8, hd.position.y + 6, UiPainter.color_named("amberDim"))
 	var full := p.storage > 0.0 and p.credits >= p.storage - 1.0
 	var blink_red := full and int(floorf(sb.time * 2.0)) % 2 == 1
@@ -47,9 +50,9 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 			UiPainter.color_named("red") if blink_red else UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT)
 	# Radar
 	var r := Layout.RADAR
-	_painter.panel(canvas, r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4, UiPainter.PanelStyle.INSET)
+	_painter.panel(canvas, Rect2(r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4), UiPainter.PanelStyle.INSET)
 	var radar_on := sb.radar_on()
-	sb.minimap.draw(canvas, Rect2(r), sb.player, Rect2(sb.camera.view_pixels()), radar_on)
+	_minimap.draw(canvas, Rect2(r), sb.player, Rect2(sb.camera.view_pixels()), radar_on)
 	if radar_on:
 		_draw_pings(canvas, sb)
 	else:
@@ -61,7 +64,7 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 		_column_view.draw(canvas, col, p.color, sb.time, sb.hover_option)
 	sb.widgets.draw(canvas, _painter)
 	# Fußzeile
-	_painter.panel(canvas, Layout.SIDEBAR_X + 3, Layout.FOOTER_Y, Layout.SIDEBAR_W - 6, Layout.FOOTER_H - 3, UiPainter.PanelStyle.INSET)
+	_painter.panel(canvas, Rect2(Layout.SIDEBAR_X + 3, Layout.FOOTER_Y, Layout.SIDEBAR_W - 6, Layout.FOOTER_H - 3), UiPainter.PanelStyle.INSET)
 	var deficit := p.power_used > p.power_produced
 	font.draw(canvas, "ENERGIE %d/%d" % [int(p.power_used), int(p.power_produced)], Layout.SIDEBAR_X + 8, Layout.FOOTER_Y + 5,
 			UiPainter.color_named("red") if deficit else UiPainter.color_named("green"))
@@ -78,43 +81,43 @@ func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
 		color = UiPainter.color_named("yellow")
 	else:
 		color = UiPainter.color_named("green")
-	_painter.vbar(canvas, pw.position.x, pw.position.y, pw.size.x, pw.size.y, p.power_produced / scale, color, p.power_used / scale)
+	_painter.vbar(canvas, Rect2(pw), p.power_produced / scale, color, p.power_used / scale)
 
 
 func _draw_pings(canvas: CanvasItem, sb: Sidebar) -> void:
-	var l := sb.minimap.layout_for(Rect2(Layout.RADAR))
+	var l := _minimap.layout_for(Rect2(Layout.RADAR))
 	var scale: float = l["scale"]
 	for pg in sb.pings:
-		var t: float = pg["t"]
+		var t := pg.time_left
 		if int(floorf(t * 4.0)) % 2 == 0:
 			continue
 		var rad := 2 + GfxMath.js_round((Sidebar.PING_TIME - t) * 2.0) % 6
-		var x := GfxMath.js_round(float(l["ox"]) + float(pg["x"]) * scale)
-		var y := GfxMath.js_round(float(l["oy"]) + float(pg["y"]) * scale)
+		var x := GfxMath.js_round(float(l["ox"]) + pg.tile.x * scale)
+		var y := GfxMath.js_round(float(l["oy"]) + pg.tile.y * scale)
 		BuildColumnView.outline(canvas, x - rad, y - rad, rad * 2 + 1, rad * 2 + 1, Color("#ec4a38"))
 
 
 ## Tooltip über dem Spielfeld, links von der Seitenleiste.
 func draw_tooltip(canvas: CanvasItem, sb: Sidebar) -> void:
 	var tip := sb.tooltip()
-	if tip.is_empty():
+	if tip == null:
 		return
 	var font := _painter.font
 	var w := 176
-	var wrapped: Array[Dictionary] = []
+	var wrapped: Array[PackedStringArray] = []
 	var lines_total := 0
-	for e: Dictionary in tip["extra"]:
-		var lines := font.wrap_text(String(e["text"]), w - 12)
-		wrapped.append({ "lines": lines, "color": e["color"] })
-		lines_total += lines.size()
+	for line in tip.lines:
+		var parts := font.wrap_text(line.text, w - 12)
+		wrapped.append(parts)
+		lines_total += parts.size()
 	var h := 8 + 11 + lines_total * 10 + 4
 	var x := Layout.SIDEBAR_X - w - 4
-	var ty := maxi(4, mini(Const.SCREEN_H - h - 4, int(tip["y"])))
-	_painter.panel(canvas, x, ty, w, h, UiPainter.PanelStyle.DARK)
+	var ty := maxi(4, mini(Layout.SCREEN_H - h - 4, tip.y))
+	_painter.panel(canvas, Rect2(x, ty, w, h), UiPainter.PanelStyle.DARK)
 	var yy := ty + 5
-	font.draw(canvas, String(tip["title"]), x + 6, yy, UiPainter.color_named("amber"))
+	font.draw(canvas, tip.title, x + 6, yy, UiPainter.color_named("amber"))
 	yy += 11
-	for e in wrapped:
-		for line in e["lines"]:
-			font.draw(canvas, String(line), x + 6, yy, UiPainter.color_named(String(e["color"])))
+	for i in tip.lines.size():
+		for text in wrapped[i]:
+			font.draw(canvas, text, x + 6, yy, UiPainter.color_named(tip.lines[i].color))
 			yy += 10

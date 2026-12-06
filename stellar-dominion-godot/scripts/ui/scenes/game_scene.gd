@@ -2,7 +2,8 @@ class_name GameScene
 extends UiScene
 ## Das Schlachtfeld (Port von ui/scenes/GameScene.js): Weltansicht links, Seitenleiste rechts, dazu HUD, Nachrichten und
 ## Pausenmenü. Ablauf und Eingabe stecken im `GameScreenModel`; diese Szene verbindet es mit der Weltansicht und zeichnet.
-## Parameter: `{ "missionId": int }`.
+## Parameter: `MissionParams`.
+## Lebenszyklus: `enter` startet den Einsatz (Musik, Einsatzklang, Ereignisse), `exit` beendet ihn (`GameScreenModel.start`/`shutdown`).
 
 const Z_HUD := 1
 const Z_SIDEBAR := 2
@@ -20,16 +21,25 @@ var _menu_layer: DrawLayerNode
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services)
-	model = GameScreenModel.new(scene_services, int(params["missionId"]))
-	world_view = WorldView.create(model.world, scene_services.sprites, scene_services.font)
+	var mission := scene_services.mission(MissionParams.from_dict(params).mission_id)
+	var session := GameSession.new(mission, scene_services.settings.difficulty, GameScreenModel.PLAYER)
+	world_view = WorldView.create(session.world, scene_services.sprites, scene_services.font)
 	add_child(world_view)
-	model.attach_view(world_view)
+	model = GameScreenModel.new(mission, _ports_for(scene_services, WorldViewAdapter.new(world_view)), session)
 	_hud = HudView.new(scene_services.painter)
-	_sidebar_view = SidebarView.new(scene_services.painter, scene_services.icons, scene_services.cursors, model.sidebar)
+	_sidebar_view = SidebarView.new(scene_services.painter, scene_services.icons, scene_services.cursors, model.sidebar, world_view.minimap)
 	_hud_layer = _add_layer(_paint_hud, Z_HUD)
 	_sidebar_layer = _add_layer(_paint_sidebar, Z_SIDEBAR)
 	_menu_layer = _add_layer(_paint_menu, Z_MENU)
 	_refresh_view()
+
+
+## Die Ports des Spielmodells aus den Diensten der App (das Modell kennt `Services` nicht).
+static func _ports_for(scene_services: Services, view_port: WorldViewPort) -> GameScreenPorts:
+	var ports := GameScreenPorts.new(scene_services.painter)
+	ports.take_ports_from(scene_services)
+	ports.world_view = view_port
+	return ports
 
 
 func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
@@ -38,6 +48,10 @@ func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
 	layer.z_index = z
 	add_child(layer)
 	return layer
+
+
+func enter() -> void:
+	model.start()
 
 
 func exit() -> void:
@@ -55,12 +69,11 @@ func update(dt: float) -> void:
 
 ## Kamera, Auswahl und Platzierung an die Weltansicht geben.
 func _refresh_view() -> void:
-	var options := {
-		"player": GameScreenModel.PLAYER,
-		"selection": model.selection.ids,
-		"hover_id": model.controller.hover_id(),
-		"placement": {} if model.is_halted() else model.controller.placement_overlay(),
-	}
+	var options := ViewOptions.new()
+	options.player = GameScreenModel.PLAYER
+	options.selection = model.selection.ids
+	options.hover_id = model.controller.hover_id()
+	options.placement = null if model.is_halted() else model.controller.placement_overlay()
 	world_view.set_view(Rect2(model.camera.view_pixels()), options)
 
 
@@ -87,7 +100,7 @@ func unbind_input(mapper: InputMapper) -> void:
 	model.unbind_input(mapper)
 
 
-func on_event(ev: Dictionary) -> bool:
+func on_event(ev: UiInputEvent) -> bool:
 	return model.pre_handle(ev)
 
 

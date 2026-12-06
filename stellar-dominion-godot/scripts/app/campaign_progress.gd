@@ -7,7 +7,7 @@ const DEFAULT_PATH := "user://progress.cfg"
 
 var path: String
 ## Wurde beim letzten Speichern wirklich geschrieben?
-var persistent: bool = true
+var last_save_succeeded: bool = true
 
 var _ids: Array[int]
 ## Menge erorberter Missions-Ids (Dictionary id → true)
@@ -31,11 +31,11 @@ func highest_unlocked_id() -> int:
 
 
 ## Hat der Spieler begonnen (mehr als die erste Mission freigeschaltet oder erobert)?
-func started() -> bool:
+func has_started() -> bool:
 	return not _conquered.is_empty() or _unlocked != _ids[0]
 
 
-func complete() -> bool:
+func is_complete() -> bool:
 	for id in _ids:
 		if not _conquered.has(id):
 			return false
@@ -43,7 +43,8 @@ func complete() -> bool:
 
 
 func is_unlocked(id: int) -> bool:
-	return _ids.find(id) <= _ids.find(_unlocked)
+	var index := _ids.find(id)
+	return index >= 0 and index <= _ids.find(_unlocked)
 
 
 func is_conquered(id: int) -> bool:
@@ -55,7 +56,7 @@ func best_rating(id: int) -> int:
 
 
 ## Erste freigeschaltete, noch nicht eroberte Mission (das aktuelle Ziel).
-func next_target() -> int:
+func next_mission_id() -> int:
 	for id in _ids:
 		if is_unlocked(id) and not _conquered.has(id):
 			return id
@@ -63,7 +64,7 @@ func next_target() -> int:
 
 
 ## Markiert eine Mission als gewonnen und schaltet die nächste frei.
-func conquer(id: int, rating: int = 1) -> void:
+func conquer(id: int, rating: int) -> void:
 	_conquered[id] = true
 	_best[id] = maxi(int(_best.get(id, 0)), rating)
 	var next_index := _ids.find(id) + 1
@@ -89,11 +90,12 @@ func code_for(id: int) -> String:
 	return MissionCodes.code_for_mission(id)
 
 
-## Löst einen Missionscode ein. Liefert die freigeschaltete Mission oder -1.
-func redeem_code(code: String) -> int:
+## Löst einen Missionscode ein. Liefert die freigeschaltete Mission oder `NO_MISSION`.
+func try_redeem_code(code: String) -> int:
 	var id := MissionCodes.mission_for_code(code, _ids)
-	if id >= 0:
-		conquer_up_to(id)
+	if id == NO_MISSION:
+		return NO_MISSION
+	conquer_up_to(id)
 	return id
 
 
@@ -127,4 +129,4 @@ func _save() -> void:
 	cfg.set_value("progress", "unlocked", _unlocked)
 	for id: int in _best:
 		cfg.set_value("best", str(id), _best[id])
-	persistent = cfg.save(path) == OK
+	last_save_succeeded = cfg.save(path) == OK

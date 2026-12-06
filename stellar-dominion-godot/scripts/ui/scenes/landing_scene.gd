@@ -1,7 +1,7 @@
 class_name LandingScene
 extends MenuScene
 ## Landesequenz (überspringbar): Der Planet schwillt im Fenster an, dann stürzt das Landungsschiff in Plasma gehüllt durch
-## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `{ "missionId": int }`.
+## die Atmosphäre. Endet im Spiel (JS: `LandingScene`). Parameter: `MissionParams`.
 
 const SPACE_TIME := 1.7
 const TOTAL_TIME := 5.2
@@ -38,13 +38,13 @@ var _jitter: Vector2 = Vector2.ZERO
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 31, 30.0, 120)
-	mission_id = int(params["missionId"])
+	mission_id = MissionParams.from_dict(params).mission_id
 	mission = services.mission(mission_id)
 	_sky = SKY.get(String(mission["biome"]), SKY["desert"])
 	for i in 70:
 		_streaks.append(_new_streak(true))
 	for i in 7:
-		_clouds.append({ "x": _rng.randf() * Const.SCREEN_W, "y": Const.SCREEN_H + i * 70.0, "w": 60.0 + _rng.randf() * 120.0, "s": 0.6 + _rng.randf() * 0.6 })
+		_clouds.append({ "x": _rng.randf() * Layout.SCREEN_W, "y": Layout.SCREEN_H + i * 70.0, "w": 60.0 + _rng.randf() * 120.0, "s": 0.6 + _rng.randf() * 0.6 })
 	_build_planet_viewport()
 	_glow_layer = DrawLayerNode.new()
 	_glow_layer.painter = _paint_glow
@@ -70,23 +70,23 @@ func _build_planet_viewport() -> void:
 
 func _new_streak(random_y: bool = false) -> Dictionary:
 	return {
-		"x": _rng.randf() * Const.SCREEN_W,
-		"y": _rng.randf() * Const.SCREEN_H if random_y else Const.SCREEN_H + _rng.randf() * 40.0,
+		"x": _rng.randf() * Layout.SCREEN_W,
+		"y": _rng.randf() * Layout.SCREEN_H if random_y else Layout.SCREEN_H + _rng.randf() * 40.0,
 		"len": 6.0 + _rng.randf() * 26.0,
 		"v": 420.0 + _rng.randf() * 520.0,
 	}
 
 
 func enter() -> void:
-	services.audio.stop_music(1.2)
-	services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.9)
+	services.music.stop(1.2)
+	services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.9)
 
 
 func _finish() -> void:
 	if _done:
 		return
 	_done = true
-	services.scenes.go(SceneNames.GAME, { "missionId": mission_id })
+	services.scenes.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
 
 
 func update(dt: float) -> void:
@@ -96,8 +96,8 @@ func update(dt: float) -> void:
 		_planet_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if not _voiced:
 			_voiced = true
-			services.audio.say_voice(VoiceLines.LANDING)
-			services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.7)
+			services.mission_audio.announce(VoiceLines.LANDING)
+			services.mission_audio.play_effect(SfxNames.DROPSHIP_ENGINE, 0.7)
 		for s in _streaks:
 			s["y"] = float(s["y"]) - float(s["v"]) * dt
 			if float(s["y"]) + float(s["len"]) < 0.0:
@@ -106,7 +106,7 @@ func update(dt: float) -> void:
 			cl["y"] = float(cl["y"]) - 260.0 * float(cl["s"]) * dt
 			if float(cl["y"]) + 40.0 < 0.0:
 				cl["y"] = 380.0 + _rng.randf() * 120.0
-				cl["x"] = _rng.randf() * Const.SCREEN_W
+				cl["x"] = _rng.randf() * Layout.SCREEN_W
 		var heat := _heat()
 		_jitter = Vector2(roundf((_rng.randf() - 0.5) * 3.0 * heat), roundf((_rng.randf() - 0.5) * 2.0 * heat))
 		for i in ceili(6.0 * heat):
@@ -155,9 +155,9 @@ func _paint_space(canvas: CanvasItem) -> void:
 func _paint_atmosphere(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
-	var band_h := float(Const.SCREEN_H) / _sky.size()
+	var band_h := float(Layout.SCREEN_H) / _sky.size()
 	for i in _sky.size():
-		canvas.draw_rect(Rect2(0, floorf(i * band_h), Const.SCREEN_W, ceilf(band_h)), Color(String(_sky[i])))
+		canvas.draw_rect(Rect2(0, floorf(i * band_h), Layout.SCREEN_W, ceilf(band_h)), Color(String(_sky[i])))
 	for cl in _clouds:
 		var cw := float(cl["w"])
 		var cx := float(cl["x"])
@@ -183,12 +183,12 @@ func _paint_atmosphere(canvas: CanvasItem) -> void:
 				a += 0.04
 	var k := (time - SPACE_TIME) / (TOTAL_TIME - SPACE_TIME)
 	var altitude := maxi(0, GfxMath.js_round(42000.0 * (1.0 - k) * (1.0 - k)))
-	painter.panel(canvas, 8, 8, 186, 40, UiPainter.PanelStyle.DARK)
+	painter.panel(canvas, Rect2(8, 8, 186, 40), UiPainter.PanelStyle.DARK)
 	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", 16, 14, UiPainter.color_named("red") if k < 0.7 else UiPainter.color_named("green"))
 	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), 16, 28, UiPainter.color_named("amber"))
 	font.draw(canvas, String(mission["planet"]).to_upper(), 632, 14, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW, 2)
 	if k > 0.86:
-		canvas.draw_rect(Rect2(0, 0, Const.SCREEN_W, Const.SCREEN_H), Color(0, 0, 0, roundf((k - 0.86) / 0.14 * 8.0) / 8.0))
+		canvas.draw_rect(Rect2(0, 0, Layout.SCREEN_W, Layout.SCREEN_H), Color(0, 0, 0, roundf((k - 0.86) / 0.14 * 8.0) / 8.0))
 
 
 ## Landungsschiff mit der Nase nach unten, mit Nearest-Filter vergrößert.
@@ -217,9 +217,9 @@ func _paint_glow(canvas: CanvasItem) -> void:
 	canvas.draw_texture_rect(frame.texture, _ship_rect(frame, 320.0 + _jitter.x, 160.0 + _jitter.y, SHIP_SCALE), false, Color(1, 1, 1, (heat - 0.3) * 0.35))
 
 
-func on_event(ev: Dictionary) -> bool:
-	var kind := String(ev.get("kind", ""))
-	if (kind == "pointerdown" and time > 0.3) or (kind == "keydown" and ["Escape", "Space", "Enter"].has(String(ev.get("code", "")))):
+func on_event(ev: UiInputEvent) -> bool:
+	var skip_key := ev.kind == UiInputEvent.Kind.KEY_DOWN and (ev.key == KEY_ESCAPE or ev.key == KEY_SPACE or ev.key == KEY_ENTER)
+	if (ev.kind == UiInputEvent.Kind.POINTER_DOWN and time > 0.3) or skip_key:
 		_finish()
 		return true
 	return false

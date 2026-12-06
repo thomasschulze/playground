@@ -18,24 +18,24 @@ func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 		_draw_unit(canvas, entity as Unit, origin, selected)
 
 
-## Platzierungsvorschau: `placement` = `{item, tx, ty, valid, cells?, player?}` (leer = nichts zeichnen).
-func draw_placement(canvas: CanvasItem, placement: Dictionary, origin: Vector2i) -> void:
-	var item: String = placement["item"]
+## Platzierungsvorschau des Gebäudes aus `placement` (unbekannte Gebäude werden nicht gezeichnet).
+func draw_placement(canvas: CanvasItem, placement: PlacementPreview, origin: Vector2i) -> void:
+	var item := placement.item
 	var def: Dictionary = BuildingDefs.BUILDINGS.get(item, {})
 	if def.is_empty():
 		return
 	var size: Array = def["size"]
 	var w := int(size[0])
 	var h := int(size[1])
-	var x := float(int(placement["tx"]) * TILE - origin.x)
-	var y := float(int(placement["ty"]) * TILE - origin.y)
-	var team_color := _ctx.color_of(int(placement.get("player", 0)))
+	var x := float(placement.tile.x * TILE - origin.x)
+	var y := float(placement.tile.y * TILE - origin.y)
+	var team_color := _ctx.color_of(placement.player)
 	var spr: AtlasFrame = _ctx.bank.wall(team_color, 0) if def.get("wall", false) else _ctx.bank.building(item, team_color, false, true, _ctx.crystal_key)
 	spr.draw(canvas, Vector2(x, y), Color(1, 1, 1, 0.55))
-	var cells: Variant = placement.get("cells")
+	var cells := placement.cells
 	for j in h:
 		for i in w:
-			var ok: bool = cells[j * w + i] if cells != null else bool(placement["valid"])
+			var ok: bool = cells[j * w + i] if not cells.is_empty() else placement.valid
 			var cx := x + i * TILE
 			var cy := y + j * TILE
 			canvas.draw_rect(Rect2(cx + 1, cy + 1, TILE - 2, TILE - 2), Color(80.0 / 255, 240.0 / 255, 90.0 / 255, 0.28) if ok else Color(240.0 / 255, 60.0 / 255, 40.0 / 255, 0.38))

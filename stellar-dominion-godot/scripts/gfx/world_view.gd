@@ -38,16 +38,19 @@ var _overlay: OverlayRenderer
 var _crystals: CrystalFieldRenderer
 var _projectiles: ProjectileRenderer
 var _layers: Array[DrawLayerNode] = []
-var _placement: Dictionary = {}
+var _placement: PlacementPreview = null
 var _items: Array[Dictionary] = []
 var _air: Array[Unit] = []
 
 
 ## Erzeugt eine sofort benutzbare Weltansicht: lädt die Geländedateien der Mission von `sim`.
 ## `view_size`: Größe des sichtbaren Spielfelds in Pixeln (Standard 496×360).
+## Fehlen die Geländedateien, meldet die Funktion `push_error` und liefert `null` (in jedem Build gleich).
 static func create(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, view_size: Vector2 = DEFAULT_VIEW_SIZE) -> WorldView:
 	var terrain := TerrainAssets.load_mission(sim.mission.id)
-	assert(terrain != null, "Geländedateien der Mission %d fehlen" % sim.mission.id)
+	if terrain == null:
+		push_error("Geländedateien der Mission %d fehlen" % sim.mission.id)
+		return null
 	return WorldView.new(sim, sprite_bank, pixel_font, terrain, view_size)
 
 
@@ -111,16 +114,16 @@ func advance(dt: float) -> void:
 	effects.update(dt)
 
 
-## Setzt Kamera und Zeichenoptionen und löst ein Neuzeichnen aus.
-## `view_pixels`: Kamerarechteck in Weltpixeln. Optionen: player, selection (Dictionary id→true), hover_id,
-## placement ({item, tx, ty, valid, cells?, player?}), show_health_all (die Zeit kommt über `advance`).
-func set_view(view_pixels: Rect2, options: Dictionary = {}) -> void:
+## Setzt Kamera und Zeichenoptionen und löst ein Neuzeichnen aus (die Zeit kommt über `advance`).
+## `view_pixels`: Kamerarechteck in Weltpixeln; `options`: Betrachter, Auswahl, Hover und Platzierung (Vorgabe: nichts davon).
+func set_view(view_pixels: Rect2, options: ViewOptions = null) -> void:
+	var opts := options if options != null else ViewOptions.new()
 	_ctx.view = _clamp_view(view_pixels)
-	_ctx.player = int(options.get("player", 0))
-	_ctx.selection = options.get("selection", {})
-	_ctx.hover_id = int(options.get("hover_id", 0))
-	_ctx.show_health_all = bool(options.get("show_health_all", false))
-	_placement = options.get("placement", {})
+	_ctx.player = opts.player
+	_ctx.selection = opts.selection
+	_ctx.hover_id = opts.hover_id
+	_ctx.show_health_all = opts.show_health_all
+	_placement = opts.placement
 	for layer in _layers:
 		layer.queue_redraw()
 
@@ -188,7 +191,7 @@ func _paint_overlays(c: CanvasItem) -> void:
 		_overlay.draw(c, it["e"], origin)
 	for u in _air:
 		_overlay.draw(c, u, origin)
-	if not _placement.is_empty():
+	if _placement != null:
 		_overlay.draw_placement(c, _placement, origin)
 
 

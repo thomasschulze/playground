@@ -23,7 +23,7 @@ func draw(canvas: CanvasItem, model: GameScreenModel, time: float) -> void:
 	if model.paused and not model.pause_menu.is_open:
 		_painter.font.draw(canvas, "PAUSE", VIEW_W / 2.0, VIEW_H / 2.0 - 20, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
 	else:
-		var speed := float(model.services.settings.get_value("gameSpeed"))
+		var speed := float(model.settings.game_speed)
 		if not is_equal_approx(speed, 1.0):
 			_painter.font.draw(canvas, "TEMPO: %s" % OptionsPanel.speed_label(speed), VIEW_W - 6, 6, UiPainter.color_named("yellow"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
 	draw_message_log(canvas, model.message_log, 8, VIEW_H - 8)
@@ -72,7 +72,7 @@ func _draw_timer(canvas: CanvasItem, mission: MissionState, time: float) -> void
 		canvas.draw_rect(Rect2(VIEW_W / 2.0 - 70, y, 140, 22), Color(BACKDROP_SHADE, 0.65))
 		_painter.font.draw(canvas, "XENIT %s / %s" % [Frames.format_number(harvested), Frames.format_number(goal)],
 				VIEW_W / 2.0, y + 2, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER)
-		_painter.bar(canvas, VIEW_W / 2.0 - 64, y + 13, 128, 6, harvested / goal, UiPainter.color_named("cyan"))
+		_painter.bar(canvas, Rect2(VIEW_W / 2.0 - 64, y + 13, 128, 6), harvested / goal, UiPainter.color_named("cyan"))
 
 
 func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:
@@ -100,7 +100,7 @@ func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:
 	canvas.draw_rect(Rect2(x, y, w, 18), Color(BACKDROP_SHADE, 0.62))
 	_painter.font.draw(canvas, text, x + 5, y + 2, UiPainter.color_named("text"))
 	var color := UiPainter.color_named("green") if ratio > 0.6 else (UiPainter.color_named("yellow") if ratio > 0.3 else UiPainter.color_named("red"))
-	_painter.bar(canvas, x + 5, y + 12, w - 10, 4, ratio, color, 0)
+	_painter.bar(canvas, Rect2(x + 5, y + 12, w - 10, 4), ratio, color, 0)
 
 
 ## Nachrichtenprotokoll von unten nach oben ab `bottom`.
@@ -109,7 +109,7 @@ func draw_message_log(canvas: CanvasItem, messages: MessageLog, x: float, bottom
 	for i in range(messages.messages.size() - 1, -1, -1):
 		var m := messages.messages[i]
 		var style := MessageLog.style_of(m["kind"])
-		var lines: Array[String] = m["lines"]
+		var lines: PackedStringArray = m["lines"]
 		var h := lines.size() * 10 + 3
 		y -= h
 		var alpha := MessageLog.alpha_of(m)

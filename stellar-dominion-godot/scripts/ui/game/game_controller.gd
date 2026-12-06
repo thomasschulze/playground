@@ -1,13 +1,12 @@
 class_name GameController
-extends RefCounted
+extends InputReceiver
 ## Eingabelogik im Spiel, bewusst einfach im C&C1-Stil (Port von ui/game/GameController.js):
 ##   Linksklick = Kontextaktion des aktiven Modus   Ziehen = Rahmenauswahl   Doppelklick = alle dieses Typs im Bild
 ##   Rechtsklick = Modus abbrechen, sonst abwählen
-## dazu Kamerascrollen (Pfeile, Bildschirmrand, Minimap, Zwei-Finger) und Hotkeys.
+## dazu Kamerascrollen (`CameraScroller`: Pfeile, Bildschirmrand; Minimap und Zwei-Finger-Pan) und Hotkeys.
 ##
-## `handle(ev)` nimmt Dictionaries im Schema von `InputMapper.make_event` (kind, x, y, button, code, ctrl, shift …).
+## `handle(ev)` nimmt `UiInputEvent`s; Hotkeys kommen als Aktionen (`UiActions`), nie als Tastencodes.
 
-const SCROLL_SPEED := 560.0 ## Bildschirmpixel pro Sekunde bei Scrolltempo 1
 const DRAG_THRESHOLD := 5.0
 const GROUP_DOUBLE_TAP := 0.4
 
@@ -38,8 +37,8 @@ var world: SimView
 var player: int
 var camera: Camera
 var selection: Selection
-var audio: UiAudioPort
-var settings: SettingsPort
+var sounds: UiSounds
+var announcer: MissionAudioPort
 var input: InputState
 
 var mode: InteractionMode
@@ -51,47 +50,49 @@ var last_alert: Vector2 = Vector2.ZERO
 
 var _issue: Callable
 var _mode_context: ModeContext
+var _scroller: CameraScroller
+## Hotkey-Aktion → Wirkung (Kontrollgruppen und Esc behandelt `_key` selbst)
+var _hotkeys: Dictionary[StringName, Callable] = {}
 var _last_recall_n: int = -1
 var _last_recall_t: float = -10.0
 var _time: float = 0.0
-var _edge_dir: String = ""
 
 
-## `issue_command`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler an die Sim aus.
-func _init(sim: SimView, local_player: int, view_camera: Camera, sel: Selection, ui_audio: UiAudioPort,
-		ui_settings: SettingsPort, input_state: InputState, issue_command: Callable) -> void:
-	world = sim
-	player = local_player
+## `ports`: Klang, Ansagen, Einstellungen und Zeigerzustand (`GameScreenPorts`). `issue_command`: `(cmd: Dictionary) -> bool`
+## gibt einen Befehl für den lokalen Spieler an die Sim aus (`true` = angenommen, siehe `GameSession.issue`).
+## Welt und Spieler stammen aus der Auswahl.
+func _init(view_camera: Camera, sel: Selection, ports: GameScreenPorts, issue_command: Callable) -> void:
+	world = sel.world
+	player = sel.player
 	camera = view_camera
 	selection = sel
-	audio = ui_audio
-	settings = ui_settings
-	input = input_state
+	sounds = ports.sounds
+	announcer = ports.mission_audio
+	input = ports.input
 	_issue = issue_command
-	_mode_context = ModeContext.new()
-	_mode_context.world = sim
-	_mode_context.player = local_player
-	_mode_context.selection = sel
-	_mode_context.audio = ui_audio
-	_mode_context.issue = issue_command
-	_mode_context.select_entities = select
-	_mode_context.set_mode = _set_mode
+	_scroller = CameraScroller.new(view_camera, ports.input, ports.settings)
+	_mode_context = ModeContext.new(world, player, sel, sounds, announcer, issue_command)
+	_mode_context.normal_requested.connect(reset_mode)
+	_mode_context.selection_requested.connect(select)
 	mode = NormalMode.new(_mode_context)
+	_hotkeys = {
+		UiActions.STOP: _stop_selection,
+		UiActions.ATTACK_MOVE: _begin_attack_move,
+		UiActions.DEPLOY: _deploy_selected,
+		UiActions.HOME_BASE: center_on_base,
+		UiActions.LAST_ALERT: _jump_to_alert,
+	}
 
 
-## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`).
-func issue(command: Dictionary) -> void:
-	_issue.call(command)
+## Gibt einen Befehl für den lokalen Spieler aus (der einzige Befehlsweg der UI; siehe `_init`). Liefert, ob die Sim ihn annahm.
+func issue(command: Dictionary) -> bool:
+	return bool(_issue.call(command))
 
 
 # ---------------------------------------------------------------- Modi
 
-func mode_name() -> StringName:
-	return mode.mode_name()
-
-
-func _set_mode(new_mode: InteractionMode) -> void:
-	mode = new_mode
+func mode_kind() -> InteractionMode.Kind:
+	return mode.kind()
 
 
 func reset_mode() -> void:
@@ -103,10 +104,10 @@ func start_placement(item: String, still_ready: Callable) -> void:
 	mode = PlacementMode.new(_mode_context, item, still_ready)
 
 
-## Schaltet ein Seitenleisten-Werkzeug (`&"sell"` / `&"repair"`) um.
-func toggle_tool(tool: StringName) -> void:
-	if mode.mode_name() == tool:
-		mode = NormalMode.new(_mode_context)
+## Schaltet ein Seitenleisten-Werkzeug (`Kind.SELL` oder `Kind.REPAIR`) um: gleiches Werkzeug nochmal = zurück in den Normalmodus.
+func toggle_tool(tool: InteractionMode.Kind) -> void:
+	if mode.kind() == tool:
+		reset_mode()
 	else:
 		mode = StructureToolMode.new(_mode_context, tool)
 
@@ -114,17 +115,17 @@ func toggle_tool(tool: StringName) -> void:
 # ---------------------------------------------------------------- Auswahl
 
 ## Wählt Entities: eigene Einheiten, sonst einzelne fremde Entity / Gebäude zur Ansicht, sonst leert es die Auswahl.
-func select(entities: Array) -> void:
+func select(entities: Array[Entity]) -> void:
 	var own: Array[int] = []
-	for e: Entity in entities:
+	for e in entities:
 		if e.owner == player and not e.is_building:
 			own.append(e.id)
 	if not own.is_empty():
 		selection.set_ids(own)
-		audio.ui_select()
+		sounds.select()
 	elif not entities.is_empty():
-		selection.set_ids([(entities[0] as Entity).id])
-		audio.ui_click()
+		selection.set_ids([entities[0].id])
+		sounds.click()
 	else:
 		selection.clear()
 
@@ -133,48 +134,10 @@ func select(entities: Array) -> void:
 
 func update(dt: float) -> void:
 	_time += dt
-	_scroll(dt)
+	_scroller.update(dt, drag != null)
 	_refresh_hover()
 	if mode.expired():
 		reset_mode()
-
-
-func _setting_float(key: String, fallback: float) -> float:
-	var v: Variant = settings.get_value(key)
-	return float(v) if v != null else fallback
-
-
-func _scroll(dt: float) -> void:
-	var speed := SCROLL_SPEED * _setting_float("scrollSpeed", 1.0) * dt
-	var dx := 0.0
-	var dy := 0.0
-	if input.has_key("ArrowLeft"):
-		dx -= 1.0
-	if input.has_key("ArrowRight"):
-		dx += 1.0
-	if input.has_key("ArrowUp"):
-		dy -= 1.0
-	if input.has_key("ArrowDown"):
-		dy += 1.0
-	_edge_dir = ""
-	var edge: Variant = settings.get_value("edgeScroll")
-	if (edge == null or bool(edge)) and input.inside and input.type == "mouse" and drag == null:
-		var ex := 0.0
-		var ey := 0.0
-		if input.x < Layout.EDGE_SCROLL_MARGIN:
-			ex = -1.0
-		elif input.x >= Layout.SCREEN_W - Layout.EDGE_SCROLL_MARGIN:
-			ex = 1.0
-		if input.y < Layout.EDGE_SCROLL_MARGIN:
-			ey = -1.0
-		elif input.y >= Layout.SCREEN_H - Layout.EDGE_SCROLL_MARGIN:
-			ey = 1.0
-		if ex != 0.0 or ey != 0.0:
-			_edge_dir = ("n" if ey < 0.0 else ("s" if ey > 0.0 else "")) + ("w" if ex < 0.0 else ("e" if ex > 0.0 else ""))
-			dx += ex
-			dy += ey
-	if dx != 0.0 or dy != 0.0:
-		camera.scroll_by(dx * speed, dy * speed)
 
 
 func _refresh_hover() -> void:
@@ -182,7 +145,7 @@ func _refresh_hover() -> void:
 	var h := HoverInfo.new()
 	h.tile = tile
 	h.target = _visible_target(tile)
-	h.shift = input.has_key("ShiftLeft") or input.has_key("ShiftRight")
+	h.shift = input.shift_down
 	hover = h
 
 
@@ -197,10 +160,10 @@ func _visible_target(tile: Vector2) -> Entity:
 	return e if world.is_visible(player, floori(e.x), floori(e.y)) else null
 
 
-## Platzierungs-Overlay für die Weltansicht (leer außerhalb des Platzierungsmodus oder abseits der Karte).
-func placement_overlay() -> Dictionary:
+## Platzierungsvorschau für die Weltansicht (null außerhalb des Platzierungsmodus oder abseits der Karte).
+func placement_overlay() -> PlacementPreview:
 	if not camera.contains_screen(input.x, input.y):
-		return {}
+		return null
 	return mode.placement(hover)
 
 
@@ -211,8 +174,9 @@ func hover_id() -> int:
 
 ## Zeigerart für den Mauszeiger.
 func cursor() -> StringName:
-	if _edge_dir != "":
-		return StringName("scroll-" + _edge_dir) # `UiCursors.Kind.SCROLL_*`
+	var edge := _scroller.edge_cursor()
+	if edge != &"":
+		return edge
 	if not camera.contains_screen(input.x, input.y):
 		return UiCursors.Kind.DEFAULT
 	if drag != null and drag.active:
@@ -230,51 +194,46 @@ func drag_rect() -> Rect2i:
 # ---------------------------------------------------------------- Eingabe
 
 ## Verarbeitet Zeiger- und Hotkey-Ereignisse im Spielfeld. Liefert true, wenn verbraucht.
-func handle(ev: Dictionary) -> bool:
-	match String(ev.get("kind", "")):
-		"pointerdown": return _pointer_down(ev)
-		"pointermove": return _pointer_move(ev)
-		"pointerup": return _pointer_up(ev)
-		"dblclick": return _double_click(ev)
-		"cancel":
+func handle(ev: UiInputEvent) -> bool:
+	match ev.kind:
+		UiInputEvent.Kind.POINTER_DOWN: return _pointer_down(ev)
+		UiInputEvent.Kind.POINTER_MOVE: return _pointer_move(ev)
+		UiInputEvent.Kind.POINTER_UP: return _pointer_up(ev)
+		UiInputEvent.Kind.DOUBLE_CLICK: return _double_click(ev)
+		UiInputEvent.Kind.CANCEL:
 			drag = null
 			return true
-		"pan":
-			camera.scroll_by(-float(ev.get("dx", 0.0)), -float(ev.get("dy", 0.0)))
+		UiInputEvent.Kind.PAN:
+			camera.scroll_by(-ev.dx, -ev.dy)
 			return true
-		"keydown": return _key(ev)
+		UiInputEvent.Kind.KEY_DOWN: return _key(ev)
 	return false
 
 
-func _pointer_down(ev: Dictionary) -> bool:
-	var x := float(ev.get("x", 0.0))
-	var y := float(ev.get("y", 0.0))
-	if not camera.contains_screen(x, y):
+func _pointer_down(ev: UiInputEvent) -> bool:
+	if not camera.contains_screen(ev.x, ev.y):
 		return false
-	var button := int(ev.get("button", 0))
-	if button == 2:
-		if mode.mode_name() != &"normal":
-			reset_mode()
-		else:
+	if ev.button == UiInputEvent.ButtonId.RIGHT:
+		if not mode.on_cancel():
 			selection.clear()
 		return true
-	if button == 0:
-		drag = DragState.new(x, y)
+	if ev.button == UiInputEvent.ButtonId.LEFT:
+		drag = DragState.new(ev.x, ev.y)
 	return true
 
 
-func _pointer_move(ev: Dictionary) -> bool:
+func _pointer_move(ev: UiInputEvent) -> bool:
 	if drag == null:
 		return false
-	drag.x1 = maxf(0.0, minf(Layout.VIEW_W - 1.0, float(ev.get("x", 0.0))))
-	drag.y1 = maxf(0.0, minf(Layout.VIEW_H - 1.0, float(ev.get("y", 0.0))))
-	if not drag.active and mode.mode_name() == &"normal" and Vector2(drag.x1 - drag.x0, drag.y1 - drag.y0).length() > DRAG_THRESHOLD:
+	drag.x1 = maxf(0.0, minf(Layout.VIEW_W - 1.0, ev.x))
+	drag.y1 = maxf(0.0, minf(Layout.VIEW_H - 1.0, ev.y))
+	if not drag.active and mode.allows_drag_select() and Vector2(drag.x1 - drag.x0, drag.y1 - drag.y0).length() > DRAG_THRESHOLD:
 		drag.active = true
 	return true
 
 
-func _pointer_up(ev: Dictionary) -> bool:
-	if int(ev.get("button", 0)) != 0 or drag == null:
+func _pointer_up(ev: UiInputEvent) -> bool:
+	if ev.button != UiInputEvent.ButtonId.LEFT or drag == null:
 		return false
 	var d := drag
 	drag = null
@@ -296,12 +255,10 @@ func _pointer_up(ev: Dictionary) -> bool:
 	return true
 
 
-func _double_click(ev: Dictionary) -> bool:
-	var x := float(ev.get("x", 0.0))
-	var y := float(ev.get("y", 0.0))
-	if not camera.contains_screen(x, y) or mode.mode_name() != &"normal":
+func _double_click(ev: UiInputEvent) -> bool:
+	if not camera.contains_screen(ev.x, ev.y) or not mode.is_default():
 		return false
-	var t := _visible_target(camera.screen_to_tile(x, y))
+	var t := _visible_target(camera.screen_to_tile(ev.x, ev.y))
 	if t == null or t.owner != player or t.is_building:
 		return false
 	var a := camera.screen_to_tile(0.0, 0.0)
@@ -314,52 +271,52 @@ func _double_click(ev: Dictionary) -> bool:
 	return true
 
 
-func _key(ev: Dictionary) -> bool:
-	var code := String(ev.get("code", ""))
-	if code.length() == 6 and code.begins_with("Digit") and code[5] >= "0" and code[5] <= "9":
-		var n := int(code[5])
-		if bool(ev.get("ctrl", false)) or bool(ev.get("shift", false)):
-			if selection.assign_group(n) > 0:
-				audio.ui_confirm()
+func _key(ev: UiInputEvent) -> bool:
+	if ev.action == UiActions.GROUP:
+		if ev.ctrl or ev.shift:
+			if selection.assign_group(ev.index) > 0:
+				sounds.confirm()
 		else:
-			_recall(n)
+			_recall(ev.index)
 		return true
-	match code:
-		"Escape":
-			if mode.mode_name() != &"normal":
-				reset_mode()
-				return true
-			return false
-		"KeyS":
-			var ids: Array[int] = []
-			for u in selection.own_units():
-				ids.append(u.id)
-			if not ids.is_empty():
-				_issue.call({ "type": Protocol.Command.STOP, "ids": ids })
-				audio.ui_ack_move()
-			return true
-		"KeyA":
-			if not selection.own_units().is_empty():
-				mode = AttackMoveMode.new(_mode_context)
-			return true
-		"KeyD":
-			for u in selection.own_units():
-				if u.is_deployer:
-					if world.can_deploy(u.id):
-						_issue.call({ "type": Protocol.Command.DEPLOY, "id": u.id })
-						audio.ui_ack_move()
-					else:
-						audio.ui_error()
-					break
-			return true
-		"KeyH", "Home":
-			center_on_base()
-			return true
-		"Space":
-			if has_alert:
-				camera.center_on_tile(last_alert.x, last_alert.y)
-			return true
-	return false
+	if ev.action == UiActions.MENU:
+		return mode.on_cancel()
+	var handler: Callable = _hotkeys.get(ev.action, Callable())
+	if not handler.is_valid():
+		return false
+	handler.call()
+	return true
+
+
+func _stop_selection() -> void:
+	var ids: Array[int] = []
+	for u in selection.own_units():
+		ids.append(u.id)
+	if not ids.is_empty():
+		_issue.call({ "type": Protocol.Command.STOP, "ids": ids })
+		sounds.ack_move()
+
+
+func _begin_attack_move() -> void:
+	if not selection.own_units().is_empty():
+		mode = AttackMoveMode.new(_mode_context)
+
+
+## Entfaltet das erste entfaltbare Fahrzeug der Auswahl (MBF); meldet einen Fehlklang, wenn hier kein Platz ist.
+func _deploy_selected() -> void:
+	for u in selection.own_units():
+		if u.is_deployer:
+			if world.can_deploy(u.id):
+				_issue.call({ "type": Protocol.Command.DEPLOY, "id": u.id })
+				sounds.ack_move()
+			else:
+				sounds.error()
+			break
+
+
+func _jump_to_alert() -> void:
+	if has_alert:
+		camera.center_on_tile(last_alert.x, last_alert.y)
 
 
 func _recall(n: int) -> void:
@@ -377,7 +334,7 @@ func _recall(n: int) -> void:
 			cy += u.y
 		camera.center_on_tile(cx / units.size(), cy / units.size())
 	else:
-		audio.ui_select()
+		sounds.select()
 
 
 func center_on_base() -> void:

@@ -38,8 +38,12 @@ func contains(px: float, py: float) -> bool:
 	return px >= x and py >= y and px < x + w and py < y + h
 
 
+func rect() -> Rect2:
+	return Rect2(x, y, w, h)
+
+
 ## Tastatur, solange das Widget den Fokus hat. Liefert true, wenn verbraucht (Texteingabe).
-func key(_ev: Dictionary) -> bool:
+func key(_ev: UiInputEvent) -> bool:
 	return false
 
 
@@ -63,6 +67,5 @@ func adjust(_direction: int) -> bool:
 	return false
 
 
-## `state`: `hover`, `pressed`, `focus` (bool) und `time` (Sekunden).
-func draw(_canvas: CanvasItem, _painter: UiPainter, _state: Dictionary) -> void:
+func draw(_canvas: CanvasItem, _painter: UiPainter, _state: WidgetVisualState) -> void:
 	pass

@@ -47,7 +47,7 @@ func handle_event(e: Dictionary) -> void:
 			if String(e.get("warhead", "")) == "bullet":
 				_play_at(SfxNames.IMPACT_SMALL, _x(e), _y(e), RANGE_SMALL)
 			else:
-				_play_at(SfxNames.EXPLOSION_MEDIUM if _num(e, "splash") >= 1.0 else "explosion_small", _x(e), _y(e), RANGE_MEDIUM, 0.6)
+				_play_at(SfxNames.EXPLOSION_MEDIUM if _num(e, "splash") >= 1.0 else SfxNames.EXPLOSION_SMALL, _x(e), _y(e), RANGE_MEDIUM, 0.6)
 		Protocol.Event.EXPLODED:
 			var size := clampi(int(_num(e, "size")), 1, 4)
 			_play_at(EXPLOSION_BY_SIZE[size], _x(e), _y(e), RANGE_LARGE if size >= 3 else RANGE_MEDIUM)

@@ -50,7 +50,7 @@ static func draw(canvas: CanvasItem, painter: UiPainter, area: Rect2i) -> void:
 	for i in SECTIONS.size():
 		var sec: Dictionary = SECTIONS[i]
 		var cx := area.position.x + i * (col_w + 10)
-		painter.caption(canvas, cx, area.position.y, col_w, String(sec["title"]))
+		painter.caption(canvas, Vector2(cx, area.position.y), col_w, String(sec["title"]))
 		var rows: Array = sec["rows"]
 		for r in rows.size():
 			var row: Array = rows[r]

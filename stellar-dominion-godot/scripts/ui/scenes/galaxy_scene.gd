@@ -41,9 +41,10 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
 		node.planet = add_planet(String(m["biome"]), node.size, { "seed": int(m["id"]) * 13 })
 		nodes.append(node)
-	selected = _node_for(services.progress.next_target())
+	selected = _node_for(services.progress.next_mission_id())
 	if selected == null:
 		selected = nodes[0]
+	escape_target = SceneNames.TITLE
 	_build_widgets()
 	_update_planets()
 
@@ -60,9 +61,9 @@ func _build_widgets() -> void:
 	for i in OptionDefs.DIFFICULTIES.size():
 		var d: Dictionary = OptionDefs.DIFFICULTIES[i]
 		var key: String = d["key"]
-		var b := add_button(Rect2i(446 + i * 64, 4, 62, 14), String(d["label"]), func() -> void: settings.set_value("difficulty", key))
-		b.active_when = func() -> bool: return settings.get_value("difficulty") == key
-	add_button(Rect2i(8, INFO_Y + 44, 96, 16), "Hauptmenü", func() -> void: services.scenes.go(SceneNames.TITLE))
+		var b := add_button(Rect2i(446 + i * 64, 4, 62, 14), String(d["label"]), func() -> void: settings.difficulty = key)
+		b.active_when = func() -> bool: return settings.difficulty == key
+	add_button(Rect2i(8, INFO_Y + 44, 96, 16), "Hauptmenü", func() -> void: services.scenes.go_to(SceneNames.TITLE))
 	start_button = add_button(Rect2i(506, INFO_Y + 40, 126, 20), "Einsatzbesprechung", func() -> void: _open(selected))
 	start_button.enabled_when = func() -> bool: return _is_unlocked(selected)
 
@@ -73,9 +74,9 @@ func _is_unlocked(node: MapNode) -> bool:
 
 func _open(node: MapNode) -> void:
 	if not _is_unlocked(node):
-		services.audio.ui_error()
+		services.sounds.error()
 		return
-	services.scenes.go(SceneNames.BRIEFING, { "missionId": int(node.mission["id"]) })
+	services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(int(node.mission["id"])))
 
 
 func _node_at(x: float, y: float) -> MapNode:
@@ -86,7 +87,7 @@ func _node_at(x: float, y: float) -> MapNode:
 
 
 func enter() -> void:
-	services.audio.play_music("galaxy")
+	services.music.play("galaxy")
 
 
 func update(dt: float) -> void:
@@ -117,7 +118,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	for n in nodes:
 		_draw_node(canvas, n)
-	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, UiPainter.PanelStyle.DARK)
+	painter.panel(canvas, Rect2(0, 0, Layout.SCREEN_W, 22), UiPainter.PanelStyle.DARK)
 	painter.font.draw(canvas, "GALAXIEKARTE  ·  ORION-SEKTOR", 8, 7, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
 	painter.font.draw(canvas, "SCHWIERIGKEIT", 440, 7, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_info(canvas)
@@ -140,7 +141,7 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 		canvas.draw_rect(Rect2(fx + 1, fy, 7, 4), Color("#5c9ee8"))
 		canvas.draw_rect(Rect2(fx + 1, fy + 4, 7, 1), Color("#244f96"))
 		canvas.draw_rect(Rect2(fx + 3, fy + 1, 2, 2), Color("#f2f4f0"))
-	if unlocked and not conquered and id == progress.next_target():
+	if unlocked and not conquered and id == progress.next_mission_id():
 		var pulse := int(floorf(time * 4.0)) % 2
 		var side := (r + 3 + pulse) * 2 + 1
 		Frames.draw_corner_brackets(canvas, n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side, UiPainter.color_named("amber"), 6)
@@ -155,13 +156,13 @@ func _draw_info(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var progress := services.progress
-	painter.panel(canvas, 0, INFO_Y, Const.SCREEN_W, 68, UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(0, INFO_Y, Layout.SCREEN_W, 68), UiPainter.PanelStyle.PLATE)
 	var n := hover if hover != null else selected
 	if n == null:
 		return
 	var m := n.mission
 	var id := int(m["id"])
-	painter.panel(canvas, 112, INFO_Y + 6, 386, 56, UiPainter.PanelStyle.SCREEN)
+	painter.panel(canvas, Rect2(112, INFO_Y + 6, 386, 56), UiPainter.PanelStyle.SCREEN)
 	if not progress.is_unlocked(id):
 		font.draw(canvas, "UNBEKANNTE WELT", 122, INFO_Y + 12, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, PixelFont.NO_SHADOW, 2)
 		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", 122, INFO_Y + 38, UiPainter.color_named("grey"))
@@ -184,47 +185,44 @@ func _draw_stars(canvas: CanvasItem, x: int, y: int, rating: int) -> void:
 		canvas.draw_rect(Rect2(x + i * 9 + 1, y + 1, 5, 5), color)
 
 
-func on_event(ev: Dictionary) -> bool:
-	var kind := String(ev.get("kind", ""))
-	if ui.handle(ev):
-		if kind == "pointermove":
-			hover = null
-		return true
-	var x := float(ev.get("x", 0.0))
-	var y := float(ev.get("y", 0.0))
-	match kind:
-		"pointermove":
-			var n := _node_at(x, y)
+## Ein Widget hat den Zeiger: kein Planet ist überfahren.
+func on_widget_handled(ev: UiInputEvent) -> void:
+	if ev.kind == UiInputEvent.Kind.POINTER_MOVE:
+		hover = null
+
+
+func on_unhandled_event(ev: UiInputEvent) -> bool:
+	match ev.kind:
+		UiInputEvent.Kind.POINTER_MOVE:
+			var n := _node_at(ev.x, ev.y)
 			if n != hover and n != null:
-				services.audio.ui_hover()
+				services.sounds.hover()
 			hover = n
-		"pointerdown":
-			if int(ev.get("button", 0)) != 0:
+		UiInputEvent.Kind.POINTER_DOWN:
+			if ev.button != UiInputEvent.ButtonId.LEFT:
 				return false
-			var n := _node_at(x, y)
+			var n := _node_at(ev.x, ev.y)
 			if n == null:
 				return false
 			if n == selected and _is_unlocked(n):
-				services.audio.ui_confirm()
+				services.sounds.confirm()
 				_open(n)
 				return true
 			selected = n
-			services.audio.ui_click()
-		"dblclick":
-			var n := _node_at(x, y)
+			services.sounds.click()
+		UiInputEvent.Kind.DOUBLE_CLICK:
+			var n := _node_at(ev.x, ev.y)
 			if n != null:
 				_open(n)
-		"keydown":
-			match String(ev.get("code", "")):
-				"Escape":
-					services.scenes.go(SceneNames.TITLE)
-				"Enter", "NumpadEnter":
+		UiInputEvent.Kind.KEY_DOWN:
+			match ev.key:
+				KEY_ENTER, KEY_KP_ENTER:
 					_open(selected)
-				"ArrowRight", "ArrowLeft":
-					var i := nodes.find(selected) + (1 if String(ev["code"]) == "ArrowRight" else -1)
+				KEY_RIGHT, KEY_LEFT:
+					var i := nodes.find(selected) + (1 if ev.key == KEY_RIGHT else -1)
 					if i >= 0 and i < nodes.size():
 						selected = nodes[i]
-						services.audio.ui_hover()
+						services.sounds.hover()
 	return false
 
 

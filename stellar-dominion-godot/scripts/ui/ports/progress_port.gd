@@ -3,9 +3,17 @@ extends RefCounted
 ## Was die Szenen vom Kampagnenfortschritt brauchen (JS: `ProgressPort`). Die Basisklasse ist ein frischer Spielstand ohne
 ## Speicher; `CampaignProgress` (app) überschreibt alles mit echtem, gespeichertem Zustand.
 
+## Ergebnis von `try_redeem_code` bei ungültigem Code.
+const NO_MISSION := -1
+
 
 ## Hat der Spieler bereits Fortschritt (mehr als die erste Mission freigeschaltet oder erobert)?
-func started() -> bool:
+func has_started() -> bool:
+	return false
+
+
+## Sind alle Missionen erobert?
+func is_complete() -> bool:
 	return false
 
 
@@ -23,11 +31,12 @@ func best_rating(_id: int) -> int:
 
 
 ## Erste freigeschaltete, noch nicht eroberte Mission.
-func next_target() -> int:
+func next_mission_id() -> int:
 	return 1
 
 
-func conquer(_id: int, _rating: int = 1) -> void:
+## Markiert eine Mission als gewonnen (`rating` 1..3 Sterne) und schaltet die nächste frei.
+func conquer(_id: int, _rating: int) -> void:
 	pass
 
 
@@ -36,9 +45,9 @@ func code_for(_id: int) -> String:
 	return ""
 
 
-## Löst einen Code ein: freigeschaltete Mission oder -1.
-func redeem_code(_code: String) -> int:
-	return -1
+## Löst einen Code ein: Id der freigeschalteten Mission oder `NO_MISSION`.
+func try_redeem_code(_code: String) -> int:
+	return NO_MISSION
 
 
 func reset() -> void:

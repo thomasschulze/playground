@@ -9,14 +9,10 @@ const ICON_W := 64
 const ICON_H := 40
 
 ## Wirkung eines Klicks (Rückgabe von `click_option`).
-const CLICK_NONE := &"none"
-const CLICK_ERROR := &"error"
-const CLICK_BUILD := &"build"
-const CLICK_CANCEL := &"cancel"
-const CLICK_PLACE := &"place"
+enum Click { NONE, ERROR, BUILD, CANCEL, PLACE }
 
-## Bereich der Spalte: `x`, `y`, `rowH`, `rows` (siehe `Layout.grid_column`)
-var rect: Dictionary
+## Lage der Spalte im Bau-Raster (siehe `Layout.grid_column`)
+var rect: GridColumnRect
 ## Welche Optionen gehören in die Spalte: `(option: BuildOption) -> bool`
 var filter: Callable
 var title: String
@@ -24,7 +20,7 @@ var offset: int = 0
 var options: Array[BuildOption] = []
 
 
-func _init(column_rect: Dictionary, option_filter: Callable, column_title: String) -> void:
+func _init(column_rect: GridColumnRect, option_filter: Callable, column_title: String) -> void:
 	rect = column_rect
 	filter = option_filter
 	title = column_title
@@ -53,7 +49,7 @@ func set_options(all: Array[BuildOption]) -> void:
 
 
 func max_offset() -> int:
-	return maxi(0, options.size() - int(rect["rows"]))
+	return maxi(0, options.size() - rect.rows)
 
 
 ## Scrollt um `dir` Zeilen; liefert, ob sich etwas bewegt hat.
@@ -65,13 +61,13 @@ func scroll(dir: int) -> bool:
 
 ## Option an einem Bildschirmpunkt oder null.
 func hit(px: float, py: float) -> BuildOption:
-	var rx: float = rect["x"]
-	var ry: float = rect["y"]
+	var rx := float(rect.bounds.position.x)
+	var ry := float(rect.bounds.position.y)
 	if px < rx or px >= rx + ICON_W or py < ry:
 		return null
-	var row_h: float = rect["rowH"]
+	var row_h := float(rect.row_h)
 	var row := floori((py - ry) / row_h)
-	if row >= int(rect["rows"]) or fposmod(py - ry, row_h) >= ICON_H:
+	if row >= rect.rows or fposmod(py - ry, row_h) >= ICON_H:
 		return null
 	var i := offset + row
 	return options[i] if i < options.size() else null
@@ -85,38 +81,38 @@ func rect_of(option: BuildOption) -> Rect2i:
 			i = k
 			break
 	i -= offset
-	if i < 0 or i >= int(rect["rows"]):
+	if i < 0 or i >= rect.rows:
 		return Rect2i()
-	return Rect2i(int(rect["x"]), int(rect["y"]) + i * int(rect["rowH"]), ICON_W, ICON_H)
+	return Rect2i(rect.row_origin(i), Vector2i(ICON_W, ICON_H))
 
 
 ## Wirkung eines Klicks auf eine Option: Links baut oder startet das Platzieren, Rechts bricht ab (wie Sidebar.js).
-## `issue`: `(cmd: Dictionary) -> void` gibt einen Befehl für den lokalen Spieler aus (`GameController.issue`, der einzige Befehlsweg).
-## `place`: `(item: String) -> void` startet die Platzierung (`GameController.start_placement`).
-## Liefert die Wirkung (`CLICK_*`).
-static func click_option(option: BuildOption, button: int, issue: Callable, audio: UiAudioPort, place: Callable) -> StringName:
+## Befehle, Klänge, Ansagen und der Platzierungsmodus laufen über den `controller` (der einzige Befehlsweg der UI).
+static func click_option(option: BuildOption, button: UiInputEvent.ButtonId, controller: GameController) -> Click:
 	var item := option.item
-	if button == 2:
+	if button == UiInputEvent.ButtonId.RIGHT:
 		if option.is_queued():
-			issue.call({ "type": Protocol.Command.CANCEL, "item": item })
-			audio.say_voice(VoiceLines.CANCELLED)
-			return CLICK_CANCEL
-		return CLICK_NONE
-	if button != 0:
-		return CLICK_NONE
+			controller.issue({ "type": Protocol.Command.CANCEL, "item": item })
+			controller.announcer.announce(VoiceLines.CANCELLED)
+			return Click.CANCEL
+		return Click.NONE
+	if button != UiInputEvent.ButtonId.LEFT:
+		return Click.NONE
 	if not option.prerequisites_met:
-		audio.ui_error()
-		return CLICK_ERROR
+		controller.sounds.error()
+		return Click.ERROR
 	if option.ready:
-		audio.ui_click()
-		place.call(item)
-		return CLICK_PLACE
+		controller.sounds.click()
+		var world := controller.world
+		var player := controller.player
+		controller.start_placement(item, func() -> bool: return structure_ready(world, player, item))
+		return Click.PLACE
 	if not option.can_queue:
-		audio.ui_error()
-		return CLICK_ERROR
-	audio.ui_click()
-	issue.call({ "type": Protocol.Command.BUILD, "item": item })
-	return CLICK_BUILD
+		controller.sounds.error()
+		return Click.ERROR
+	controller.sounds.click()
+	controller.issue({ "type": Protocol.Command.BUILD, "item": item })
+	return Click.BUILD
 
 
 ## Wartet das fertige Gebäude `item` noch auf Platzierung? (Für `PlacementMode.still_ready`.)

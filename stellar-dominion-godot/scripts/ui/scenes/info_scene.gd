@@ -1,14 +1,15 @@
 class_name InfoScene
 extends MenuScene
 ## Basis für Optionen, Steuerung und Abspann (JS: `InfoScene`): Sternenhintergrund, Zurück-Knopf und Esc kehren zur Szene
-## `params.back` zurück (Standard: Titel).
+## `BackParams.back` zurück (Standard: Titel).
 
 var back: StringName
 
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 5, 3.0)
-	back = StringName(String(params.get("back", SceneNames.TITLE)))
+	back = BackParams.from_dict(params).back
+	escape_target = back
 
 
 ## Legt den Zurück-Knopf an und gibt ihm den Fokus.
@@ -19,11 +20,5 @@ func add_back_button(x: int, y: int) -> UiButton:
 
 
 func _go_back() -> void:
-	services.scenes.go(back)
+	services.scenes.go_to(back)
 
-
-func on_unhandled_event(ev: Dictionary) -> bool:
-	if String(ev.get("kind", "")) == "keydown" and String(ev.get("code", "")) == "Escape":
-		_go_back()
-		return true
-	return false

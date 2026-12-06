@@ -19,7 +19,7 @@ func _own_units(model: GameScreenModel, type: String = "") -> Array[Unit]:
 
 ## Spielbildschirm von Mission `id` mit ausgeladenem Landungsschiff.
 func _game(h: UiHarness, id: int = 1) -> GameScreenModel:
-	h.start(SceneNames.GAME, { "missionId": id })
+	h.start(SceneNames.GAME, MissionParams.to_params(id))
 	var model := _model(h)
 	model.fast_forward(60 * 14)
 	h.frames(2)
@@ -92,13 +92,13 @@ func test_menus_to_mission_one() -> void:
 func test_pause_menu_and_back_to_galaxy() -> void:
 	var h := UiHarness.new(tree)
 	var model := _game(h)
-	h.key("Escape")
+	h.key(KEY_ESCAPE)
 	check(model.pause_menu.is_open, "Esc öffnet das Menü")
 	check(model.is_halted(), "Menü hält die Simulation an")
 	var tick := model.world.tick
 	h.frames(30)
 	check_equal(model.world.tick, tick, "Sim steht im Menü")
-	h.key("Escape")
+	h.key(KEY_ESCAPE)
 	check(not model.pause_menu.is_open, "Esc schließt das Menü")
 	h.dispose()
 
@@ -147,7 +147,7 @@ func test_deploy_build_and_place_power_plant() -> void:
 		ready = ready or (o.item == "power" and o.ready)
 	check(ready, "Kraftwerk fertig")
 	_click_rect(h, _first_structure_icon(model))
-	check_equal(model.controller.mode_name(), &"place", "Klick auf das fertige Gebäude startet das Platzieren")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "Klick auf das fertige Gebäude startet das Platzieren")
 	var spot := Vector2i(-1, -1)
 	for r in range(3, 7):
 		for dy in range(-r, r + 1):
@@ -162,7 +162,7 @@ func test_deploy_build_and_place_power_plant() -> void:
 	for b in model.world.buildings:
 		placed = placed or (b.owner == PLAYER and b.type == "power")
 	check(placed, "Kraftwerk platziert")
-	check_equal(model.controller.mode_name(), &"normal", "danach wieder im Normalmodus")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.NORMAL, "danach wieder im Normalmodus")
 	h.dispose()
 
 
@@ -170,13 +170,13 @@ func test_sell_and_repair_tools_toggle() -> void:
 	var h := UiHarness.new(tree)
 	var model := _game(h)
 	h.click_widget(model.sidebar.sell_button)
-	check_equal(model.controller.mode_name(), &"sell", "Verkaufen-Knopf schaltet das Werkzeug")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.SELL, "Verkaufen-Knopf schaltet das Werkzeug")
 	h.click_widget(model.sidebar.sell_button)
-	check_equal(model.controller.mode_name(), &"normal", "nochmal klicken schaltet ab")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.NORMAL, "nochmal klicken schaltet ab")
 	h.click_widget(model.sidebar.repair_button)
-	check_equal(model.controller.mode_name(), &"repair", "Reparieren-Knopf")
-	h.key("Escape")
-	check_equal(model.controller.mode_name(), &"normal", "Esc verlässt das Werkzeug")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.REPAIR, "Reparieren-Knopf")
+	h.key(KEY_ESCAPE)
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Esc verlässt das Werkzeug")
 	check(not model.pause_menu.is_open, "Esc im Werkzeug öffnet kein Menü")
 	h.dispose()
 
@@ -207,9 +207,9 @@ func test_help_keys_have_their_effect() -> void:
 	var army := model.selection.id_list()
 
 	# Strg/Shift + 1-9 speichern, 1-9 wählt
-	h.key("Digit2", true)
+	h.key(KEY_2, true)
 	check_equal((model.selection.groups.get(2, []) as Array).size(), army.size(), "Strg+2 speichert die Gruppe")
-	h.key("Digit3", false, true)
+	h.key(KEY_3, false, true)
 	check_equal((model.selection.groups.get(3, []) as Array).size(), army.size(), "Shift+3 speichert die Gruppe")
 
 	# Linksklick Boden: Bewegen
@@ -222,7 +222,7 @@ func test_help_keys_have_their_effect() -> void:
 	check(moving, "Klick auf den Boden erteilt einen Marschbefehl")
 
 	# S: Stopp
-	h.key("KeyS")
+	h.key(KEY_S)
 	model.fast_forward(2)
 	var idle := true
 	for id in army:
@@ -231,53 +231,53 @@ func test_help_keys_have_their_effect() -> void:
 	check(idle, "S stoppt die Einheiten")
 
 	# A: Angriffsbewegung, Esc bricht ab, A + Klick erteilt
-	h.key("KeyA")
-	check_equal(model.controller.mode_name(), &"attackMove", "A wählt die Angriffsbewegung")
-	h.key("Escape")
-	check_equal(model.controller.mode_name(), &"normal", "Esc verlässt den Modus")
+	h.key(KEY_A)
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.ATTACK_MOVE, "A wählt die Angriffsbewegung")
+	h.key(KEY_ESCAPE)
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Esc verlässt den Modus")
 	check(not model.pause_menu.is_open, "Esc im Modus öffnet kein Menü")
-	h.key("KeyA")
+	h.key(KEY_A)
 	h.click(target.x, target.y)
-	check_equal(model.controller.mode_name(), &"normal", "Klick erteilt die Angriffsbewegung")
+	check_equal(model.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Klick erteilt die Angriffsbewegung")
 
 	# Rechtsklick: Abwählen
 	h.click(target.x, target.y, MOUSE_BUTTON_RIGHT)
 	check_equal(model.selection.size(), 0, "Rechtsklick wählt ab")
 
 	# 1-9: Gruppe wählen, zweimal: zentrieren
-	h.key("Digit2")
+	h.key(KEY_2)
 	check_equal(model.selection.size(), army.size(), "2 wählt die Gruppe")
 	model.camera.center_on_tile(2.0, 2.0)
 	var cam_before := Vector2(model.camera.x, model.camera.y)
-	h.key("Digit2")
+	h.key(KEY_2)
 	check(Vector2(model.camera.x, model.camera.y) != cam_before, "2x die Gruppentaste zentriert die Kamera")
 
 	# H / Pos1: zur Basis
-	for code in ["KeyH", "Home"]:
+	for code: Key in [KEY_H, KEY_HOME]:
 		model.camera.center_on_tile(2.0, 2.0)
 		h.key(code)
 		var c := model.camera.view_tiles()
-		check(c.has_point(base), "%s zeigt die Basis" % code)
+		check(c.has_point(base), "%s zeigt die Basis" % OS.get_keycode_string(code))
 
 	# Leertaste: zum letzten Alarm
 	model.controller.note_alert(12.0, 14.0)
 	model.camera.center_on_tile(2.0, 2.0)
-	h.key("Space")
+	h.key(KEY_SPACE)
 	check(model.camera.view_tiles().has_point(Vector2(12.0, 14.0)), "Leertaste springt zum Alarm")
 
 	# + / -: Spieltempo
-	var speed0 := float(h.settings.get_value("gameSpeed"))
-	h.key("Minus")
-	var speed1 := float(h.settings.get_value("gameSpeed"))
+	var speed0 := h.settings.game_speed
+	h.key(KEY_MINUS)
+	var speed1 := h.settings.game_speed
 	check(speed1 < speed0, "- verlangsamt")
-	h.key("Equal")
-	check_equal(float(h.settings.get_value("gameSpeed")), speed0, "+ beschleunigt zurück")
-	h.key("NumpadAdd")
-	h.key("NumpadSubtract")
+	h.key(KEY_EQUAL)
+	check_equal(h.settings.game_speed, speed0, "+ beschleunigt zurück")
+	h.key(KEY_KP_ADD)
+	h.key(KEY_KP_SUBTRACT)
 
 	# D ohne MBF: harmlos
 	var yard_count := model.world.buildings.size()
-	h.key("KeyD")
+	h.key(KEY_D)
 	check_equal(model.world.buildings.size(), yard_count, "D ohne gewählte MBF tut nichts")
 
 	# Pfeiltasten scrollen
@@ -297,20 +297,20 @@ func test_help_keys_have_their_effect() -> void:
 	check(model.camera.x > cx, "Pfeiltaste scrollt die Karte")
 
 	# P: Pause
-	h.key("KeyP")
+	h.key(KEY_P)
 	check(model.paused, "P pausiert")
 	var tick := model.world.tick
 	h.frames(20)
 	check_equal(model.world.tick, tick, "Sim steht in der Pause")
-	h.key("KeyP")
+	h.key(KEY_P)
 	check(not model.paused, "P setzt fort")
 
 	# Esc: Menü, F1: Hilfeseite
-	h.key("Escape")
+	h.key(KEY_ESCAPE)
 	check(model.pause_menu.is_open, "Esc öffnet das Menü")
-	h.key("Escape")
+	h.key(KEY_ESCAPE)
 	check(not model.pause_menu.is_open, "Esc schließt das Menü")
-	h.key("F1")
+	h.key(KEY_F1)
 	check(model.pause_menu.is_open and model.pause_menu.page == PauseMenu.PAGE_HELP, "F1 öffnet die Hilfe")
 	h.dispose()
 
@@ -374,7 +374,7 @@ func test_all_missions_start_and_run() -> void:
 	var h := UiHarness.new(tree)
 	for m: Dictionary in MissionDefs.MISSIONS:
 		var id := int(m["id"])
-		h.start(SceneNames.GAME, { "missionId": id })
+		h.start(SceneNames.GAME, MissionParams.to_params(id))
 		var model := _model(h)
 		check_equal(model.mission_id, id, "Mission %d startet" % id)
 		check(model.world.units.size() > 0, "Mission %d hat Einheiten" % id)

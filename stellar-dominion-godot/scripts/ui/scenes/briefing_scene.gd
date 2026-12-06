@@ -1,7 +1,7 @@
 class_name BriefingScene
 extends MenuScene
 ## Einsatzbesprechung: Planetenporträt auf einem Rasterschirm, Lauftext, Ziele und Missionscode (JS: `BriefingScene`).
-## „Landung starten“ führt zur Landeszene. Parameter: `{ "missionId": int }`.
+## „Landung starten“ führt zur Landeszene. Parameter: `MissionParams`.
 
 const TEXT_X := 228
 const TEXT_W := 396
@@ -19,14 +19,15 @@ var _planet: PlanetSprite
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 21, 2.0, 50)
-	var id := int(params["missionId"])
+	var id := MissionParams.from_dict(params).mission_id
 	mission = services.mission(id)
 	_planet = add_planet(String(mission["biome"]), 150, { "seed": id * 13 })
 	_layout_text()
-	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go(SceneNames.GALAXY))
+	add_button(Rect2i(8, 336, 96, 18), "Zurück", func() -> void: services.scenes.go_to(SceneNames.GALAXY))
+	escape_target = SceneNames.GALAXY
 	launch_button = add_button(Rect2i(492, 332, 140, 22), "Landung starten", func() -> void:
-		services.audio.ui_confirm()
-		services.scenes.go(SceneNames.LANDING, { "missionId": id }))
+		services.sounds.confirm()
+		services.scenes.go_to(SceneNames.LANDING, MissionParams.to_params(id)))
 	ui.focus = launch_button
 	_update_planet()
 
@@ -40,7 +41,7 @@ func _layout_text() -> void:
 
 
 func enter() -> void:
-	services.audio.play_music("briefing")
+	services.music.play("briefing")
 
 
 func update(dt: float) -> void:
@@ -51,7 +52,7 @@ func update(dt: float) -> void:
 		revealed = minf(total_chars, revealed + dt * CHARS_PER_SECOND)
 		_type_clock -= dt
 		if floori(revealed) > before and _type_clock <= 0.0:
-			services.audio.ui_typing()
+			services.sounds.typing()
 			_type_clock = 0.07
 
 
@@ -62,20 +63,20 @@ func _update_planet() -> void:
 
 func _paint_background(canvas: CanvasItem) -> void:
 	var painter := services.painter
-	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, UiPainter.PanelStyle.DARK)
+	painter.panel(canvas, Rect2(0, 0, Layout.SCREEN_W, 22), UiPainter.PanelStyle.DARK)
 	painter.font.draw(canvas, "EINSATZBESPRECHUNG  ·  MISSION %d VON %d" % [int(mission["id"]), services.missions.size()], 8, 7, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
-	painter.panel(canvas, 8, 28, 206, 296, UiPainter.PanelStyle.PLATE)
-	painter.panel(canvas, 14, 34, 194, 176, UiPainter.PanelStyle.SCREEN)
-	painter.panel(canvas, 220, 28, 412, 206, UiPainter.PanelStyle.PLATE)
-	painter.panel(canvas, 224, 32, 404, 198, UiPainter.PanelStyle.SCREEN)
-	painter.panel(canvas, 220, 238, 412, 86, UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(8, 28, 206, 296), UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(14, 34, 194, 176), UiPainter.PanelStyle.SCREEN)
+	painter.panel(canvas, Rect2(220, 28, 412, 206), UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(224, 32, 404, 198), UiPainter.PanelStyle.SCREEN)
+	painter.panel(canvas, Rect2(220, 238, 412, 86), UiPainter.PanelStyle.PLATE)
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var m := mission
-	var difficulty := String(services.settings.get_value("difficulty"))
+	var difficulty := services.settings.difficulty
 	var diff_label := difficulty
 	for d: Dictionary in OptionDefs.DIFFICULTIES:
 		if d["key"] == difficulty:
@@ -94,7 +95,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		enemy_names.append(String(FactionDefs.FACTIONS.get(e["faction"], { "short": e["faction"] })["short"]))
 	font.draw(canvas, "Gegner: %s" % " + ".join(enemy_names), 111, 256, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
 	font.draw(canvas, "Karte: %d x %d" % [int(m["mapSize"]), int(m["mapSize"])], 111, 270, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_CENTER)
-	painter.panel(canvas, 20, 288, 182, 28, UiPainter.PanelStyle.INSET)
+	painter.panel(canvas, Rect2(20, 288, 182, 28), UiPainter.PanelStyle.INSET)
 	font.draw(canvas, "MISSIONSCODE", 111, 292, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_CENTER)
 	font.draw(canvas, services.progress.code_for(int(m["id"])), 111, 303, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER)
 	# Lauftext
@@ -111,7 +112,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 			canvas.draw_rect(Rect2(TEXT_X + font.measure(shown) + 2, y, 4, 8), UiPainter.color_named("cyan"))
 		y += 11
 	# Ziele
-	painter.caption(canvas, 228, 245, 396, "MISSIONSZIELE")
+	painter.caption(canvas, Vector2(228, 245), 396, "MISSIONSZIELE")
 	var oy := 260
 	var survive := false
 	for o: Dictionary in m["objectives"]:
@@ -123,17 +124,11 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	ui.draw(canvas, painter)
 
 
-func on_event(ev: Dictionary) -> bool:
-	if ui.handle(ev):
-		return true
-	var kind := String(ev.get("kind", ""))
-	if kind == "pointerdown" and revealed < total_chars:
+func on_unhandled_event(ev: UiInputEvent) -> bool:
+	if ev.kind == UiInputEvent.Kind.POINTER_DOWN and revealed < total_chars:
 		revealed = total_chars
 		return true
-	if kind == "keydown":
-		if String(ev.get("code", "")) == "Escape":
-			services.scenes.go(SceneNames.GALAXY)
-		elif revealed < total_chars:
-			revealed = total_chars
+	if ev.kind == UiInputEvent.Kind.KEY_DOWN:
+		revealed = maxf(revealed, total_chars)
 		return true
 	return false

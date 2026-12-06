@@ -30,10 +30,10 @@ static func code_for_mission(id: int) -> String:
 	return out
 
 
-## Missions-Id zu einem Code oder -1, wenn er ungültig ist.
+## Missions-Id zu einem Code oder `ProgressPort.NO_MISSION`, wenn er ungültig ist.
 static func mission_for_code(code: String, mission_ids: Array) -> int:
 	var c := code.strip_edges().to_upper()
 	for id: int in mission_ids:
 		if code_for_mission(id) == c:
 			return id
-	return -1
+	return ProgressPort.NO_MISSION

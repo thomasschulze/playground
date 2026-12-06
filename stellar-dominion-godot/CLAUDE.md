@@ -25,8 +25,19 @@ laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“.
 ```
 app ──► ui ──► gfx ──► sim (nur Read-Model: SimView, Entities, BuildOption, GameMap) ──► data
  │       └──► sim                    ui/app erreichen sim NUR über SimView/SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
- └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über den Port `UiAudioPort` (Adapter in app)
+ └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über die Ports `UiSounds`/`MusicPort`/`MissionAudioPort` (Adapter in app)
 ```
+
+Innerhalb von `ui` gilt eine azyklische Ordnung der Unterpakete (`UI_PACKAGES` in `tests/test_architecture.gd`):
+
+```
+scenes ──► game ──► input ──► ports          ports  = Schnittstellen (Null-Objekt-Basisklassen) und Szenenparameter, Blatt
+   │         ├────► widgets ─► ports         common = Layout, Frames, Backdrop, Logo, Hilfetexte, Abspann, Blatt
+   │         └────► common                   widgets/input kennen nur ports; game kennt ports/common/widgets/input
+   └──► ports, common, widgets, input       scenes kennt alle
+```
+
+`app/dev/` (ShotDirector, Beispieldaten der Nachbesprechung) ist per `exclude_filter` aus allen Exporten ausgeschlossen; `Boot` lädt es nur dynamisch über den Pfad, wenn es existiert (`--shot`, `--scene=debrief`). Kein anderes Skript benennt `ShotDirector` (Test).
 
 `gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
 (`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von GameSession/GameScreenModel/ShotDirector/Tests); die UI gibt Befehle
@@ -68,7 +79,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   und prüft ihn gegen die Referenzbilder in `tests/golden/planets/`. UiPainter (Panels, Buttons, Balken) wird in Phase 7 direkt in GDScript gezeichnet.
 
 - **Phase 5** (Laufzeit-Grafik): fertig. `scripts/gfx/`: `WorldView` (Node2D, Einstieg `WorldView.create(sim, bank, font, view_size)`, `handle_event`, `advance(dt)`,
-  `set_view(rect, options)`) zeichnet im Immediate-Mode in Kind-Layern: Gelände+Decals → Flüssigkeits-Shader → Objekte/Effekte → Nebel-Shader → Overlays.
+  `set_view(view_pixels, ViewOptions)`) zeichnet im Immediate-Mode in Kind-Layern: Gelände+Decals → Flüssigkeits-Shader → Objekte/Effekte → Nebel-Shader → Overlays.
   Dazu `SpriteBank` (Atlas-Zugriff), `DecalLayer` (Image-gestützt, gedrosselter Upload), `EffectsSystem`/`EventEffects`/`AmbientEmitters`,
   `FogLayer` (Ecken-Textur + Bayer-Dithering im Shader), `Minimap`, `PixelFont`, `UnitVisuals`, `GfxMath` (`hash2`/`bayer` wertgleich zum JS).
   Vergleich mit dem JS-Renderer: `node tools/bake/js_world_shot.mjs /tmp/js.png 1 600` gegen den Godot-Shot (Befehl oben) – visuell gleich.
@@ -98,7 +109,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   Tests: `test_playthrough` (echte `InputEvent`s über `InputMapper`: Titel → Galaxie → Briefing → Landung → Spiel → MBF entfalten → Kraftwerk bauen/platzieren →
   alle Hotkeys und Mausaktionen der Hilfe; alle 8 Missionen; Missionsende → Debrief), `test_ui_scenes` (Widgets, Szenen, Codes, Manager), Hilfsaufbau `tests/ui_harness.gd`.
   Wichtig: ein `SCRIPT ERROR` mitten in einem Test bricht nur diese Testfunktion ab und zählt NICHT als Fehlschlag – Protokoll immer auf „SCRIPT ERROR“ prüfen.
-  `SceneNames` und `GameLoop` liegen jetzt in `ui` (ui darf `app` nicht kennen).
+  `SceneNames` und `GameLoop` liegen jetzt in `ui` (ui darf `app` nicht kennen). (Die Ports liegen seit Paket 3a in `ui/ports`, `AudioServicePort` heißt dort `ServiceUiSounds`/`ServiceMusicPort`/`ServiceMissionAudio`.)
   Abweichungen vom JS: Titel-Logo/Credits-Techzeile „Godot 4 · GDScript · gebackene Pixel-Assets“; Pausenmenü/Seitenleiste ignorieren Tastatur-Aktivierung (im JS sprang
   der Widget-Fokus der Leiste auf Leertaste/Enter an); der Landeplanet wird in einem 160-px-SubViewport gezeichnet und mit Nearest hochskaliert; Planeten-Shader multipliziert
   `COLOR` (Abdunkeln gesperrter Galaxie-Planeten über `modulate`); Radar-Rauschen nutzt exakte 64-Bit-LCG (JS rechnet in Doubles, daher anderes Muster).
@@ -124,23 +135,68 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   Schlüssel einen magentafarbenen 8×8-Platzhalter und warnt einmal je Schlüssel (`missing_keys()` zum Prüfen).
   *audio*: `DirectorSink` (Null-Objekt; `ServiceDirectorSink` im Spiel, Rekorder in Tests) statt acht Callables im `SoundDirector`; `VoiceAnnouncer.say` liefert `SayResult`
   (`SPOKEN`, `QUEUED`, `COOLDOWN`, `DISABLED`, `NO_BACKEND`, `UNKNOWN_KEY`, `BUSY`) und warnt einmal bei unbekanntem Schlüssel, `SfxPlayer.play` ebenso; Namenskonstanten `SfxNames`/`VoiceLines`
-  (in `scripts/data/`, von Hand gepflegt und gegen `manifest.json` geprüft – nur dort dürfen auch ui/app sie nutzen); `Volumes` (master/music/sfx/voice, einzige Quelle der Standardwerte,
+  (in `scripts/data/`, von Hand gepflegt und gegen `manifest.json` geprüft – nur dort dürfen auch ui/app sie nutzen); `Volumes` (master/music/sfx/voice, Standardwerte des Audiodienstes; `SettingsPort.SCHEMA` führt dieselben Zahlen als Literale, `test_audio` prüft die Gleichheit,
   `Settings.DEFAULTS` verweist darauf) und `AudioService.apply_settings(volumes, voice_enabled)`; Dateien `director.gd` → `sound_director.gd`, `voice.gd` → `voice_announcer.gd`.
-  Bewusst unverändert: `EffectsSystem`-Partikelarten bleiben eine Tabelle/`match` (Hotpath, bis 1600 Partikel), `UiAudioPort.ui_*`/`AudioService.ui_*` (Paket 3), Musik-Schlüssel sind noch Literale.
+  Bewusst unverändert: `EffectsSystem`-Partikelarten bleiben eine Tabelle/`match` (Hotpath, bis 1600 Partikel), Musik-Schlüssel sind noch Literale.
+
+  **Nacharbeit Paket 3a** (ui/app, bildgleich: alle 11 Szenen und 5 Zusatzbilder pixelgleich zu vorher, 215 Tests):
+  *Pakete*: `ui/ports` (UiSounds, MusicPort, MissionAudioPort, SettingsPort, ProgressPort, SceneNavigator, SceneNames, InputState, InputReceiver, WorldViewPort,
+  `MissionParams`/`DebriefParams`/`BackParams`) und `ui/common` (Layout, Frames, …) sind Blätter; `OptionsPanel` liegt in `ui/widgets`; Matrix `UI_PACKAGES` im Architekturtest, keine Paketzyklen mehr.
+  *Klang*: `UiAudioPort` ist dreigeteilt (`UiSounds`: hover/click/confirm/error/typing/select/ack_move/ack_attack; `MusicPort`: play/stop; `MissionAudioPort`: begin_mission/on_event/update/end_mission,
+  `subtitle`, `announce`, `play_effect`); Adapter in app rufen `AudioService.sfx/voice/music` direkt, `AudioService.ui_*` ist entfernt. Widgets bekommen nur `UiSounds`.
+  *Einstellungen*: `SettingsPort` mit typisierten Eigenschaften (`master`, `game_speed`, `edge_scroll` …), Schlüsselkonstanten (= Dateischlüssel, camelCase) und deklarativem `SCHEMA`
+  (default/min/max/allowed); die Basis (Testattrappe) und `Settings` prüfen gleich, `Settings` ergänzt nur Laden/Speichern (`last_save_succeeded`). `App` übernimmt Audio-Einstellungen über `AudioService.apply_settings`.
+  *Services*: `Services.new()` ist ohne Datei-E/A; `Services.create(...)` (App, Tests mit Rekorder) bzw. `Services.for_tests()` laden die Zeichenmittel. `SceneManager` baut Szenen über einen Callable
+  (kein Zyklus Services ↔ Manager). `GameScreenModel(mission, GameScreenPorts, existing_session)` kennt weder `Services` noch `WorldView`/`Minimap` (`WorldViewPort`, Adapter `WorldViewAdapter` in der Szene;
+  `SidebarView` bekommt die Minimap; seit 3b kennt `Sidebar` den `GameController` und die Ports, den Radar braucht es nicht mehr als Callable); `start()`/`shutdown()` verbinden/lösen Ereignisse, Untertitel und Einsatzklang (die Musik läuft bewusst weiter, siehe unten).
+  *Szenen*: `SceneNavigator.go_to`/`go_to_immediately`; `SceneFactory.REGISTRY` ist die einzige Szenenliste (`SceneNames` hat nur Konstanten, ein Test prüft die Deckung);
+  `SceneNames.MISSION_SELECT = &"mission_select"` (CLI nimmt auch `missionSelect`); `MenuScene.escape_target` und die Hooks `on_widget_handled`/`on_unhandled_event`; ungültige Szenenparameter melden `push_error` statt abzustürzen;
+  `Services.mission(id)` meldet unbekannte Ids. *App*: `start(scene, params, ephemeral)`, `is_set_up()`, Warnung bei abweichendem `setup`; `Boot` lädt den ShotDirector nur dynamisch.
+  *Namen*: `has_started/is_complete/next_mission_id/try_redeem_code (NO_MISSION)/last_save_succeeded`, `conquer(id, rating)` ohne Default, `InputState.is_action_held` (3b; vorher `is_key_down`), `InputMapper.on_focus_lost/on_pointer_left/on_touch_cancelled`;
+  der Befehls-Callable der UI ist `(Dictionary) -> bool` (der Rückgabewert wird weitergereicht, Quittierungsklänge hängen nicht davon ab).
+
+  **Nacharbeit Runde 2** (nach 3b; kleine Befunde der zweiten Review-Runde, 236 Tests, Bilder unverändert): siehe „Offene Punkte“ – dort steht, was behoben und was bewusst offen ist.
+  **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
+  *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
+  `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
+  `InputMap`-Aktionen (`UiActions`, `StringName`-Konstanten, Kontrollgruppen als `GROUP` + `index`; in `project.godot` definiert und damit umbelegbar) statt JS-Tastencodes.
+  `InputMapper`: `bind_game(receiver, pre_handler)`/`bind_menu(handler)`/`unbind()` setzen Ziel und Zustand atomar, `set_blocked(owner, on)` mit Besitzer (`BLOCK_TRANSITION` gehört dem `SceneManager`,
+  `BLOCK_MISSION_END` dem `GameScreenModel`; `_rebind` räumt alles außer der Überblendungssperre), `SceneKey` (Enum) für Szenenkürzel, `action_for`; `ClickTracker` (Doppelklick) und
+  `TouchGestures` (optional, Wischen/Zweifinger) sind ausgelagert; `InputState` hält gehaltene Aktionen, Umschalttaste und `PointerType`.
+  *Modi*: `InteractionMode` mit virtuellen `is_default()/on_cancel()/allows_drag_select()` und `Kind`-Enum statt `mode_name`-Vergleichen; Moduswechsel laufen als Signale des `ModeContext`
+  (`return_to_normal()`); `CameraScroller` (Tasten, Rand mit `Vector2i`-Richtung → Zeigerart) ist aus dem `GameController` herausgelöst; Hotkey-Tabelle `Dictionary[StringName, Callable]`.
+  *Strukturen*: `ViewOptions` (WorldView), `PlacementPreview` (Platzierungsvorschau, `OverlayRenderer.draw_placement`), `GridColumnRect` (`Layout.grid_column`), `WidgetVisualState`
+  (Hover/Druck/Fokus/Zeit statt Zustands-Dictionary), `SidebarTooltip`/`RadarPing`.
+  *Parameterlisten*: `GameController(view_camera, sel, ports: GameScreenPorts, issue_command)`, `Sidebar(game_controller, ports)`, `PauseMenu(ports, world)` meldet über Signale
+  (`resume_requested`, `restart_requested`, `abandon_requested`) statt Callables; `ServicePorts` ist die gemeinsame Basis von `Services` und `GameScreenPorts` (`Services.create(ports, …)`);
+  `UiPainter.panel/button/bar/vbar/caption` nehmen `Rect2`/`Vector2`.
+  *Typlücken*: `select(Array[Entity])`, `Services.missions: Array[Dictionary]`, `wrap_text` ↔ `MessageLog` mit `PackedStringArray`, `_down_at` → `bool` + `Vector2`, `ending_status` nutzt `Protocol.MissionStatus.RUNNING`.
+  Neue/erweiterte Tests: `test_ui_interaction` (Modus-Virtuale, Kamera-Scroller, Vorschau/Ansichtsoptionen, Tooltip/Ping, Widget-Zustand, Pausenmenü-Signale), `test_input_mapper`, `test_game_controller`, `test_playthrough`.
 
 ## Offene Punkte
 
 Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
-- **UI-Pakete**: Ports (`UiAudioPort`, `SettingsPort`, `ProgressPort`, `SceneNavigator`, `SceneNames`, `InputState`) liegen in `ui/game`/`ui/scenes` und erzeugen Paketzyklen
-  innerhalb von `ui`; Zielbild: Unterpaket `ui/ports`. `Services` ist eine Sammeltasche (Service-Locator), `GameScreenModel` braucht echte Assets und eine echte Sim.
+- **Services/Ports**: `Services` bleibt eine Sammeltasche der Szenen (nur noch ohne Datei-E/A im Konstruktor); `GameScreenPorts` und `Services` teilen sich seit 3b die Basis `ServicePorts` (Vererbung nur zur Wiederverwendung der Port-Felder); es bleibt ein gebündelter Parameterträger.
+  `GameScreenModel.shutdown()` stoppt die Musik bewusst nicht (der Titel würde bei Neustart/Nachbesprechung neu beginnen; die nächste Szene wählt ihre Musik selbst).
+- **Szenenparameter** laufen als Dictionary durch `SceneNavigator` (typisierte Klassen nur zum Bauen/Lesen), `storage_persistent` ist ein Schnappschuss beim Start.
 - **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
-- **Typisierung**: Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
-  (Enums/kleine Klassen wären sicherer); die `UnitVisuals`-Felder (`drawer`, `box` …) sind Dictionaries; Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale.
-- **Aufteilung**: `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen); `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang
-  (`AudioService.ui_*` entsprechend; Paket 3).
-- **Benennung**: `started()`/`complete()` ohne Prädikatsnamen.
-- **Stiller Fehlschlag**: `MusicPlayer.play` liefert bei unbekanntem Track weiter nur `false` ohne Meldung.
-- `ShotDirector` und `App.scene_params` (Demo-Daten) liegen im ausgelieferten app-Paket; besser unter `tools/` und per Export-Filter ausgeschlossen.
+- **Typisierung (Rest nach 3b)**: `PlanetSprite.create(…, opts)` nimmt weiter ein Dictionary (`seed/clouds/atmosphere`; Aufrufer in Tools/Tests, drei Schlüssel – kein Gewinn für den Aufwand);
+  `UnitVisuals` (`drawer`, `box` …) und die Zeilen des `MessageLog` bleiben Dictionaries (reine Datentabellen, Hotpath); `SpriteBank.vehicle/building` behalten ihre Positionsparameter
+  (viele Aufrufer in gfx, kein gemeinsamer Parameterträger ohne Allokation pro Sprite); `SidebarView` hat noch fünf Konstruktorparameter (Zeichner, Atlas, Cursor, Sidebar, Minimap – alle verschieden und nötig);
+  `Frames.draw_window` nimmt vier Ganzzahlen statt `Rect2i` (nur vier Aufrufer, unverändert gelassen); Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale (audio nicht angefasst).
+- **Aufteilung**: `GameController` bleibt der Verteiler für Zeigerereignisse, Hotkeys und Befehle (Modi, Kamera und Hotkey-Tabelle sind ausgelagert); `InputMapper` übersetzt weiter Tastatur, Maus und Touch
+  in einer Klasse (Doppelklick und Gesten sind getrennt).
+- **Stiller Fehlschlag**: `MusicPlayer.play` liefert bei unbekanntem Track weiter nur `false` ohne Meldung; `SettingsPort`-Setter ersetzen ungültige Werte still durch den Standard; `PlanetSprite.create` fällt bei unbekanntem Biom auf „desert“ zurück.
+
+**2. Review-Runde (nach 3b)**: 0 kritisch in allen drei Berichten. Behoben: Architekturtest liest Code zeichenweise (`#` in Zeichenketten, Anführungszeichen in Kommentaren), `SimulationApi` ist in ui/app nur in `GameSession` (und app/dev) erlaubt,
+`GameScreenModel.world` ist `SimView`, `ModeContext` bekommt alles im Konstruktor, `WorldView.create` meldet fehlende Geländedateien per `push_error` + `null` (kein `assert`), `CampaignProgress.is_unlocked` ist für unbekannte Ids `false`, Literal im `SoundDirector`, Volumes-Kommentar.
+Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
+- *Clean Architecture*: `GameScreenPorts` hält konkrete `UiPainter`/`PixelFont` (Port für Textmaße fehlt); in `sim` gibt es nicht überwachte Paketzyklen (map↔path, `SimWorld`↔`SimView.OWNER_ANY`) – `SIM_PACKAGES`-Matrix im Architekturtest fehlt; `SceneManager` prüft zusätzlich `SceneFactory.has_scene`.
+- *OO*: `BuildColumn.click_option` ist statisch am `GameController` (Befehls-Dictionaries an ~10 Stellen von Hand gebaut → `UiCommands`-Fabrik); `GameScreenModel` bündelt Aufbau, Lebenszyklus, Eingabebindung, Missionsende und Ereignisweiterleitung (Kandidaten `MissionEndTracker`, `GameEventRouter`, `HudState`);
+  Sichtbarkeitsregel (Nebel) steht dreifach (`WorldView`, `Minimap`, `GameController`; Minimap prüft Gebäude an der Ecke statt Mitte → `SimView.can_see` nur mit Pixel-Vergleich); Typ-Klassifikation ohne Instanz (`def["move"] == "air"` …) an ~13 Stellen; `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
+  Rest-Dictionaries (`SimView.stats`, `AiProfile`, `Minimap.layout_for`); Sidebar-Tooltip schlägt Defs in der UI nach.
+- *API*: `PixelFont.draw` hat 8 Positionsparameter bei 89 Aufrufern (→ `TextStyle`); `UiCursors.Kind`, `ContextOrder.ack`, `PauseMenu.PAGE_*`, Meldungsarten sind noch String-Tags statt Enums; Farbnamen (`team_color: String`, `color_named`) uneinheitlich benannt;
+  `Minimap.layout_for`/`UiChoice.options`/`OptionsPanel`-Slider als Dictionaries, `to_tile`/`radar_tile` liefern `Variant`; zweiphasige Initialisierung in `AudioService`/`SfxPlayer`/`MusicPlayer`/`EffectsSystem.can_decal`; kleinere Namens- und Typlücken (`Selection.set_ids`, `Array` statt `Array[String]`, `x, y` neben `Vector2`).
 
 Betrieb:
 - Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), echte Sprachausgabe (keine deutsche Stimme headless), `AudioStreamSynchronized`/`HardLimiter` im Web-Build.

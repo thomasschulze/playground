@@ -3,8 +3,21 @@ extends InteractionMode
 ## Standardmodus: kontextabhängig wählen / bewegen / angreifen / ernten / betreten / entfalten.
 
 
-func mode_name() -> StringName:
-	return &"normal"
+func kind() -> Kind:
+	return Kind.NORMAL
+
+
+func is_default() -> bool:
+	return true
+
+
+func allows_drag_select() -> bool:
+	return true
+
+
+## Im Standardmodus gibt es nichts abzubrechen.
+func on_cancel() -> bool:
+	return false
 
 
 func _order(hover: HoverInfo) -> ContextOrder:
@@ -19,19 +32,20 @@ func click(hover: HoverInfo) -> void:
 	var t := hover.target
 	if hover.shift and t != null and t.owner == ctx.player and not t.is_building:
 		ctx.selection.toggle(t.id)
-		ctx.audio.ui_select()
+		ctx.sounds.select()
 		return
 	var order := _order(hover)
 	if order.select != null:
-		ctx.select_entities.call([order.select])
+		var picked: Array[Entity] = [order.select]
+		ctx.select(picked)
 		return
 	if order.commands.is_empty():
 		if order.cursor == UiCursors.Kind.NOPE:
-			ctx.audio.ui_error()
+			ctx.sounds.error()
 		return
 	for cmd in order.commands:
 		ctx.issue.call(cmd)
 	if order.ack == &"attack":
-		ctx.audio.ui_ack_attack()
+		ctx.sounds.ack_attack()
 	elif order.ack == &"move":
-		ctx.audio.ui_ack_move()
+		ctx.sounds.ack_move()

@@ -20,9 +20,9 @@ func _init(seed_value: int = 7, drift_speed: float = 4.0, star_count: int = 90) 
 	for i in star_count:
 		var star := {}
 		s = (s * 9301 + 49297) % 233280
-		star["x"] = float(s) / 233280.0 * Const.SCREEN_W
+		star["x"] = float(s) / 233280.0 * Layout.SCREEN_W
 		s = (s * 9301 + 49297) % 233280
-		star["y"] = float(s) / 233280.0 * Const.SCREEN_H
+		star["y"] = float(s) / 233280.0 * Layout.SCREEN_H
 		s = (s * 9301 + 49297) % 233280
 		star["depth"] = 0.2 + float(s) / 233280.0 * 0.8
 		s = (s * 9301 + 49297) % 233280
@@ -37,7 +37,7 @@ func update(dt: float) -> void:
 	for st in _stars:
 		var x: float = float(st["x"]) - drift * float(st["depth"]) * dt
 		if x < 0.0:
-			x += Const.SCREEN_W
+			x += Layout.SCREEN_W
 		st["x"] = x
 
 
