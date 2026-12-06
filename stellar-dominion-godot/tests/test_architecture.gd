@@ -3,11 +3,12 @@ extends TestCase
 ## Geprüft wird über die `class_name`-Verwendung in den Skripten; Kommentare und Strings zählen nicht.
 
 const ROOT := "res://scripts"
-## Erlaubte Abhängigkeiten je Schicht (außer sich selbst).
+## Erlaubte Abhängigkeiten je Schicht (außer sich selbst). gfx liest das Read-Model (Entities, GameMap, SimulationApi);
+## Sim-Internes bleibt für gfx/ui/app gesperrt (test_ui_and_app_reach_sim_only_through_api).
 const ALLOWED := {
 	"data": [],
 	"sim": ["data"],
-	"gfx": ["data"],
+	"gfx": ["data", "sim"],
 	"audio": ["data"],
 	"ui": ["data", "sim", "gfx", "audio"],
 	"app": ["data", "sim", "gfx", "audio", "ui"],

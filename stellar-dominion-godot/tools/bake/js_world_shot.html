@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><canvas id="c" width="496" height="360"></canvas>
+<script type="module">
+import { createGraphics } from '/stellar-dominion/src/gfx/index.js';
+import { createWorld } from '/stellar-dominion/src/sim/index.js';
+import { MISSIONS } from '/stellar-dominion/src/data/missions.js';
+const q = new URLSearchParams(location.search);
+const mission = +(q.get('mission') || 1), ticks = +(q.get('tick') || 600);
+const sim = createWorld(MISSIONS.find((m) => m.id === mission), { difficulty: 'normal', aiForHuman: true });
+const r = createGraphics().createWorldRenderer(sim);
+for (let i = 0; i < ticks; i++) { sim.step(); for (const e of sim.drainEvents()) r.handleEvent(e); r.update(1 / 60); }
+const b = sim.baseCenter(0);
+const ctx = document.getElementById('c').getContext('2d');
+r.draw(ctx, { x: b.x * 24 - 248, y: b.y * 24 - 180, w: 496, h: 360 }, { player: 0 });
+window.__done = true;
+</script>

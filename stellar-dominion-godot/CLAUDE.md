@@ -62,6 +62,15 @@ app ──► ui ──► gfx ──► data
   **Planeten** werden nicht gebacken (96 Rotationsschritte × Größen × Seeds wären > 20 MiB): Phase 5 portiert `renderPlanet` als Shader
   und prüft ihn gegen die Referenzbilder in `tests/golden/planets/`. UiPainter (Panels, Buttons, Balken) wird in Phase 7 direkt in GDScript gezeichnet.
 
+- **Phase 5** (Laufzeit-Grafik): fertig. `scripts/gfx/`: `WorldView` (Node2D, Einstieg `setup(sim, bank, font)`, `handle_event`, `advance(dt)`,
+  `set_view(rect, options)`) zeichnet im Immediate-Mode in Kind-Layern: Gelände+Decals → Flüssigkeits-Shader → Objekte/Effekte → Nebel-Shader → Overlays.
+  Dazu `SpriteBank` (Atlas-Zugriff), `DecalLayer` (Image-gestützt, gedrosselter Upload), `EffectsSystem`/`EventEffects`/`AmbientEmitters`,
+  `FogLayer` (Ecken-Textur + Bayer-Dithering im Shader), `Minimap`, `PixelFont`, `UnitVisuals`, `GfxMath` (`hash2`/`bayer` wertgleich zum JS).
+  Vergleich mit dem JS-Renderer: `node tools/bake/js_world_shot.mjs /tmp/js.png 1 600` gegen den Godot-Shot (Befehl oben) – visuell gleich.
+  **Planeten** sind ein Shader (`shaders/planet.gdshader`, Node `PlanetSprite`): GLSL-Port von `renderPlanet` mit exaktem uint-Hash.
+  `tools/check_planets.sh` (braucht xvfb/OpenGL, nicht headless) vergleicht alle 7 Biome gegen `tests/golden/planets/*_64.png`: 100 % pixelgleich.
+  Paletten (`palette.gd`) werden von `tools/golden/gen_palette.mjs` erzeugt. Test: `test_gfx` (Hilfen, Font-Maße, Paletten).
+
 ## Offene Punkte
 
-- Phasen 4–8 siehe Plan (Bake, Grafik, Audio, UI/App, Export).
+- Phasen 6–8 siehe Plan (Audio, UI/App, Export).

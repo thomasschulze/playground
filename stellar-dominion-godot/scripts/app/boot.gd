@@ -1,5 +1,12 @@
 extends Node2D
-## Startszene (Phase 1: schwarzer 640×360-Bildschirm; ab Phase 7 der Titel).
+## Startszene. Mit `--shot=<szene>` läuft stattdessen der ShotDirector (Entwicklungswerkzeug); sonst Platzhalter
+## bis die Titelszene (Phase 7) steht.
+
+
+func _ready() -> void:
+	var args: Dictionary = App.cmdline
+	if args.has("shot"):
+		add_child(ShotDirector.new(args))
 
 
 func _draw() -> void:
