@@ -5,7 +5,9 @@ extends Node
 ## tools/bake/js_world_shot.mjs) bis zum Tick; gezeichnet wird nur das Spielfeld (496×360) um die Basis des Spielers.
 ## `--shot=scene --scene=<name> [--mission=N] [--time=Sekunden] [--steps=ff:840,deploy,build:power,ff:240] --out=…`:
 ## Eine komplette Oberflächenszene (640×360), `--time` Sekunden in 1/60-Schritten vorgerückt. Schritte (nur Spiel):
-## `ff:N` Ticks vorspulen, `deploy` MBF entfalten, `build:<item>` Bau einreihen, `select:<typ>` eigene Einheiten dieses Typs wählen.
+## `ff:N` Ticks vorspulen, `deploy` MBF entfalten, `build:<item>` Bau einreihen, `select:<typ>` eigene Einheiten dieses Typs wählen,
+## `place:<item>` das fertige Gebäude per Klick auf sein Seitenleisten-Icon zum Platzieren aufnehmen, `pointer:<x>:<y>` Zeiger
+## setzen (Platzierungsvorschau, Tooltip), `pause` Pausenmenü öffnen, `halt` Pause (P) umschalten.
 ## Aufruf: `godot --path . --rendering-driver opengl3 -- --shot=…`
 ##
 ## Entwicklungswerkzeug: Der Ordner `scripts/app/dev` ist per `exclude_filter` aus allen Exporten ausgeschlossen (`export_presets.cfg`);
@@ -139,15 +141,43 @@ func _run_game_steps(model: GameScreenModel, steps: String) -> void:
 			"deploy":
 				for u in model.world.units:
 					if u.type == "mcv" and u.owner == GameScreenModel.PLAYER:
-						model.session.issue({ "type": Protocol.Command.DEPLOY, "id": u.id })
+						model.session.issue(UiCommands.deploy(u.id))
 						break
 			"build":
-				model.session.issue({ "type": Protocol.Command.BUILD, "item": parts[1] })
+				model.session.issue(UiCommands.build(parts[1]))
 			"select":
 				var ids: Array[int] = []
 				for u in model.world.units:
 					if u.type == parts[1] and u.owner == GameScreenModel.PLAYER:
 						ids.append(u.id)
 				model.selection.set_ids(ids)
+			"pointer":
+				_move_pointer(model, Vector2(float(parts[1]), float(parts[2])))
+			"place":
+				_click_option(model, parts[1])
+			"pause":
+				model.open_menu()
+			"halt":
+				model.toggle_pause()
 			_:
 				printerr("Unbekannter Schritt: %s" % step)
+
+
+## Zeiger auf eine Bildschirmposition setzen (Eingabezustand und Bewegungsereignis wie vom Eingabeübersetzer).
+func _move_pointer(model: GameScreenModel, pos: Vector2) -> void:
+	model.update(0.0) # Optionen der Seitenleiste auffrischen
+	App.services.ports.input.move_to(pos, InputState.PointerType.MOUSE)
+	model.pre_handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_MOVE, pos.x, pos.y))
+
+
+## Linksklick auf das Seitenleisten-Icon einer Bauoption (Bauen bzw. Platzierung beginnen).
+func _click_option(model: GameScreenModel, item: String) -> void:
+	model.update(0.0)
+	for col in model.sidebar.columns:
+		for o in col.options:
+			if o.item == item:
+				var center := Vector2(col.rect_of(o).get_center())
+				_move_pointer(model, center)
+				model.pre_handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, center.x, center.y))
+				return
+	printerr("Keine Bauoption: %s" % item)

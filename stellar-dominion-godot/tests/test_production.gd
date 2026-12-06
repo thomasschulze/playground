@@ -131,3 +131,17 @@ func test_build_option_is_typed_snapshot() -> void:
 	check(not tank.is_structure(), "Einheit")
 	check_equal(tank.category, Protocol.Category.VEHICLE, "Fahrzeugkategorie")
 	check_equal(tank.blocked_by, Protocol.BlockedBy.PREREQUISITES, "Voraussetzungen fehlen")
+
+
+func test_build_options_carry_description_and_power_from_the_definitions() -> void:
+	var world := SimHelpers.create_test_world(1000.0)
+	world.add_building("cyard", 0, 4, 4, true)
+	var seen := 0
+	for o in world.build_options(0):
+		var def := ProductionSystem.item_def(o.item)
+		check_equal(o.description, String(def.get("desc", "")), "%s: Beschreibung aus der Definition" % o.item)
+		check_equal(o.power, int(def.get("power", 0)), "%s: Energie aus der Definition" % o.item)
+		seen += 1
+	check(seen > 0, "Optionen vorhanden")
+	check(_opt(world, "power").power > 0 and _opt(world, "power").description != "", "Kraftwerk erzeugt Energie und hat eine Beschreibung")
+	check_equal(_opt(world, "infantry").power, 0, "Einheiten haben keine Energiebilanz")

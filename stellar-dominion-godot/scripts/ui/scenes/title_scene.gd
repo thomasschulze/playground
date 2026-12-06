@@ -1,13 +1,13 @@
 class_name TitleScene
 extends MenuScene
 ## Titelbild: Sternenfeld, drehender Planet, Pixel-Logo und Hauptmenü (JS: `TitleScene`). Beim ersten Besuch im Web zeigt es
-## vorher eine „Taste drücken“-Sperre, damit der Browser den Ton freigibt (`Services.start_gate`).
+## vorher eine „Taste drücken“-Sperre, damit der Browser den Ton freigibt (`Services.start_gate`). Die Rückfrage „Neue Kampagne“ ist
+## das modale Fenster des `MenuScene`-Templates.
 
 const MENU_W := 168
 const MENU_Y := 176
 const MENU_ROW := 21
 
-var gate: bool
 var confirm_reset: bool = false
 var ships: Array[Dictionary] = []
 
@@ -18,24 +18,28 @@ var _planet: PlanetSprite
 var _moon: PlanetSprite
 var _rng := RandomNumberGenerator.new()
 
+## Wartet der Titel noch auf „Taste drücken“?
+var gate: bool:
+	get:
+		return services.start_gate.is_waiting()
+
 
 func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	super._init(scene_services, 3, 3.0)
-	gate = scene_services.start_gate
 	_logo = Logo.new(scene_services.font)
 	_logo.z_index = Z_PLANETS + 1
 	_logo.place(22)
 	add_child(_logo)
 	_planet = add_planet("desert", 240)
 	_moon = add_planet("moon", 36)
-	_confirm = WidgetGroup.new(scene_services.sounds)
+	_confirm = WidgetGroup.new(scene_services.ports.sounds)
 	_build_menu()
 	_update_planets()
 
 
 func _build_menu() -> void:
-	var scenes := services.scenes
-	var progress := services.progress
+	var scenes := services.ports.scenes
+	var progress := services.ports.progress
 	var x := 320 - (MENU_W >> 1)
 	var y := MENU_Y
 	var items: Array[Array] = [
@@ -58,26 +62,25 @@ func _build_menu() -> void:
 
 
 func _new_campaign() -> void:
-	if services.progress.has_started():
+	if services.ports.progress.has_started():
 		confirm_reset = true
 		return
 	_reset_and_start()
 
 
 func _reset_and_start() -> void:
-	services.progress.reset()
+	services.ports.progress.reset()
 	confirm_reset = false
-	services.scenes.go_to(SceneNames.GALAXY)
+	services.ports.scenes.go_to(SceneNames.GALAXY)
 
 
 func enter() -> void:
 	if not gate:
-		services.music.play("menu")
+		services.ports.music.play("menu")
 
 
 func update(dt: float) -> void:
 	super.update(dt)
-	_confirm.update(dt)
 	if _rng.randf() < dt * 0.12 and ships.size() < 2:
 		var left := _rng.randf() < 0.5
 		ships.append({ "x": -30.0 if left else 670.0, "y": 40.0 + _rng.randf() * 120.0, "vx": (1.0 if left else -1.0) * (24.0 + _rng.randf() * 18.0) })
@@ -127,17 +130,23 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		_confirm.draw(canvas, painter)
 
 
-func on_event(ev: UiInputEvent) -> bool:
+func _modal_group() -> WidgetGroup:
+	return _confirm
+
+
+func _is_modal_open() -> bool:
+	return gate or confirm_reset
+
+
+## „Taste drücken“ gibt den Titel frei; die Rückfrage schließt mit Esc, sonst bedienen sie ihre Knöpfe.
+func _handle_modal(ev: UiInputEvent) -> bool:
 	if gate:
 		if ev.kind == UiInputEvent.Kind.POINTER_DOWN or ev.kind == UiInputEvent.Kind.KEY_DOWN:
-			services.start_gate = false
-			gate = false
-			services.music.play("menu")
-			services.sounds.confirm()
+			services.start_gate.release()
+			services.ports.music.play("menu")
+			services.ports.sounds.confirm()
 		return true
-	if confirm_reset:
-		if ev.kind == UiInputEvent.Kind.KEY_DOWN and ev.key == KEY_ESCAPE:
-			confirm_reset = false
-			return true
-		return _confirm.handle(ev)
-	return ui.handle(ev)
+	if ev.kind == UiInputEvent.Kind.KEY_DOWN and ev.key == KEY_ESCAPE:
+		confirm_reset = false
+		return true
+	return super(ev)

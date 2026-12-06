@@ -163,7 +163,7 @@ func test_shift_click_toggles() -> void:
 	var a := r.world.add_unit("tank", 0, 6.5, 6.5)
 	var b := r.world.add_unit("tank", 0, 9.5, 6.5)
 	r.selection.set_ids([a.id])
-	r.input.shift_down = true
+	r.input.set_shift(true)
 	r.click_at_tile(9.5, 6.5)
 	var ids := r.selection.id_list()
 	ids.sort()
@@ -198,9 +198,7 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	check(is_equal_approx(r.camera.x - x0, CameraScroller.SPEED * 0.1), "Pfeil rechts scrollt")
 	r.input.set_action_held(UiActions.SCROLL_RIGHT, false)
 	# Kantenscrollen: nur mit Maus im Fenster am Rand
-	r.input.inside = true
-	r.input.x = 0.0
-	r.input.y = 100.0
+	r.input.move_to(Vector2(0.0, 100.0), InputState.PointerType.MOUSE)
 	var x1 := r.camera.x
 	r.controller.update(0.1)
 	check(r.camera.x < x1, "Kantenscrollen links")
@@ -210,7 +208,7 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "Kantenscrollen abschaltbar")
 	r.settings.edge_scroll = true
-	r.input.pointer_type = InputState.PointerType.TOUCH
+	r.input.move_to(Vector2(0.0, 100.0), InputState.PointerType.TOUCH)
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "bei Touch kein Kantenscrollen")
 

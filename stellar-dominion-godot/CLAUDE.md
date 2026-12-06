@@ -25,7 +25,7 @@ laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“.
 ```
 app ──► ui ──► gfx ──► sim (nur Read-Model: SimView, Entities, BuildOption, GameMap) ──► data
  │       └──► sim                    ui/app erreichen sim NUR über SimView/SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
- └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über die Ports `UiSounds`/`MusicPort`/`MissionAudioPort` (Adapter in app)
+ └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über die Ports `UiSounds`/`MusicPort`/`Announcer`/`MissionAudioPort` (Adapter in app)
 ```
 
 Innerhalb von `ui` gilt eine azyklische Ordnung der Unterpakete (`UI_PACKAGES` in `tests/test_architecture.gd`):
@@ -196,6 +196,21 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   *OO-011/012*: `WorldView._add_layer` statt `_layers[1]/[3]`; tote Kamerahelfer (`Camera.altitude_px`, `tile_to_screen_elevated`, `screen_to_world_px`, `world_px_to_screen`, `ALTITUDE_DRAW_FACTOR`) entfernt, `Camera` rundet über `GfxMath.js_round`;
   `AlliancePalette` (ui/common) benennt die Rohfarben des Allianzblaus (Galaxie, Missionswahl, Nachbesprechung, Abspann).
 
+  **Nacharbeit Paket 5b** (ui/app-Struktur, OO-001/002/005/006/008/009/010; Sim-Verhalten unberührt, Golden Traces grün, bildgleich: alle 11 Szenen und 30 Zusatzbilder – Spiel Mission 1/4/6 mit `select:tank`, `place:power` gültig/ungültig, Bau-Tooltip Gebäude/Einheit, Pausenmenü, Pause (P), Nachbesprechung Sieg/Niederlage, Landung, Briefing, Galaxie, Abspann u. a. – pixelgleich zu `git archive HEAD` mit gleichem ShotDirector, 0 abweichende Pixel; Soak `--long` grün; 279 Tests):
+  *Befehle/Klick (OO-001)*: `UiCommands` (ui/game) ist die einzige Fabrik der Befehls-Dictionaries der UI (`move/attack_move/attack/harvest/enter/stop/deploy/build/cancel/place/sell/set_repair`, gleiche Schlüssel und Reihenfolge wie `CommandHandler`/CONTRACT_GODOT.md, `test_game_parts`
+  prüft die Formen und dass die Sim sie annimmt); `OrderResolver`, Modi, `GameController` und `ShotDirector` benutzen sie. Die Klicklogik der Bau-Icons liegt im `GameController.click_build_option(option, button) -> BuildClick` (inkl. Platzierungs-Gültigkeit);
+  `BuildColumn` ist nur noch Zustand/Treffer. Die Felder des Controllers (`world/player/camera/selection/sounds/announcer/input`) sind privat; `Sidebar(controller, camera, selection, ports)`.
+  *Modell (OO-002)*: `GameScreenModel(ports, session)` (die Sitzung erzeugt nur `GameScene`; `settings.difficulty` einmalig dort) ist nur noch Aufbau, Eingabebindung, Pause/Menü und Zeitablauf. Ausgelagert: `MissionEndTracker` (Stand, Zeit, Verlustgrund, Bewertung,
+  Fortschritt, Navigation zur Nachbesprechung; Signal `ended`), `GameEventRouter` (Weltansicht → Klang → Log/Alarm/Ansage; Signale `alert_raised`, `arrival_noted`, `loss_reported`), `HudState` (schmale Daten für `HudView`, `GameScreenModel.hud_state()`); `PauseMenu(painter, sounds, settings, world)`.
+  *Audio-Ports/Services (OO-005)*: `Announcer` (`announce`, `play_effect`; Adapter `ServiceAnnouncer`) getrennt von `MissionAudioPort` (nur Lebenszyklus `begin_mission/on_event/update/end_mission` und Signal `line_spoken`); ModeContext, Controller, Landung, Router bekommen nur den `Announcer`.
+  `Services.ports: ServicePorts` statt Vererbung, `take_ports_from` entfernt; `StartGate` (`is_waiting/release`) statt des beschreibbaren `start_gate`-Bools.
+  *Szenen (OO-006)*: `MenuScene.on_event` kennt ein modales Fenster (`_modal_group()`, `_is_modal_open()`, `_handle_modal(ev)`; die Modalgruppe wird mit der Szene vorgerückt), `TitleScene` nutzt das Template (Rückfrage „Neue Kampagne“ und „Taste drücken“-Sperre); `LandingScene extends UiScene` mit eigenem Sternenfeld und Ebenen;
+  `SceneFactory.REGISTRY` hält `SceneEntry(scene_class, Params.NONE/MISSION/BACK)`, `SceneFactory.params_from_args` (und `App.scene_params`) leitet die Startparameter daraus ab.
+  *Namen/Tooltip (OO-008)*: `BuildOption.description` und `.power` (Sim liest sie aus der Definition, kein Hash-Einfluss), `BuildTooltip.for_option(option, anchor_y)` (ui/game, enthält `blocked_text`), `Names.of(type)` (scripts/data) für Anzeigenamen in HUD und Tooltip.
+  *Modi/Ereignisse (OO-009)*: `StructureToolMode` ist die Basis von `SellMode`/`RepairMode`; `ContextOrder.execute(ctx)` gibt Befehle samt Quittung aus (Normal- und Angriffsbewegungsmodus); `SimEvent` (scripts/data: `type`, `owner(key)` mit `NO_OWNER = -99`, `is_owned_by`, `pos()`, `number`, `text`) ersetzt die doppelte Besitzer-/Positionslesart in `SoundDirector` und Router.
+  *Eingabe (OO-010)*: `InputState` hat nur lesende Eigenschaften (Zuweisung ist ein Parserfehler), geschrieben wird über `move_to/set_shift/leave_window/set_button/set_action_held/clear_held`; die Pause ist ein weiterer Sperrbesitzer des `InputMapper` (`BLOCK_PAUSE` mit `BlockScope.GAME`: nur die Spielsteuerung ruht,
+  Szenentasten wirken weiter, damit P die Pause beenden kann; `BlockScope.ALL` für Überblendung/Missionsende), `paused` entfällt. `ShotDirector` kennt zusätzlich die Schritte `place:<item>`, `pointer:<x>:<y>`, `pause`, `halt`.
+
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
   `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
@@ -216,7 +231,8 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
 ## Offene Punkte
 
 Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
-- **Services/Ports**: `Services` bleibt eine Sammeltasche der Szenen (nur noch ohne Datei-E/A im Konstruktor); `GameScreenPorts` und `Services` teilen sich seit 3b die Basis `ServicePorts` (Vererbung nur zur Wiederverwendung der Port-Felder); es bleibt ein gebündelter Parameterträger.
+- **Services/Ports**: `Services` hält die Ports als eigenes Objekt (`services.ports`, Komposition seit 5b) plus Zeichenmittel und Schalter (`start_gate`, `storage_persistent`); es bleibt eine Sammeltasche der Szenen (nur ohne Datei-E/A im Konstruktor).
+  `GameScreenPorts` ist ein eigener Parameterträger des Spielbildschirms (`GameScreenPorts.from_services`), kein `ServicePorts`-Erbe mehr; er enthält fast alle Ports, weil das Modell sie alle braucht.
   `GameScreenModel.shutdown()` stoppt die Musik bewusst nicht (der Titel würde bei Neustart/Nachbesprechung neu beginnen; die nächste Szene wählt ihre Musik selbst).
 - **Szenenparameter** laufen als Dictionary durch `SceneNavigator` (typisierte Klassen nur zum Bauen/Lesen), `storage_persistent` ist ein Schnappschuss beim Start.
 - **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
@@ -231,9 +247,8 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
 Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
 - *Clean Architecture*: `GameScreenPorts.painter` ist weiter der konkrete `UiPainter` (Pausenmenü zeichnet damit); `HudView`/`SidebarView` bekommen `UiPainter` direkt und messen über `painter.font` (Zeichnen und Messen liegen dort in denselben Zeilen);
   die Wurzelklasse `SimWorld` ist als Aggregatwurzel von `SIM_PACKAGES` ausgenommen (Rückkante systems/ai/commands/setup ► `SimWorld` und `SimWorld` ► Systeme bleibt ein Hub-Zyklus; echt auflösen würde Schnittstellen für alle Systeme erfordern).
-- *OO*: `BuildColumn.click_option` ist statisch am `GameController` (Befehls-Dictionaries an ~10 Stellen von Hand gebaut → `UiCommands`-Fabrik); `GameScreenModel` bündelt Aufbau, Lebenszyklus, Eingabebindung, Missionsende und Ereignisweiterleitung (Kandidaten `MissionEndTracker`, `GameEventRouter`, `HudState`);
-  `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
-  Sidebar-Tooltip schlägt Defs in der UI nach.
+- *OO*: (Paket 5b erledigt: OO-001, -002, -005, -006, -008, -009, -010.) Offen bleibt: `EventEffects` (gfx) liest Ereignis-Dictionaries weiter direkt (je Schuss und Ereignis, Hotpath; er braucht die Schlüssel ohnehin und kennt die Konvention „Besitzer fehlt“ nicht);
+  `SimEvent` nutzen `SoundDirector` und `GameEventRouter`.
 - *API*: `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
   `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
 

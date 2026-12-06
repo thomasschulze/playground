@@ -1,9 +1,10 @@
 class_name Services
-extends ServicePorts
-## Alles, was die Szenen von der App bekommen (JS: `Services`): die Ports (`ServicePorts`: Klang, Einstellungen, Fortschritt,
-## Szenenwechsel, Zeigerzustand) plus die gemeinsamen Zeichenmittel. Der Standardkonstruktor ist reine Datenhaltung ohne
-## Datei-E/A: alle Ports sind Null-Objekte, Zeichenmittel fehlen. Die App baut ihre Instanz mit `Services.create(...)`
-## vollständig auf, Tests mit `Services.for_tests()` (echte Zeichenmittel, Null-Objekt-Ports). Danach werden die Felder nicht mehr ersetzt.
+extends RefCounted
+## Alles, was die Szenen von der App bekommen (JS: `Services`): die Ports (`ports`: Klang, Ansagen, Einstellungen, Fortschritt,
+## Szenenwechsel, Zeigerzustand) als eigenes Objekt (Komposition) plus die gemeinsamen Zeichenmittel und Schalter. Der
+## Standardkonstruktor ist reine Datenhaltung ohne Datei-E/A: alle Ports sind Null-Objekte, Zeichenmittel fehlen. Die App baut ihre
+## Instanz mit `Services.create(...)` vollständig auf, Tests mit `Services.for_tests()` (echte Zeichenmittel, Null-Objekt-Ports).
+## Danach werden die Felder nicht mehr ersetzt.
 
 ## Wie startet der Titel?
 enum TitleStart {
@@ -20,6 +21,8 @@ enum Storage {
 	NOT_PERSISTENT,
 }
 
+## Die Schnittstellen nach außen (Klang, Musik, Einsatzklang, Ansagen, Einstellungen, Fortschritt, Szenenwechsel, Zeiger)
+var ports: ServicePorts = ServicePorts.new()
 ## Gemeinsame Zeichenmittel (einmal geladen)
 var font: PixelFont
 var painter: UiPainter
@@ -28,8 +31,8 @@ var cursors: UiCursors
 var icons: SpriteAtlas
 ## Alle Missionen in Kampagnenreihenfolge
 var missions: Array[Dictionary] = []
-## Zeigt der Titel zuerst „Taste drücken“ (Web: der Browser gibt den Ton erst nach einer Eingabe frei)?
-var start_gate: bool = false
+## „Taste drücken“-Sperre vor dem Titel (Web); der Titel hebt sie auf
+var start_gate: StartGate = StartGate.new()
 ## Bleiben Einstellungen und Fortschritt über den Neustart erhalten?
 var storage_persistent: bool = true
 
@@ -38,13 +41,13 @@ func _init() -> void:
 	missions.assign(MissionDefs.MISSIONS)
 
 
-## Baut die Dienste der App: lädt die Zeichenmittel (Dateien!) und übernimmt die Ports unverändert.
+## Baut die Dienste der App: lädt die Zeichenmittel (Dateien!) und hält die Ports unverändert (dasselbe Objekt).
 ## `title_start`: ob der Titel auf eine Eingabe wartet (Web). `storage`: ob Einstellungen und Fortschritt gespeichert werden
 ## konnten (sonst warnen Titel und Optionen).
 static func create(ports: ServicePorts, title_start: TitleStart, storage: Storage) -> Services:
 	var services := _with_drawing_tools()
-	services.take_ports_from(ports)
-	services.start_gate = title_start == TitleStart.WAIT_FOR_INPUT
+	services.ports = ports
+	services.start_gate = StartGate.new(title_start == TitleStart.WAIT_FOR_INPUT)
 	services.storage_persistent = storage == Storage.PERSISTENT
 	return services
 

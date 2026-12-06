@@ -2,7 +2,7 @@ class_name Sidebar
 extends RefCounted
 ## Zustand und Eingabe der Seitenleiste im C&C1-Stil (Port der Logik von ui/game/Sidebar.js): rollender Credits-Zähler,
 ## Radar mit Ziehen und Alarm-Pings, Werkzeuge (Reparieren/Verkaufen/Menü) und zwei scrollbare Bau-Spalten.
-## Gezeichnet wird in `SidebarView`. Befehle gehen über `BuildColumn.click_option` und den `GameController`.
+## Gezeichnet wird in `SidebarView`. Klicks auf Bau-Icons und Werkzeuge gehen an den `GameController` (`click_build_option`, `toggle_tool`).
 ## Das Menü-Knopf meldet `menu_requested` (das Spielmodell öffnet das Pausenmenü).
 
 ## Der Menü-Knopf wurde gedrückt.
@@ -13,7 +13,6 @@ const PING_TIME := 4.0
 var world: SimView
 var player: int
 var camera: Camera
-var controller: GameController
 var columns: Array[BuildColumn] = BuildColumn.create_default_columns()
 var widgets: WidgetGroup
 var repair_button: UiButton
@@ -29,18 +28,20 @@ var pings: Array[RadarPing] = []
 var hover_option: BuildOption = null
 var time: float = 0.0
 
+var _controller: GameController
 var _sounds: UiSounds
 ## Weltansicht (nur für die Umrechnung eines Radar-Klicks in eine Kachel)
 var _world_view: WorldViewPort
 var _radar_drag: bool = false
 
 
-## Welt, Spieler und Kamera stammen vom `controller`; Klang und Radar-Umrechnung aus den `ports`.
-func _init(game_controller: GameController, ports: GameScreenPorts) -> void:
-	controller = game_controller
-	world = controller.world
-	player = controller.player
-	camera = controller.camera
+## Welt und Spieler stammen aus der Auswahl `sel`; Klang und Radar-Umrechnung aus den `ports`. Werkzeuge und Bau-Klicks gibt
+## die Leiste an den `game_controller` weiter.
+func _init(game_controller: GameController, view_camera: Camera, sel: Selection, ports: GameScreenPorts) -> void:
+	_controller = game_controller
+	world = sel.world
+	player = sel.player
+	camera = view_camera
 	_sounds = ports.sounds
 	_world_view = ports.world_view
 	shown_credits = world.players[player].credits
@@ -52,12 +53,12 @@ func _build_buttons() -> void:
 	var y := Layout.BUTTONS_Y
 	var h := Layout.BUTTONS_H
 	var x0 := Layout.SIDEBAR_X
-	repair_button = UiButton.new(Rect2i(x0 + 4, y, 44, h), "", func() -> void: controller.toggle_tool(InteractionMode.Kind.REPAIR))
+	repair_button = UiButton.new(Rect2i(x0 + 4, y, 44, h), "", func() -> void: _controller.toggle_tool(InteractionMode.Kind.REPAIR))
 	repair_button.tooltip = "Reparieren"
-	repair_button.active_when = func() -> bool: return controller.mode_kind() == InteractionMode.Kind.REPAIR
-	sell_button = UiButton.new(Rect2i(x0 + 50, y, 44, h), "", func() -> void: controller.toggle_tool(InteractionMode.Kind.SELL))
+	repair_button.active_when = func() -> bool: return _controller.mode_kind() == InteractionMode.Kind.REPAIR
+	sell_button = UiButton.new(Rect2i(x0 + 50, y, 44, h), "", func() -> void: _controller.toggle_tool(InteractionMode.Kind.SELL))
 	sell_button.tooltip = "Verkaufen"
-	sell_button.active_when = func() -> bool: return controller.mode_kind() == InteractionMode.Kind.SELL
+	sell_button.active_when = func() -> bool: return _controller.mode_kind() == InteractionMode.Kind.SELL
 	menu_button = UiButton.new(Rect2i(x0 + 96, y, 44, h), "Menü", func() -> void: menu_requested.emit())
 	menu_button.tooltip = "Spielmenü (Esc)"
 	for b in [repair_button, sell_button, menu_button]:
@@ -159,7 +160,7 @@ func _pointer_down(ev: UiInputEvent) -> void:
 		return
 	var o := _option_at(ev.x, ev.y)
 	if o != null:
-		BuildColumn.click_option(o, ev.button, controller)
+		_controller.click_build_option(o, ev.button)
 
 
 func _option_at(x: float, y: float) -> BuildOption:
@@ -192,18 +193,4 @@ func tooltip() -> SidebarTooltip:
 			break
 	if rect.size == Vector2i.ZERO:
 		return null
-	var item := hover_option.item
-	var unit_def: Dictionary = UnitDefs.UNITS.get(item, {})
-	var building_def: Dictionary = BuildingDefs.BUILDINGS.get(item, {})
-	var def: Dictionary = unit_def if not unit_def.is_empty() else building_def
-	var tip := SidebarTooltip.new(rect.position.y, "%s  ·  %d CR" % [hover_option.display_name, hover_option.cost])
-	if def.get("desc") != null:
-		tip.add_line(String(def["desc"]), "text")
-	var blocked := BuildColumn.blocked_text(hover_option)
-	if blocked != "":
-		tip.add_line(blocked, "red")
-	if building_def.has("power") and int(building_def["power"]) != 0:
-		var power := int(building_def["power"])
-		tip.add_line("Energie +%d" % power if power > 0 else "Energiebedarf %d" % -power, "green" if power > 0 else "amberDim")
-	tip.add_line("Linksklick: platzieren" if hover_option.ready else "Linksklick: bauen  ·  Rechtsklick: abbrechen", "grey")
-	return tip
+	return BuildTooltip.for_option(hover_option, rect.position.y)

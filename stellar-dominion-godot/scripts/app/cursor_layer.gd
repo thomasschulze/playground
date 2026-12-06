@@ -11,7 +11,7 @@ var _input: InputState
 func _init(services: Services, scenes: SceneManager) -> void:
 	_services = services
 	_scenes = scenes
-	_input = services.input
+	_input = services.ports.input
 
 
 func _process(_delta: float) -> void:

@@ -13,14 +13,14 @@ var player: int
 var selection: Selection
 var sounds: UiSounds
 ## Ansagen (Seitenleiste und Platzierung melden Fehler auch per Stimme)
-var announcer: MissionAudioPort
+var announcer: Announcer
 ## Gibt einen Sim-Befehl für den lokalen Spieler aus: `(cmd: Dictionary) -> bool` (`true` = angenommen)
 var issue: Callable
 
 
 ## Alle Abhängigkeiten kommen über den Konstruktor (der Kontext ist danach sofort benutzbar).
 func _init(sim: SimView = null, local_player: int = 0, current_selection: Selection = null, ui_sounds: UiSounds = null,
-		mission_announcer: MissionAudioPort = null, issue_command: Callable = Callable()) -> void:
+		mission_announcer: Announcer = null, issue_command: Callable = Callable()) -> void:
 	world = sim
 	player = local_player
 	selection = current_selection

@@ -1,15 +1,12 @@
 class_name BuildColumn
 extends RefCounted
 ## Zustands- und Logikseite einer scrollbaren Spalte von Bau-Icons in der Seitenleiste (Gebäude oder Einheiten;
-## Port der Logik von ui/game/BuildColumn.js und der Klickwirkung aus Sidebar.js). Das Zeichnen übernimmt die Ansicht.
-## Die Optionen stammen aus `sim.build_options(player)`; Klicks werden über den übergebenen `issue`-Weg (GameController) zu Befehlen.
+## Port der Logik von ui/game/BuildColumn.js). Das Zeichnen übernimmt die Ansicht.
+## Die Optionen stammen aus `sim.build_options(player)`; die Wirkung eines Klicks liegt im `GameController` (`click_build_option`).
 
 ## Icon-Größe in Pixeln (wie `ICON_W/ICON_H` der Grafik)
 const ICON_W := 64
 const ICON_H := 40
-
-## Wirkung eines Klicks (Rückgabe von `click_option`).
-enum Click { NONE, ERROR, BUILD, CANCEL, PLACE }
 
 ## Lage der Spalte im Bau-Raster (siehe `Layout.grid_column`)
 var rect: GridColumnRect
@@ -84,55 +81,3 @@ func rect_of(option: BuildOption) -> Rect2i:
 	if i < 0 or i >= rect.rows:
 		return Rect2i()
 	return Rect2i(rect.row_origin(i), Vector2i(ICON_W, ICON_H))
-
-
-## Wirkung eines Klicks auf eine Option: Links baut oder startet das Platzieren, Rechts bricht ab (wie Sidebar.js).
-## Befehle, Klänge, Ansagen und der Platzierungsmodus laufen über den `controller` (der einzige Befehlsweg der UI).
-static func click_option(option: BuildOption, button: UiInputEvent.ButtonId, controller: GameController) -> Click:
-	var item := option.item
-	if button == UiInputEvent.ButtonId.RIGHT:
-		if option.is_queued():
-			controller.issue({ "type": Protocol.Command.CANCEL, "item": item })
-			controller.announcer.announce(VoiceLines.CANCELLED)
-			return Click.CANCEL
-		return Click.NONE
-	if button != UiInputEvent.ButtonId.LEFT:
-		return Click.NONE
-	if not option.prerequisites_met:
-		controller.sounds.error()
-		return Click.ERROR
-	if option.ready:
-		controller.sounds.click()
-		var world := controller.world
-		var player := controller.player
-		controller.start_placement(item, func() -> bool: return structure_ready(world, player, item))
-		return Click.PLACE
-	if not option.can_queue:
-		controller.sounds.error()
-		return Click.ERROR
-	controller.sounds.click()
-	controller.issue({ "type": Protocol.Command.BUILD, "item": item })
-	return Click.BUILD
-
-
-## Wartet das fertige Gebäude `item` noch auf Platzierung? (Für `PlacementMode.still_ready`.)
-static func structure_ready(sim: SimView, player: int, item: String) -> bool:
-	for o in sim.build_options(player):
-		if o.item == item and o.ready:
-			return true
-	return false
-
-
-## Deutsche Tooltip-Zeile, warum ein Eintrag gerade nicht eingereiht werden kann (leer, wenn kein Hinweis nötig).
-static func blocked_text(option: BuildOption) -> String:
-	var blocked := option.blocked_by
-	if blocked == Protocol.BlockedBy.PREREQUISITES:
-		var names: Array[String] = []
-		for t in option.missing:
-			names.append(String(BuildingDefs.BUILDINGS.get(t, {}).get("name", t)))
-		return "Benötigt: " + ", ".join(names)
-	if blocked == Protocol.BlockedBy.QUEUE_FULL:
-		return "Bauschleife voll"
-	if blocked == Protocol.BlockedBy.STRUCTURE_IN_PROGRESS and not option.is_queued():
-		return "Ein anderes Gebäude ist in Arbeit"
-	return ""

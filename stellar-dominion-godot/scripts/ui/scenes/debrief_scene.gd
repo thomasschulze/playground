@@ -22,7 +22,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	is_final = won and int(mission["id"]) == int(last["id"])
 	_planet = add_planet(String(mission["biome"]), 110, PlanetOptions.with_seed(int(mission["id"]) * 13))
 	_planet.place_at(Vector2(54, 70), 0.0)
-	var scenes := services.scenes
+	var scenes := services.ports.scenes
 	if won:
 		add_button(Rect2i(482, 330, 150, 22), "Epilog" if is_final else "Zur Galaxiekarte",
 				func() -> void: scenes.go_to(SceneNames.ENDING if is_final else SceneNames.GALAXY))
@@ -34,7 +34,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 
 
 func enter() -> void:
-	services.music.play("victory" if result.won else "defeat")
+	services.ports.music.play("victory" if result.won else "defeat")
 
 
 func update(dt: float) -> void:
@@ -81,7 +81,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	if won and not is_final:
 		var next := services.mission(int(mission["id"]) + 1)
 		if not next.is_empty():
-			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.progress.code_for(int(next["id"]))], Vector2(320, 316), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))
+			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.ports.progress.code_for(int(next["id"]))], Vector2(320, 316), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	ui.draw(canvas, painter)
 
 

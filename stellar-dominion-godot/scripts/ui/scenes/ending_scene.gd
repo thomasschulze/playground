@@ -28,14 +28,14 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 
 
 func enter() -> void:
-	services.music.play("menu")
+	services.ports.music.play("menu")
 
 
 func update(dt: float) -> void:
 	super.update(dt)
 	_update_planets()
 	if time > TEXT_TIME + 40.0:
-		services.scenes.go_to(SceneNames.TITLE)
+		services.ports.scenes.go_to(SceneNames.TITLE)
 
 
 func _update_planets() -> void:

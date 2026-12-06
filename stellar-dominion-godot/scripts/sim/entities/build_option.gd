@@ -12,6 +12,10 @@ var category: StringName
 var display_name: String
 ## Kosten in Credits
 var cost: int
+## Kurzbeschreibung (deutsch, leer wenn die Definition keine hat)
+var description: String = ""
+## Energiebilanz: positiv erzeugt, negativ verbraucht (Gebäude; 0 bei Einheiten und neutralen Gebäuden)
+var power: int = 0
 ## Alle Strukturvoraussetzungen (inkl. Hersteller) stehen
 var prerequisites_met: bool
 ## Strukturtypen, die noch fehlen (leer, wenn `prerequisites_met`)

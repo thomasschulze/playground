@@ -43,9 +43,4 @@ func click(hover: HoverInfo) -> void:
 		if order.cursor == UiCursors.Kind.NOPE:
 			ctx.sounds.error()
 		return
-	for cmd in order.commands:
-		ctx.issue.call(cmd)
-	if order.ack == ContextOrder.Ack.ATTACK:
-		ctx.sounds.ack_attack()
-	elif order.ack == ContextOrder.Ack.MOVE:
-		ctx.sounds.ack_move()
+	order.execute(ctx)

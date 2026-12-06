@@ -20,9 +20,7 @@ func click(hover: HoverInfo) -> void:
 	if order.commands.is_empty():
 		ctx.sounds.error()
 		return
-	for cmd in order.commands:
-		ctx.issue.call(cmd)
-	ctx.sounds.ack_attack()
+	order.execute(ctx) # der Auflöser quittiert hier immer mit dem Angriffston
 	ctx.return_to_normal()
 
 

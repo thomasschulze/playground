@@ -35,3 +35,13 @@ static func with_command(cursor_kind: UiCursors.Kind, command: Dictionary, ack_k
 	o.commands.append(command)
 	o.ack = ack_kind
 	return o
+
+
+## Gibt die Befehle des Klicks aus und spielt die Quittierung (gemeinsam für Normal- und Angriffsbewegungsmodus).
+func execute(ctx: ModeContext) -> void:
+	for cmd in commands:
+		ctx.issue.call(cmd)
+	if ack == Ack.ATTACK:
+		ctx.sounds.ack_attack()
+	elif ack == Ack.MOVE:
+		ctx.sounds.ack_move()

@@ -193,38 +193,38 @@ func test_build_column_options_and_scroll() -> void:
 	check_equal(col.rect_of(col.options[1]), Rect2i(int(cx), int(cy) + col.rect.row_h, BuildColumn.ICON_W, BuildColumn.ICON_H), "Rechteck der Option")
 
 
-func test_build_column_clicks_issue_commands() -> void:
+func test_build_option_clicks_issue_commands() -> void:
 	var r := _columns_world()
 	var controller := r.new_controller(func(cmd: Dictionary) -> bool: return r.api.issue(0, cmd))
 	var power := _option(r, "barracks")
 	check(power.prerequisites_met, "Kaserne baubar (Kraftwerk steht)")
-	check_equal(BuildColumn.click_option(power, UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.BUILD, "Linksklick baut")
+	check_equal(controller.click_build_option(power, UiInputEvent.ButtonId.LEFT), GameController.BuildClick.BUILD, "Linksklick baut")
 	check_equal(r.audio.sounds, ["click"], "Klickton")
 	check_equal(_option(r, "barracks").queued, 1, "in der Warteschlange")
 	var queued := _option(r, "barracks")
-	check_equal(BuildColumn.click_option(queued, UiInputEvent.ButtonId.RIGHT, controller), BuildColumn.Click.CANCEL, "Rechtsklick bricht ab")
+	check_equal(controller.click_build_option(queued, UiInputEvent.ButtonId.RIGHT), GameController.BuildClick.CANCEL, "Rechtsklick bricht ab")
 	check_equal(_option(r, "barracks").queued, 0, "abgebrochen")
 	check(r.audio.sounds.has("voice:cancelled"), "Ansage")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), UiInputEvent.ButtonId.RIGHT, controller), BuildColumn.Click.NONE, "nichts abzubrechen")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), UiInputEvent.ButtonId.MIDDLE, controller), BuildColumn.Click.NONE, "Mitteltaste ohne Wirkung")
+	check_equal(controller.click_build_option(_option(r, "barracks"), UiInputEvent.ButtonId.RIGHT), GameController.BuildClick.NONE, "nichts abzubrechen")
+	check_equal(controller.click_build_option(_option(r, "barracks"), UiInputEvent.ButtonId.MIDDLE), GameController.BuildClick.NONE, "Mitteltaste ohne Wirkung")
 	# Voraussetzungen fehlen
 	var locked := _option(r, "refinery")
 	check(locked != null, "Option gelesen")
-	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.ERROR, "Fehler bei fehlenden Voraussetzungen")
+	check_equal(controller.click_build_option(_fake_option("x", false, 0, false, false), UiInputEvent.ButtonId.LEFT), GameController.BuildClick.ERROR, "Fehler bei fehlenden Voraussetzungen")
 	# fertiges Gebäude: platzieren
 	var ready_option := _fake_option("power", true, 1, true, false)
-	check_equal(BuildColumn.click_option(ready_option, UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.PLACE, "Platzieren")
+	check_equal(controller.click_build_option(ready_option, UiInputEvent.ButtonId.LEFT), GameController.BuildClick.PLACE, "Platzieren")
 	check_equal(controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "Platzierungsmodus gestartet")
 
 
-func test_build_column_blocked_text() -> void:
+func test_build_tooltip_blocked_text() -> void:
 	var missing: Array[String] = ["barracks", "power"]
-	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.PREREQUISITES, missing, 0)),
+	check_equal(BuildTooltip.blocked_text(_blocked_option(Protocol.BlockedBy.PREREQUISITES, missing, 0)),
 		"Benötigt: Kaserne, Fusionskraftwerk", "fehlende Gebäude")
-	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.QUEUE_FULL, [], 0)), "Bauschleife voll", "Schleife voll")
-	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 0)), "Ein anderes Gebäude ist in Arbeit", "in Arbeit")
-	check_equal(BuildColumn.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 1)), "", "eigener Eintrag: kein Hinweis")
-	check_equal(BuildColumn.blocked_text(_blocked_option(&"", [], 0)), "", "nicht blockiert")
+	check_equal(BuildTooltip.blocked_text(_blocked_option(Protocol.BlockedBy.QUEUE_FULL, [], 0)), "Bauschleife voll", "Schleife voll")
+	check_equal(BuildTooltip.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 0)), "Ein anderes Gebäude ist in Arbeit", "in Arbeit")
+	check_equal(BuildTooltip.blocked_text(_blocked_option(Protocol.BlockedBy.STRUCTURE_IN_PROGRESS, [], 1)), "", "eigener Eintrag: kein Hinweis")
+	check_equal(BuildTooltip.blocked_text(_blocked_option(&"", [], 0)), "", "nicht blockiert")
 
 
 func _option(r: UiTestRig, item: String) -> BuildOption:
@@ -251,12 +251,20 @@ func _blocked_option(blocked_by: StringName, missing: Array[String], queued: int
 	return o
 
 
-func test_structure_ready_query() -> void:
+func test_placement_expires_when_structure_no_longer_ready() -> void:
 	var r := _columns_world()
-	check(not BuildColumn.structure_ready(r.api, 0, "power"), "noch nichts fertig")
-	check(r.api.issue(0, { "type": Protocol.Command.BUILD, "item": "power" }), "Kraftwerk bauen")
+	var controller := r.new_controller(func(cmd: Dictionary) -> bool: return r.api.issue(0, cmd))
+	# noch nichts fertig: das Platzieren verfällt beim nächsten Frame
+	controller.click_build_option(_fake_option("power", true, 1, true, false), UiInputEvent.ButtonId.LEFT)
+	check_equal(controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "Platzierungsmodus gestartet")
+	controller.update(0.0)
+	check_equal(controller.mode_kind(), InteractionMode.Kind.NORMAL, "Gebäude nicht fertig: Modus verfällt")
+	# fertig und wartet: der Modus bleibt
+	check(r.api.issue(0, UiCommands.build("power")), "Kraftwerk bauen")
 	SimHelpers.run(r.world, 11.0)
-	check(BuildColumn.structure_ready(r.api, 0, "power"), "fertig und wartet")
+	controller.click_build_option(_option(r, "power"), UiInputEvent.ButtonId.LEFT)
+	controller.update(0.0)
+	check_equal(controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "fertig und wartet: Modus bleibt")
 
 
 func test_game_session() -> void:
@@ -318,3 +326,65 @@ func test_scene_names_and_registry() -> void:
 	check_equal(SceneFactory.resolve("missionSelect"), SceneNames.MISSION_SELECT, "alte CLI-Schreibweise")
 	check_equal(SceneFactory.resolve("mission_select"), SceneNames.MISSION_SELECT, "neue CLI-Schreibweise")
 	check_equal(SceneFactory.resolve("nope"), &"", "unbekannt")
+
+
+func test_scene_params_derive_from_the_registry() -> void:
+	var args := { "mission": "4", "back": "galaxy" }
+	for scene_name in SceneFactory.scene_names():
+		var kind: SceneEntry.Params = (SceneFactory.REGISTRY[scene_name] as SceneEntry).params
+		var params := SceneFactory.params_from_args(args, scene_name)
+		match kind:
+			SceneEntry.Params.MISSION:
+				check_equal(MissionParams.from_dict(params).mission_id, 4, "%s: Mission aus --mission" % scene_name)
+			SceneEntry.Params.BACK:
+				check_equal(BackParams.from_dict(params).back, &"galaxy", "%s: Zurück aus --back" % scene_name)
+			_:
+				check(params.is_empty(), "%s: keine Parameter" % scene_name)
+	check_equal(SceneFactory.params_from_args({}, SceneNames.OPTIONS), BackParams.to_params(SceneNames.TITLE), "Zurück: Titel als Standard")
+	check_equal(SceneFactory.params_from_args({}, SceneNames.GAME), MissionParams.to_params(1), "Mission 1 als Standard")
+	check(SceneFactory.params_from_args(args, &"gibt_es_nicht").is_empty(), "unbekannte Szene: leer")
+	check_equal(App.scene_params(args, SceneNames.BRIEFING), MissionParams.to_params(4), "App.scene_params nutzt das Register")
+
+
+func test_build_tooltip_for_option() -> void:
+	var o := BuildOption.new("power", Protocol.Category.STRUCTURE)
+	o.display_name = "Fusionskraftwerk"
+	o.cost = 300
+	o.description = "Versorgt die Basis mit Energie."
+	o.power = 100
+	var tip := BuildTooltip.for_option(o, 156)
+	check_equal(tip.y, 156, "Ankerhöhe")
+	check_equal(tip.title, "Fusionskraftwerk  ·  300 CR", "Überschrift mit Kosten")
+	check_equal(tip.lines.size(), 3, "Beschreibung, Energie, Hinweis")
+	check(tip.lines[0].text == "Versorgt die Basis mit Energie." and tip.lines[0].color == "text", "Beschreibung")
+	check(tip.lines[1].text == "Energie +100" and tip.lines[1].color == "green", "Energie erzeugt")
+	check(tip.lines[2].text == "Linksklick: bauen  ·  Rechtsklick: abbrechen" and tip.lines[2].color == "grey", "Bedienhinweis")
+	o.power = -30
+	o.ready = true
+	o.blocked_by = Protocol.BlockedBy.QUEUE_FULL
+	var drain := BuildTooltip.for_option(o)
+	check_equal(drain.lines.size(), 4, "mit Blockadegrund")
+	check(drain.lines[1].text == "Bauschleife voll" and drain.lines[1].color == "red", "Blockadegrund rot")
+	check(drain.lines[2].text == "Energiebedarf 30" and drain.lines[2].color == "amberDim", "Energiebedarf")
+	check_equal(drain.lines[3].text, "Linksklick: platzieren", "fertig: platzieren")
+	o.description = ""
+	o.power = 0
+	o.blocked_by = &""
+	check_equal(BuildTooltip.for_option(o).lines.size(), 1, "ohne Beschreibung und Energie nur der Hinweis")
+
+
+func test_sidebar_tooltip_comes_from_the_option() -> void:
+	var r := _columns_world()
+	var sidebar := Sidebar.new(r.controller, r.camera, r.selection, r.ports)
+	sidebar.update(0.0)
+	var power := _option(r, "power")
+	var shown: BuildOption = null
+	for col in sidebar.columns:
+		for o in col.options:
+			if o.item == "power":
+				shown = o
+	check(shown != null, "Kraftwerk in der Leiste")
+	sidebar.hover_option = shown
+	var tip := sidebar.tooltip()
+	check(tip != null and tip.title == "%s  ·  %d CR" % [power.display_name, power.cost], "Tooltip der Seitenleiste")
+	check(tip.lines[0].text == String(BuildingDefs.BUILDINGS["power"]["desc"]), "Beschreibung aus der Option (= Definition)")

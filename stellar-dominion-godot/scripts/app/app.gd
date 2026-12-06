@@ -41,15 +41,10 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 	return result
 
 
-## Szenenparameter aus der Kommandozeile (`--mission`, `--back`). Beispieldaten für die Nachbesprechung gibt es nur im
-## Entwicklungswerkzeug (`scripts/app/dev`); hier bleibt `DEBRIEF` leer.
+## Szenenparameter aus der Kommandozeile (`--mission`, `--back`): die Art der Parameter steht im Szenenregister
+## (`SceneFactory.params_from_args`).
 static func scene_params(args: Dictionary, scene_name: StringName) -> Dictionary:
-	var mission_id := int(args.get("mission", 1))
-	if [SceneNames.BRIEFING, SceneNames.LANDING, SceneNames.GAME].has(scene_name):
-		return MissionParams.to_params(mission_id)
-	if [SceneNames.OPTIONS, SceneNames.HELP, SceneNames.CREDITS].has(scene_name):
-		return BackParams.to_params(StringName(String(args.get("back", SceneNames.TITLE))))
-	return {}
+	return SceneFactory.params_from_args(args, scene_name)
 
 
 ## Sind die Dienste aufgebaut (nach `setup`/`start`)?
@@ -85,6 +80,7 @@ func setup(ephemeral: bool = false) -> void:
 	ports.sounds = ServiceUiSounds.new(audio)
 	ports.music = ServiceMusicPort.new(audio)
 	ports.mission_audio = ServiceMissionAudio.new(audio)
+	ports.announcer = ServiceAnnouncer.new(audio)
 	ports.settings = settings
 	ports.progress = progress
 	ports.scenes = scenes

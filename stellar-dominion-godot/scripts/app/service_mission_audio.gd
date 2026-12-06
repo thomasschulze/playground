@@ -1,6 +1,6 @@
 class_name ServiceMissionAudio
 extends MissionAudioPort
-## Adapter des Einsatzklangs auf den `AudioService`: hält während einer Mission den Klang-Director, sagt Zeilen an und reicht
+## Adapter des Einsatzklangs auf den `AudioService`: hält während einer Mission den Klang-Director und reicht
 ## Ansagen-Untertitel als Signal `line_spoken` an die Oberfläche.
 
 var _audio: AudioService
@@ -28,14 +28,6 @@ func update() -> void:
 
 func end_mission() -> void:
 	_director = null
-
-
-func announce(line: String) -> void:
-	_audio.voice.say(line)
-
-
-func play_effect(sfx_name: String, volume: float = 1.0) -> void:
-	_audio.sfx.play(sfx_name, volume)
 
 
 func _on_line_spoken(_key: String, text: String, priority: int) -> void:

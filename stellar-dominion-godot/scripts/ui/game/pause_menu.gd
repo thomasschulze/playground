@@ -30,10 +30,10 @@ var _world: SimView
 var _pages: Dictionary[Page, WidgetGroup] = {}
 
 
-func _init(ports: GameScreenPorts, world: SimView) -> void:
-	_painter = ports.painter
-	_sounds = ports.sounds
-	_settings = ports.settings
+func _init(painter: UiPainter, sounds: UiSounds, settings: SettingsPort, world: SimView) -> void:
+	_painter = painter
+	_sounds = sounds
+	_settings = settings
 	_world = world
 	_pages = {
 		Page.MAIN: _main_page(),
