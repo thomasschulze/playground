@@ -14,7 +14,10 @@ const SMITH_SLOTS: Array[String] = ["weapon", "body", "head", "feet", "offhand"]
 
 
 ## Gesamtwert einer Ausrüstung für den Vergleich (grob, aber für den Bot genug): Waffenschaden, Rüstung, Boni, Aufrüstung.
-static func score(it: Dictionary) -> float:
+static func score(item: Variant) -> float:
+	if item == null:
+		return 0.0  # leerer Platz
+	var it: Dictionary = item
 	var s := 0.0
 	if it.has("dmg"):
 		s += (float(it["dmg"][0]) + float(it["dmg"][1])) * 1.5
