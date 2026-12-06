@@ -323,6 +323,21 @@ func test_baked_audio_files_exist() -> void:
 
 # ------------------------------------------------------------------------------- Weniger Effekte
 
+## Knopf `choice` in der Auswahlreihe mit der Beschriftung `caption` (Einstellungen im Menü).
+func _choice_button(root: Node, caption: String, choice: String) -> Button:
+	if root is HBoxContainer:
+		var kids := root.get_children()
+		if not kids.is_empty() and kids[0] is Label and (kids[0] as Label).text == caption:
+			for k in kids:
+				if k is Button and (k as Button).text == choice:
+					return k
+	for c in root.get_children():
+		var b := _choice_button(c, caption, choice)
+		if b != null:
+			return b
+	return null
+
+
 func test_reduced_effects_option_takes_effect() -> void:
 	var main := _boot({"class": "brecher", "level": "ruinen:0"})
 	var w: WorldView = main.world
@@ -340,10 +355,12 @@ func test_reduced_effects_option_takes_effect() -> void:
 	# Menü-Schalter betätigen: Optionen werden gespeichert und angewandt
 	main.director.toggle("menu")
 	var menu: GameWindow = main.windows.current()
-	var chk := _find_check(menu, "Weniger Effekte (Blitze, Wackeln)")
-	check(chk != null, "Schalter „Weniger Effekte“ im Menü")
-	if chk != null:
-		chk.button_pressed = true
+	menu._goto("settings")
+	var on := _choice_button(menu, "Wenig Effekte", "An")
+	check(on != null, "Schalter „Wenig Effekte“ in den Einstellungen")
+	if on != null:
+		on.button_pressed = true
+		on.pressed.emit()
 	check_equal(main.store.options()["reduced"], true, "Option wird gespeichert")
 	check(fx.reduced, "Option erreicht die Effekte")
 	fx.add_shake(8.0)
@@ -363,8 +380,10 @@ func test_reduced_effects_option_takes_effect() -> void:
 	var mat: ShaderMaterial = w._composite_mat
 	check_equal(mat.get_shader_parameter("bloom"), 0.0, "Kein Bloom")
 	# Ausschalten stellt alles wieder her
-	if chk != null:
-		chk.button_pressed = false
+	var off := _choice_button(menu, "Wenig Effekte", "Aus")
+	if off != null:
+		off.button_pressed = true
+		off.pressed.emit()
 	check(not fx.reduced and fx.raining(), "Normalzustand zurück")
 	check_equal(mat.get_shader_parameter("bloom"), WorldView.DEFAULT_BLOOM, "Bloom wieder an")
 	_free(main)
@@ -382,13 +401,3 @@ func test_saved_reduced_option_is_applied_at_start() -> void:
 	tree.root.add_child(main)
 	check(main.world.effects.reduced, "Gespeicherte Option gilt schon beim Start")
 	_free(main)
-
-
-func _find_check(root: Node, text: String) -> CheckBox:
-	if root is CheckBox and (root as CheckBox).text == text:
-		return root
-	for c in root.get_children():
-		var r := _find_check(c, text)
-		if r != null:
-			return r
-	return null

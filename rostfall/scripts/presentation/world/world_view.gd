@@ -20,7 +20,9 @@ var game: Game
 var atlas: ArtAtlas
 var overlay_state: OverlayState
 var effects := Effects.new()
+## Ganzzahlige Bildschirmpixel pro Weltpixel (2–4) und daraus die Skalierung in Oberflächeneinheiten (ui_factor kann gebrochen sein).
 var scale_factor := 2
+var ui_scale := 2.0
 var vw := 640
 var vh := 360
 var camera := CameraRig.new()
@@ -119,14 +121,18 @@ func _build() -> void:
 
 # ------------------------------------------------------------------------------- Größe
 
-## Ganzzahliger Skalierungsfaktor 2–4 und virtuelle Größe aus der Fenstergröße (Renderer.resize).
-func resize_to(window_size: Vector2i) -> void:
-	scale_factor = maxi(2, mini(4, window_size.x / 580))
+## `window_size`: echte Fensterpixel. `ui_factor`: Fensterpixel pro Oberflächeneinheit (Stretch-Modus canvas_items, fraktional möglich).
+## `zoom`: 0 = automatisch (Fensterbreite / 580), sonst fester Faktor 2–4. Das Weltbild wird immer ganzzahlig auf Fensterpixel
+## vergrößert (kein Flimmern), unabhängig von der UI-Größe.
+func resize_to(window_size: Vector2i, ui_factor: float = 1.0, zoom: int = 0) -> void:
+	scale_factor = clampi(zoom, 2, 4) if zoom > 0 else maxi(2, mini(4, window_size.x / 580))
 	vw = ceili(float(window_size.x) / scale_factor)
 	vh = ceili(float(window_size.y) / scale_factor)
-	size = Vector2(vw * scale_factor, vh * scale_factor)
-	_container.size = Vector2(vw * scale_factor, vh * scale_factor)
-	_container.stretch_shrink = scale_factor
+	ui_scale = scale_factor / maxf(ui_factor, 0.01)
+	size = Vector2(window_size) / maxf(ui_factor, 0.01)
+	_container.size = Vector2(vw, vh)
+	_container.stretch_shrink = 1
+	_container.scale = Vector2.ONE * ui_scale
 	for r: ColorRect in [_composite, fog, _post]:
 		r.position = Vector2.ZERO
 		r.size = Vector2(vw, vh)
@@ -212,12 +218,12 @@ func _process(dt: float) -> void:
 
 ## Kachel unter einer Position im Control-Koordinatensystem dieses Knotens.
 func screen_to_tile(local_pos: Vector2) -> Vector2i:
-	var world := local_pos / scale_factor + camera_px
+	var world := local_pos / ui_scale + camera_px
 	return Vector2i(floori(world.x / TILE), floori(world.y / TILE))
 
 
 func tile_to_screen(tx: int, ty: int) -> Vector2:
-	return (Vector2((tx + 0.5) * TILE, (ty + 0.5) * TILE) - camera_px) * scale_factor
+	return (Vector2((tx + 0.5) * TILE, (ty + 0.5) * TILE) - camera_px) * ui_scale
 
 
 ## Aktuelles Bild der Welt (für Screenshots).

@@ -6,6 +6,7 @@ extends SceneTree
 ##           --lineup (alle Gegner-Sprites in Reihen um den Spieler, Lesbarkeitsprüfung auf dem Boden des Bioms)
 ##           --wait=N (Frames, Standard 90) --explore=N (Auto-Erkunden-Schritte vor dem Foto) --danger (Gefahrenfeld-Test: Gegner kündigt Angriff an)
 ##           --equip=slot:icon,… (Ausrüstung des Helden, z. B. weapon:axe,body:coat,head:hardhat)
+##           --options=<JSON> (Optionen vorbelegen, z. B. Fenstergröße) --page=settings (Unterseite des Menüs)
 ##           --window=title|inventory|character|quests|menu|dialog:<npc> (öffnet das Fenster vor dem Foto)
 
 const MAIN_SCENE := "res://scripts/presentation/main.tscn"
@@ -24,6 +25,10 @@ func _initialize() -> void:
 	var start := {"seed": _args.get("seed", "7"), "save_path": "/tmp/rostfall_shot_save.json", "options_path": "/tmp/rostfall_shot_options.json"}
 	if _args.get("window", "") != "title":
 		start["class"] = _args.get("class", "brecher")
+	if _args.has("options"):  # JSON, z. B. --options={"display":0,"resolution":2,"ui_size":2}
+		var f := FileAccess.open("/tmp/rostfall_shot_options.json", FileAccess.WRITE)
+		f.store_string(String(_args["options"]))
+		f.close()
 	var shot: String = _args.get("shot", "lager")
 	if shot != "lager":
 		start["level"] = shot
@@ -72,6 +77,8 @@ func _open_window(g: Game, id: String) -> void:
 		g.events.dialog.emit({"npc": npc_id, "actor": actor})
 	else:
 		_main.director.toggle(id)
+	if id == "menu" and _args.has("page"):
+		_main.windows.current()._goto(String(_args["page"]))  # z. B. --page=settings
 
 
 ## Stellt einen Gegner neben den Spieler, der einen Angriff ankündigt (prüft die Sichtbarkeit der Gefahrenfelder).

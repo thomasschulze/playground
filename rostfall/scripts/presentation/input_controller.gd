@@ -19,7 +19,11 @@ const KEY_MOVES := {
 }
 const WINDOW_KEYS := {KEY_I: "inventory", KEY_K: "character", KEY_J: "quests"}
 const THROW_RADIUS := 6
-const REPEAT_MS := 90
+## Laufen bei gehaltener Taste: erster Schritt sofort (nach kurzem Warten auf eine zweite Taste für Diagonalen), dann nach
+## FIRST_REPEAT_MS im Takt REPEAT_MS. Wird per Input-Abfrage statt über OS-Tastenwiederholung gesteuert.
+const REPEAT_MS := 120
+const FIRST_REPEAT_MS := 230
+const CHORD_MS := 45
 
 signal hint_changed(text: String)
 ## Der Spieler möchte ein Fenster umschalten ("inventory", "character", "quests").
@@ -63,7 +67,9 @@ var _targeting: Targeting = null
 var _exploring := false
 var _followup: Followup = null
 var _timer := 0.0
-var _last_key_ms := 0
+var _tap_dir := Vector2i.ZERO
+var _chord_deadline_ms := 0  # > 0: erster Schritt wartet kurz auf eine zweite Taste (Diagonale)
+var _next_step_ms := 0
 
 
 func _init(game: Game, world: WorldView, state: OverlayState, windows: WindowManager) -> void:
@@ -145,13 +151,9 @@ func _on_key(e: InputEventKey) -> void:
 		return
 	stop_auto()
 	if KEY_MOVES.has(k):
-		var now := Time.get_ticks_msec()
-		if e.echo and now - _last_key_ms < REPEAT_MS:
-			return
-		_last_key_ms = now
-		cancel_targeting()
-		var d: Vector2i = KEY_MOVES[k]
-		_game.step(d.x, d.y)
+		if not e.echo and _chord_deadline_ms == 0:
+			_tap_dir = KEY_MOVES[k]
+			_chord_deadline_ms = Time.get_ticks_msec() + CHORD_MS
 		return
 	if k >= KEY_1 and k <= KEY_6:
 		var skills: Array = ClassTable.CLASSES[_game.player.class_id]["skills"]
@@ -388,11 +390,44 @@ func _approach(goal: Vector2i, followup: Followup) -> void:
 
 # ------------------------------------------------------------------------------- Automatik
 
+## Summe der gerade gehaltenen Bewegungstasten (W+D = Nordost), je Achse auf −1…1 begrenzt; gegenläufige Tasten heben sich auf.
+func _held_direction() -> Vector2i:
+	var d := Vector2i.ZERO
+	for k: int in KEY_MOVES:
+		if Input.is_physical_key_pressed(k as Key):
+			d += KEY_MOVES[k]
+	return Vector2i(clampi(d.x, -1, 1), clampi(d.y, -1, 1))
+
+
+func _poll_movement() -> void:
+	var now := Time.get_ticks_msec()
+	var held := _held_direction()
+	if _chord_deadline_ms > 0:
+		# Zweite Taste abwarten oder sofort los, sobald die Richtung eine Diagonale ist.
+		if now >= _chord_deadline_ms or (held != Vector2i.ZERO and held != _tap_dir and held.x != 0 and held.y != 0):
+			_chord_deadline_ms = 0
+			_move(held if held != Vector2i.ZERO else _tap_dir)
+			_next_step_ms = now + FIRST_REPEAT_MS
+		return
+	if held != Vector2i.ZERO and now >= _next_step_ms:
+		_move(held)
+		_next_step_ms = now + REPEAT_MS
+
+
+func _move(d: Vector2i) -> void:
+	stop_auto()
+	cancel_targeting()
+	_game.step(d.x, d.y)
+
+
 func _process(dt: float) -> void:
 	var g := _game
 	if not _accepts_input():
 		_exploring = false
+		_chord_deadline_ms = 0
+		_next_step_ms = Time.get_ticks_msec() + FIRST_REPEAT_MS  # nach Fenstern nicht sofort weiterlaufen
 		return
+	_poll_movement()
 	_timer -= dt
 	if _timer > 0.0:
 		return

@@ -5,7 +5,9 @@ extends RefCounted
 
 const SAVE_PATH := "user://rostfall_save.json"
 const OPTIONS_PATH := "user://rostfall_options.json"
-const DEFAULT_OPTIONS := {"sfx": 0.6, "music": 0.35, "mute": false, "reduced": false}
+## Grafik: display 0 Fenster / 1 Vollbild, resolution = Index in DisplaySettings.WINDOW_SIZES, ui_size = Index in UI_SIZES,
+## zoom 0 Auto / 1–3 = Weltzoom 2×–4×.
+const DEFAULT_OPTIONS := {"sfx": 0.6, "music": 0.35, "mute": false, "reduced": false, "display": 0, "resolution": 0, "vsync": true, "ui_size": 2, "zoom": 0}
 
 var _game: Game
 var _save_path: String
@@ -74,6 +76,8 @@ func options() -> Dictionary:
 					out[k] = parsed[k]
 				elif parsed.has(k) and DEFAULT_OPTIONS[k] is float and parsed[k] is int:
 					out[k] = float(parsed[k])
+				elif parsed.has(k) and DEFAULT_OPTIONS[k] is int and parsed[k] is float and parsed[k] == floorf(parsed[k]):
+					out[k] = int(parsed[k])  # JSON kennt nur Zahlen: ganze Werte kommen als float zurück
 	return out
 
 
