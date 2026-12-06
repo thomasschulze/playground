@@ -1,108 +1,115 @@
 # ROSTFALL – Projektleitfaden für Claude
 
 Rundenbasiertes Taktik-Roguelite im Pixel-Look, inspiriert von Stoneshard, aber einfacher und fairer.
-Läuft komplett im Browser (HTML5 Canvas, reines JavaScript ohne Framework), wird zu **einer einzigen Datei** `dist/index.html` gebündelt.
+Gebaut mit **Godot 4.5.1 / GDScript** (GL Compatibility, Pixel-Look: Nearest, Pixel-Snap). Die frühere JavaScript-Version wurde in Phase 8
+der Umstellung gelöscht (Git-History); die Spielregeln sind 1:1 übernommen und durch Golden-Tests gesichert.
 Setting: Sci-Fi nach der KI-Machtübernahme (Terminator-Stil) mit schwarzem, wortgewandtem Humor.
 **Alle sichtbaren Texte, Dialoge, Item- und Fertigkeitsnamen sind Deutsch** – neue Inhalte müssen das beibehalten (Ton: trocken, ironisch, Wortspiele).
+Code-Bezeichner sind Englisch in snake_case.
 
 > Dieses Repo (`thomasschulze/playground`) enthält mehrere unabhängige Projekte als Unterordner. `rostfall/` gehört zu diesem Spiel.
-> **`stellar-dominion/` stammt aus einer anderen Session – nicht anfassen.**
-
-> **Godot-Umstellung geplant:** Plan, Phasen und Fortschritt stehen in `docs/GODOT_MIGRATION.md`, der Auftrag für den Umsetzungs-Agenten in `docs/GODOT_AGENT_PROMPT.md`. Bis Phase 8 bleibt die JS-Version die spielbare Referenz, danach wird sie samt altem Artifact gelöscht.
+> **`chronos7/` und `stellar-dominion/` stammen aus anderen Sessions – nicht anfassen.**
 
 ## Befehle (in `rostfall/` ausführen)
 
 ```bash
-npm install                  # nur esbuild als devDependency
-node tools/build.mjs         # → dist/index.html (minifiziert, ~264 KB); --dev = unminifiziert
-npm test                     # tools/smoke.mjs: Level-Generierung, Zufallslauf, Save/Load für alle 3 Klassen
-node tools/bot.mjs [klasse] [dungeon] [maxZüge] [seed]   # headless Autoplayer, gibt Statistik aus
-node tools/play.mjs script.js [w h]                     # Playwright-Skript gegen dist/index.html
-node tools/shot.mjs dist/index.html out.png [w h]       # Screenshot
+godot --headless --path . --import                         # nach neuen Assets oder neuen class_name-Skripten
+godot --headless --path . -s tests/run_tests.gd            # alle Tests (~2 min); Filter: ... -- test_parity
+godot --headless --path . -s tools/bot.gd -- brecher ruinen 3000 42   # Autoplayer: Klasse, Dungeon, max. Züge, Seed
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --resolution 1280x720 -s tools/shot.gd -- \
+    --shot=ruinen:0 --seed=777 --class=hacker --equip=weapon:axe --window=inventory --out=/tmp/shot.png   # Screenshot
+python3 tools/light_stats.py a.png b.png                   # Helligkeits-/Clipping-Kennzahlen von Screenshots
+tools/export_web.sh                                        # Web-Build für Artifact-Hosting → build/web_artifact/
+godot --headless --path . --export-release Linux build/linux/rostfall.x86_64   # bzw. Windows → build/windows/rostfall.exe
 ```
 
-- `play.mjs`/`shot.mjs` erwarten Playwright unter `/opt/node-tools/node_modules/playwright` (Cloud-Container). Lokal ggf. Pfad anpassen.
-- `play.mjs` blockiert Google-Fonts-Requests absichtlich; die Fehlermeldung dazu ist kein Bug (Fallback-Schrift greift).
-- Nach **jeder** Änderung: `node tools/build.mjs && npm test`. Bei Rendering-/UI-Änderungen zusätzlich Screenshot via `play.mjs` prüfen.
-- `tools/dbg.mjs`, `dbg2.mjs`, `qtest.mjs` sind Wegwerf-Debugskripte (Quest-/Explore-Probleme); `artviewer.*` zeigt Sprite-Sheets.
-- `dist/index.html` ist eingecheckt (damit das Spiel direkt ohne Build spielbar ist) – nach Quellcode-Änderungen immer neu bauen und mit committen.
+- Godot 4.5.1 und die Export-Templates: Installation siehe `docs/GODOT_MIGRATION.md` §8.
+- **Nach jeder Änderung die Tests laufen lassen und im Log nach `SCRIPT ERROR` suchen** – Engine-Skriptfehler stehen nur im Log, nicht im
+  Testergebnis. Bei Darstellungsänderungen zusätzlich Screenshot per `tools/shot.gd` prüfen.
+- Nicht zwei Testläufe gleichzeitig starten (gemeinsame `user://`-Dateien, Zeitgrenzen für Bake-/Generator-Tests).
+- Warnungen gelten als Fehler (z. B. `:=` aus Variant): immer explizit typisieren.
 
 ## Spielüberblick
 
-- **Klassen** (`src/data/classes.js`): Brecher (Nahkampf), Späher (Fernkampf), Hacker (Techno-Magier). Je 6 Fertigkeiten, freigeschaltet über Level 1–10.
-- **Dungeons** (`src/data/dungeons.js`): Die Ruinen (3 Ebenen, Höhle, Boss Abrissmeister 9000) → Fabrik 7 (3 Ebenen, Räume, Boss Werkmeister Gerd) → Der Kern (2 Ebenen, Boss **MAMA** = Spielende/Sieg). Dazu die Hubstadt „Lager“ mit NPCs.
-- **NPCs** (`src/data/quests.js`): Brandt (Quests), Dr. Lötzinn (Schmied), Doc Kleber (Heiler), Schrott-Schorsch (Händler), Wirt Heinz (Gasthaus/Rast), Toastbot (Nebenquest). 6 Quests, Hauptkette Erstkontakt → Abrissmeister → Werkmeister → MAMA.
-- **Gegner** (`src/data/enemies.js`): 12 Normaltypen + 3 Bosse + beschworene Minidrohne; KI-Typen melee/ranged/charger/caster/swarm/boss; Spawn-Pools pro Biom in `SPAWN_POOLS`.
+- **Klassen** (`scripts/data/classes.gd`): Brecher (Nahkampf), Späher (Fernkampf), Hacker (Techno-Magier). Je 6 Fertigkeiten, freigeschaltet über Level 1–10.
+- **Dungeons** (`data/dungeons.gd`): Die Ruinen (3 Ebenen, Höhle, Boss Abrissmeister 9000) → Fabrik 7 (3 Ebenen, Räume, Boss Werkmeister Gerd) → Der Kern (2 Ebenen, Boss **MAMA** = Spielende/Sieg). Dazu die Hubstadt „Lager“ mit NPCs.
+- **NPCs** (`data/quests.gd`): Brandt (Quests), Dr. Lötzinn (Schmied), Doc Kleber (Heiler), Schrott-Schorsch (Händler), Wirt Heinz (Gasthaus/Rast), Toastbot (Nebenquest). 6 Quests, Hauptkette Erstkontakt → Abrissmeister → Werkmeister → MAMA.
+- **Gegner** (`data/enemies.gd`): 12 Normaltypen + 3 Bosse + beschworene Minidrohne; KI-Typen melee/ranged/charger/caster/swarm/boss.
 - **Fairness-Designregeln** (nicht aufweichen!):
-  - Gegnerangriffe sind **angekündigt** (`actor.pending`, Gefahrenfelder werden markiert), bevor sie treffen.
-  - Trefferchance ist im Tooltip sichtbar.
-  - Kostenloser Respawn im Lager; 3 Schwierigkeiten (`entspannt`/`normal`/`hart`, Gegnerschaden/EP/Goldverlust in `src/data/difficulties.js`).
+  - Gegnerangriffe sind **angekündigt** (`actor.pending`, Gefahrenfelder werden markiert und sind immer sichtbar), bevor sie treffen.
+  - Trefferchance steht im Tooltip (`ui/hover_text.gd`).
+  - Kostenloser Respawn im Lager; 3 Schwierigkeiten (`entspannt`/`normal`/`hart`: Gegnerschaden/EP/Goldverlust in `data/difficulties.gd`).
   - Auto-Erkunden (X), Reisen per Mausklick, Warten (Leertaste).
-- **Zugsystem:** Energie/Speed-Ticks (Gegner `speed` 75–135, Spieler 100). Abklingzeiten (`cd`) für Fertigkeiten in Zügen.
-- **Persistenz:** `localStorage` (Key `rostfall.save.v3`, Optionen `rostfall.options`) mit In-Memory-Fallback (Artifact-Sandbox!) + Export-/Import-Code. Wenn das Save-Format sich ändert: Key-Version erhöhen.
-- **Steuerung:** Maus (Reisen/Angreifen) oder WASD, 1–6 Fertigkeiten, F Interagieren, X Auto-Erkunden, Leertaste Warten, I/K/J Inventar/Charakter/Quests, Esc Menü.
+- **Zugsystem:** Energie/Speed-Ticks (Gegner `speed` 75–135, Spieler 100). Abklingzeiten (`cd`) in Zügen.
+- **Persistenz:** `Store` (`presentation/persistence/store.gd`): atomares Speichern nach `user://`, Autosave, Export-/Import-Code (`SaveCodec`, importiert auch die Codes der JS-Version), Optionen. Wenn das Save-Format sich ändert: Format-Version erhöhen und alten Import weiter unterstützen.
+- **Optionen:** Lautstärken (Master/SFX/Musik), Stumm, „Weniger Effekte“ (kein Bloom, Regen, Wackeln, Blitze; halb so viele Partikel).
+- **Steuerung:** Maus (Reisen/Angreifen) oder WASD/Pfeile/Numpad, 1–6 Fertigkeiten, F Interagieren, X Auto-Erkunden, Leertaste Warten, H Schnellheilen, R Rasten, G Aufheben, I/K/J Inventar/Charakter/Quests, Esc Menü. Aktionen in `project.godot` (InputMap, physische Tasten).
 
 ## Architektur
 
-Reine ES-Module, Spiellogik **ohne DOM** und über einen EventBus von Darstellung/Audio/UI entkoppelt. Abhängigkeitsrichtung: `core` ← `data` ← `world` ← `game` ← `render`/`audio`/`ui` ← `main.js`.
+Abhängigkeitsrichtung (nur nach innen): `core` ← `data` ← `domain/world` ← `domain/game` ← `presentation` ← `main`.
+**In `domain/` kommen keine Nodes, keine Szenen, kein `Input`, keine Autoloads vor.** Logik spricht mit Darstellung/Audio/UI ausschließlich über
+Signale der `GameEvents` (`game.events`). Die Darstellung liest Spielzustand und gibt Befehle über die Game-Fassade/Services/QuestLog; sie verändert ihn nie selbst.
 
-| Ordner | Inhalt |
+| Ordner (`scripts/`) | Inhalt |
 |---|---|
-| `src/core` | Konstanten (`TILE=32`, `SIGHT=9`), RNG (seedbar), Noise (`vnoise`, `fbm`), Grid/Pfadfindung/FOV, **EventBus** (Event-Katalog als Kommentar in `events.js`) |
-| `src/data` | Reine Datentabellen: Klassen, Skills, Status, Gegner, Items, Tiles, Dungeons, Quests/NPCs, Schwierigkeiten |
-| `src/world` | `Level`, Entitäten (`Actor`/`Player`/`makeEnemy`/`makeNpc`), Generatoren `gen/` (cave, rooms, town, populate) |
-| `src/game` | `Game` (Fassade/Zugsteuerung), `ai.js`, `combat.js`, `skillbook.js` (Fertigkeitsausführung), `status.js`, `loot.js`, `quests.js`, `navigator.js` (Pfad/Reise/Auto-Explore), `services.js` (Handel/Schmied/Heiler/Rast), `saveload.js`, `stats.js` |
-| `src/render` | `renderer.js` (Canvas), `lighting.js`, `particles.js`, `pixel.js` (PixelBuffer/Mask/Ramp-Helfer), `art/` prozedurale Pixel-Art: `tiles.js`, `actors.js`, `props.js`, `icons.js` |
-| `src/audio` | `audio.js`: WebAudio-Synthese für SFX und generative Musik je Biom (keine Audiodateien) |
-| `src/ui` | DOM-HUD (`hud`, `minimap`), Fenster (`panels`, `dialogs`), `screens` (Titel/Menü/Game-Over/Sieg), `input`, `store`, `dom` (Modal/Tooltip), `style.css` |
-| `src/main.js` | Kompositionswurzel; baut `ctx = {game, services, audio, store, renderer, tip, modal, hud, ui, dialogs, screens, input}` |
-| `tools/` | Build (`build.mjs` + `template.html`), Tests, Bot, Screenshot-/Playwright-Helfer |
+| `core` | Konstanten (`TILE=32`, `SIGHT=9`), `Rng` (seedbar, bitgleich zu JS), `Noise`, `GridOps` (Pfad/FOV), `JsMath` (JS-Zahlenverhalten), `StableSort` |
+| `data` | Reine Datentabellen: Klassen, Fertigkeiten, Status, Gegner, Items, Kacheln, Dungeons, Quests/NPCs, Schwierigkeiten, Progression |
+| `domain/world` | `Level`, `Actor`/`Player`/Entitäten, Generatoren `gen/` (Höhle, Räume, Stadt, Bevölkerung) |
+| `domain/game` | `Game` (Fassade/Zugsteuerung), `GameEvents`, `Ai`, `Combat`, `Skillbook`, `StatusEffects`, `Loot`, `QuestLog`, `Navigator`, `Services` (Handel/Schmied/Heiler/Rast), `SaveCodec`, `PlayerStats` |
+| `presentation/world` | `WorldView` mit Teilkomponenten: `TerrainBaker`, `EntityLayer`/`ActorView`, `OverlayLayer` (Gefahr/Pfad/Ziele), `FxLayer`/`GlowLayer`, `LightingLayer` (+ Shader), `FogLayer`, `WeatherLayer`, `CameraRig`, `Effects`, `Particles`, `ArtAtlas`; `WorldEvents` übersetzt Spielsignale in Effekte |
+| `presentation/art` | Pixel-Art-Generator für den Helden (`HeroArt`, `PixelBuffer`, `PixelMask`, `PixelColor`, `ActorSprite`, `GlowBlur`, `HeroSprites` mit Cache) |
+| `presentation/ui` | Theme/`UiStyle`, `WindowManager` (ein Fenster zugleich), `UiDirector`, `TooltipLayer`, `ItemText` (BBCode-Texte), HUD (`hud/`), Fenster/Dialoge/Bildschirme (`windows/`) |
+| `presentation/audio`, `persistence` | `AudioDirector`/`MusicDirector`/Busse; `Store` |
+| `presentation/main.gd`, `input_controller.gd` | Kompositionswurzel; Eingabe (Spiel-/Ziel-/Fenstermodus) |
 
-Es gibt **keine Assets**: Grafik wird zur Laufzeit prozedural erzeugt, Sound per WebAudio synthetisiert. Das ist Absicht (Einzeldatei, Artifact-tauglich).
+- Explizite Abhängigkeiten per Konstruktor statt Service-Locator; Signalverbindungen über `SignalScope`, damit nichts nach dem Freigeben feuert.
+- Neue Inhalte datengetrieben in `scripts/data/*.gd` ergänzen, Ausführungslogik nur wenn nötig in `skillbook.gd`/`ai.gd`/`status_effects.gd`.
+- Tests: `tests/` (xUnit-artig, `TestCase`); Hilfen in `tests/support/`.
 
-### Grafik-Pipeline (Schwerpunkt des Projekts – Qualitätsanspruch ≥ Stoneshard)
+### Grafik-Pipeline (Qualitätsanspruch ≥ Stoneshard)
 
-- **Tile-Atlas** (`art/tiles.js`): Paletten-Rampen (`makeRamp`/`shade`), `grain()` = Rauschen in wenige Tonstufen gebändert + 3×3-Mehrheitsfilter + spärliche Specks → „gemalter“ Look ohne Pixelrauschen.
-- **Gebackenes Level-Canvas** (`renderer.js`): Ambient Occlusion, Bodenübergänge `blendGround()` (Priorität Asphalt/Beton < Erde < Gras, organische Maske per `vnoise`), `softVariation()` (Soft-Light-Farbvariation).
-- **Akteur-Sprites** (`art/actors.js`): 32×32, Glow-Layer, automatische Kantenbeleuchtung `Sprite.rim()` (Licht von oben links), `humanDetail()` für Gesicht/Kleidung/Ausrüstung, eigene Detailpässe für Endoskelett, Hund, Drohne, Ratte. Sprites sind prozedural und regelbasiert; Waffen/Ausrüstung werden an feste Körperpunkte gezeichnet.
-- **Licht** (`lighting.js` + Renderer): Multiplikations-Lichtpuffer + Bloom, pro Biom Ambientfarbe (lager `#8088b0`, ruinen `#6c7ca8`), Spieler-Stirnlampe (Intensität 0,66/0,36), Sichtnebel-Maske, Regen/Blitze, Partikel.
-- Bei Grafikänderungen immer per Screenshot gegenprüfen (zu dunkle Ruinen und überstrahlter Kern waren bereits Thema).
+- **Gebackene Atlanten** (`assets/art/*.png` + `manifest.json`): Kacheln, Props, Akteure, Icons – deterministisch aus der JS-Version erzeugt und eingecheckt; das Erzeugungswerkzeug existiert nur noch in der Git-History. Neue Grafik entsteht jetzt entweder als PNG/Atlas-Erweiterung oder per Generator.
+- **Held** (`presentation/art/`): GDScript-Generator, der Aussehen und Ausrüstung zur Laufzeit zeichnet (5 Posen, gecacht über `HeroSprites`). Er ist bitnah zu JS (Golden-Bildvergleich `tests/golden/hero`, ±2 je Kanal). Rundung wie `Uint8ClampedArray` (`PixelBuffer.round_to_byte`), Polygone als `[x, y]`-Arrays (Doubles).
+- **Gelände** (`TerrainBaker`): Level einmal in Texturen backen (Ambient Occlusion, Bodenübergänge, Soft-Light-Variation); Limit < 300 ms je Ebene.
+- **Licht** (`LightingLayer` + `light_composite.gdshader`): Multiplikations-Lichtpuffer mit Sichtmasken (Wände werfen Schatten), Bloom, pro Biom Ambientfarbe, Stirnlampe (Intensität 0,66/0,36), Sichtnebel, Regen/Blitze, Partikel. Bei Grafikänderungen immer per Screenshot gegenprüfen (zu dunkle Ruinen und überstrahlter Kern waren Thema; Kennzahlen `tools/light_stats.py`).
+- **Schrift:** Pixelify Sans (`assets/fonts`, OFL) mit Symbol-Fallback (`SymbolsSubset.ttf`, Ausschnitt aus DejaVu Sans). Im Web gibt es keine Systemschriften – **jedes neue Sonderzeichen muss in der Schrift oder im Subset vorhanden sein**, sonst erscheint ein Hex-Kästchen.
 
 ## Konventionen
 
-- Kein Framework, keine Laufzeit-Dependencies; nur `esbuild` als Dev-Tool.
-- Logik gehört in `src/game`/`src/world`/`src/data` – **kein DOM-Zugriff dort**. Kommunikation Logik → Oberfläche ausschließlich über `game.bus` (Events laut Katalog in `src/core/events.js`).
-- Neue Inhalte datengetrieben ergänzen (`src/data/*`), Ausführungslogik nur wenn nötig in `skillbook.js`/`ai.js`/`status.js`.
-- Tastatureingaben per `event.code` (layout-unabhängig).
-- CSS-Klassen im Dialogbereich mit `.win` scopen (frühere Kollision `.quest` vs. `.ln.quest`).
-- Quest-Status wird aus dem Fortschritt **abgeleitet** (`quests.status(id)`), nicht gecacht; Belohnungen gehen über `give()` (bei vollem Rucksack fallen sie vor die Füße).
-- Commits: kleine, beschreibende deutsche/englische Messages; nie force-pushen (vor Push `git fetch` + `rebase`, da andere Sessions ins selbe Repo pushen).
-- Publiziert wird zusätzlich als claude.ai-Artifact (nur `index.html` = `dist/index.html`): https://claude.ai/artifact/S81Q3Kk4QtkgfymrZcfm8k (Slug `cb6eeaee-5267-4c60-a8d2-b1cd66553b51`).
+- Port-Parität: Verhalten wurde 1:1 aus JS übernommen. **Golden-Werte (`tests/golden/`) niemals ändern, damit ein Test grün wird.** Stolperfallen JS → GDScript (Rundung, Integer-Verhalten, Sortierstabilität, Dictionary-Reihenfolge, Float32 bei `Vector2`) stehen in `docs/GODOT_MIGRATION.md` §5.
+- `const`-Dictionaries sind schreibgeschützt: zum Ändern `.duplicate(true)`.
+- Kein Zufall aus dem Spiel-`Rng` in der Darstellung: Optik hat eigene `RandomNumberGenerator`.
+- Tastatur per physischer Taste (InputMap), unabhängig vom Layout.
+- Sichtbare Texte stehen wörtlich Deutsch im Code bzw. in den Datentabellen; keine Übersetzungsschicht.
+- Commits: kleine, beschreibende Messages; nie force-pushen (vor Push `git fetch` + mergen, da andere Sessions ins selbe Repo pushen).
+
+## Web-Build (Artifact-Hosting)
+
+- Das Hosting erlaubt max. 32 MiB pro Datei und nur bekannte Endungen (kein `.pck`, kein `.gz`). `tools/export_web.sh` legt `index.wasm` und `index.pck` gzip+Base64-kodiert als `*.b64.txt` ab; ein fetch-Shim in `index.html` entpackt sie per `DecompressionStream`.
+- Preset „Web“ ohne Threads, `ensureCrossOriginIsolationHeaders=false`, `window/size/mode.web=0`. Ton startet erst nach dem ersten Klick (Browser-Regel).
+- Prüfen mit Playwright (`/opt/node-tools/node_modules/playwright`, Chromium mit `--use-gl=angle --use-angle=swiftshader`): Seite per `python3 -m http.server` aus `build/web_artifact/` ausliefern, ~20 s warten, Screenshot.
+- Live-Artifact: siehe unten (Link) – nach Änderungen neu exportieren und als neue Version veröffentlichen.
 
 ## Teststand
 
-- `npm test` (Smoke) und Playwright-Durchläufe (Titel → Klassenwahl → Lager → Dungeon, HUD, Dialoge) laufen fehlerfrei.
-- Bot (`tools/bot.mjs`) erreicht Ruinen Ebene 1–2; **Spätspiel, Bosskämpfe (Gerd, MAMA) und Balance ab Fabrik/Kern sind nicht automatisiert getestet.**
-- Architektur-Review (arxitect): 2 Iterationen gelaufen, Clean-Architecture und OO-Design APPROVED, API-Findings (kritisch) behoben. Dritte Iteration wurde nicht durchgeführt.
+- `tests/run_tests.gd`: **79 Tests grün** – Golden-Vergleiche (RNG, Noise, Grid, alle Level, Beute, Kampfskript je Klasse, Heldenbilder), Save/Load inkl. JS-Codes, Smoke (alle Dungeons/Befehle, 3 Klassen), Paritätstests (`test_parity.gd`), Darstellung und UI in der echten Szene.
+- Der Bot erreicht je nach Klasse/Seed Ruinen Ebene 1–2; **Spätspiel, Bosskämpfe (Gerd, MAMA) und Balance ab Fabrik/Kern sind nicht automatisiert durchgespielt.** Brecher/Seed 42 bleibt im Bot hängen (identisch in der alten JS-Version).
+- Architektur-Reviews (arxitect) liefen pro Phase; offene Schulden unten.
 
 ## Offene Punkte / Ideen (nach Priorität)
 
-1. **Balance & Spieltest Spätspiel:** Fabrik 7, Kern, Bosse Werkmeister Gerd und MAMA manuell durchspielen; Gegnerwerte, Loot-Raten, Heil-Item-Menge, EP-Kurve (`xpForLevel`, `MAX_LEVEL = 20`) anpassen. Bot erweitern, damit er tiefer kommt (Bossmechaniken, Treppen).
-2. **Größere Sprites (~48 px statt 32 px):** Aktuell sind Figuren nur ~32 px hoch – mehr Detail erfordert größere Zeichenfläche und Neuausrichtung von Waffen/Ausrüstung in `art/actors.js` (Tile-Größe bleibt 32; Figuren würden über Kacheln hinausragen → Renderer-Sortierung/Offsets anpassen).
-3. **Ruinen sind noch dunkel:** Ambient/Lichtintensität (`lighting.js`, Ambientfarbe `ruinen`) und Bodenpalette nachjustieren; Kern teilweise überstrahlt.
-4. **Google-Font** wird in der Testumgebung nicht geladen (blockiert) – Darstellung mit Webfont einmal real im Browser prüfen; sonst Fallback-Schrift.
-5. **Architektur-Schulden (aus dem Review):**
-   - switch-basierte Fertigkeits-/KI-/Status-Logik (`skillbook.js`, `ai.js`, `status.js`) → Strategy-/Handler-Registry statt `switch`.
-   - `renderer.js` (~790 Zeilen) in Teilrenderer aufteilen (Terrain-Bake, Akteure, Licht, Effekte).
-   - UI nutzt `ctx` als Service-Locator → explizite Abhängigkeiten pro Komponente.
-   - Inkonsistente Event-/Parameternamen vereinheitlichen (Katalog in `core/events.js` als Referenz).
-   - Dritte Architect-Review-Iteration durchführen.
-6. **Inhalte erweitern:** weitere Dungeon-Ebenen/Nebenquests, mehr Item-Affixe/Set-Items, Fertigkeitsbaum über Stufe 10 hinaus, weitere Gegner mit Sonderverhalten, mehr Dialoge/Barks.
-7. **Qualität/Release:** Barrierefreiheit (Tastaturnavigation in Dialogen, Farbkontrast), Touch-Steuerung, Performance-Profiling auf schwachen Geräten (Lichtpuffer/Bloom, Option „reduzierte Effekte“ existiert bereits), automatisierte UI-Tests in CI.
+1. **Balance & Spieltest Spätspiel:** Fabrik 7, Kern, Gerd und MAMA durchspielen; Gegnerwerte, Loot-Raten, Heil-Item-Menge, EP-Kurve anpassen. Bot um Bossmechaniken und Treppen erweitern.
+2. **Größere Sprites (~48 px):** Figuren sind ~32 px hoch; mehr Detail braucht größere Fläche und Neuausrichtung von Waffen/Ausrüstung (`HeroArt`), Renderer-Sortierung/Offsets. Gegner/NPCs kommen noch aus gebackenen Atlanten – eine Umstellung auf Generatoren wäre dafür die Voraussetzung.
+3. **Ruinen wirken dunkel:** Die Messung zeigt, dass das vor allem am Nebel und der Sichtgrenze liegt (nicht an der Ambientfarbe); Stirnlampenradius/Nebelkurve sind der Hebel. Designentscheid nach Spielprobe.
+4. **Architektur-Schulden:** typisierte `HeroSpec`/`ActorArt`-Klassen statt Dictionaries; `HeroArt` aufteilen; Farbauflösung pro Primitiv (Performance); zweiphasiges `SaveCodec.load_into`; `Store` teilen; Fachregeln aus der UI in die Domäne; `UiDirector`/`NpcDialog`/`InputController` teilen; einheitliche Signal-/ID-Namen; Option-Schlüssel als Konstanten. Details in `docs/GODOT_MIGRATION.md` (Phase-6/7-Notizen).
+5. **Inhalte erweitern:** weitere Ebenen/Nebenquests, Item-Affixe/Set-Items, Fertigkeiten über Stufe 10, Gegner mit Sonderverhalten, mehr Dialoge/Barks.
+6. **Qualität/Release:** Barrierefreiheit (Tastaturnavigation in Dialogen, Kontrast), Touch-Steuerung, Performance auf schwachen Geräten, CI für die Tests.
 
 ## Bekannte Stolpersteine
 
-- `localStorage` kann im Artifact-iframe fehlen → `Store` fällt auf Speicher + Export-Code zurück; nie direkt `localStorage` benutzen.
-- Beim Ändern der Sprite-Palette/Detailpässe: Prüfen, dass die Sprites auf allen Biomen lesbar bleiben (Kontrast zum Boden, Rim-Light).
-- Level-Generatoren müssen Erreichbarkeit garantieren (`freeNear`-BFS, Treppen/Spawn verbunden) – nach Änderungen an `world/gen/` unbedingt `npm test` und mehrere Seeds probieren.
-- `build.mjs` ersetzt `</script` im Bundle – keine eigene Escape-Logik nötig, aber nie `String.replace` mit Bundle-Inhalt als Ersetzungsstring ohne Funktion verwenden (`$`-Muster!).
+- Neue `class_name`-Skripte werden erst nach `godot --headless --path . --import` gefunden (sonst „not declared“).
+- `Image.load_from_file` auf `res://` warnt; `JSON.parse_string` und `Marshalls.base64_to_utf8` loggen Engine-Fehler bei Fehleingaben (vorher prüfen).
+- Szenentests brauchen `await process_frame` im Runner; Godot meldet beim Beenden Leaks von Ressourcen – harmlos, solange kein `SCRIPT ERROR` im Log steht.
+- `build/` und `docs/` tragen eine `.gdignore`, damit der Editor dort keine PNGs importiert (sonst entstehen `.import`-Dateien).
+- Level-Generatoren müssen Erreichbarkeit garantieren (Treppen/Spawn verbunden) – nach Änderungen an `scripts/domain/world/gen/` Golden-Tests und mehrere Seeds prüfen.
