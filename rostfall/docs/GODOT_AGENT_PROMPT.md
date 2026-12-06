@@ -21,8 +21,9 @@ Arbeitsweise:
 - Die Spiellogik wird 1:1 portiert. Maßstab sind die Golden-Dumps aus tools/godot/export_golden.mjs.
   Beachte §5 (JS→GDScript-Fallstricke: imul/u32/i32, Int-Division, JS-Rundung, stabile Sortierung,
   RNG-Aufrufreihenfolge). Bricht ein Golden-Test, suchst du die Ursache im Port und passt nicht den Golden-Wert an.
-- Die JS-Version (rostfall/src, tools/*.mjs, dist/) bleibt funktionsfähig. `npm test` muss weiterhin grün sein.
-  JS-Dateien änderst du nur, wenn ein Brückenwerkzeug das zwingend braucht.
+- Die JS-Version (rostfall/src, tools/*.mjs, dist/) bleibt bis Phase 8 funktionsfähig, `npm test` muss bis dahin grün sein.
+  JS-Dateien änderst du nur, wenn ein Brückenwerkzeug das zwingend braucht. In Phase 8 löschst du sie komplett,
+  ebenso das alte JS-Artifact (siehe Plan, Phase 8).
 - Alle sichtbaren Texte bleiben deutsch und werden wörtlich übernommen. Bezeichner im Code sind englisch (snake_case in GDScript).
 - Fairness-Regeln nie aufweichen: angekündigte Angriffe und Gefahrenfelder sichtbar, Trefferchance im Tooltip.
 - In domain/ gibt es keine Nodes, keine Szenen und kein Input. Die Logik kommuniziert nur über GameEvents-Signale.
@@ -53,6 +54,7 @@ wo Screenshots liegen, was offen ist und was die nächste Session als Erstes tun
   weitermacht.
 - **Schnellerer Start:** Soll eine Session nur einen Teil erledigen, hängst du eine Zeile an, z. B.
   „Bearbeite in dieser Session nur Phase 0 bis 2.“
-- **Entscheidungen, die du vorab ändern kannst** (in §2 des Plans): Projektort `rostfall/godot/`,
-  Gemischt aus gebackener und portierter Grafik, Umgang mit der JS-Version nach der Umstellung (Phase 8)
-  und ob das bestehende JS-Artifact ersetzt wird.
+- **Festgelegt:** Die JS-Version wird in Phase 8 vollständig gelöscht, `rostfall/godot/` wird danach
+  zur Projektwurzel `rostfall/`, und das alte JS-Artifact wird gelöscht. Den Lösch-Dialog für das
+  Artifact bestätigst du in der jeweiligen Session.
+- **Noch änderbar** (in §2 des Plans): die Mischung aus gebackener und portierter Grafik.

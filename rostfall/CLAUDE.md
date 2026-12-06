@@ -8,7 +8,7 @@ Setting: Sci-Fi nach der KI-Machtübernahme (Terminator-Stil) mit schwarzem, wor
 > Dieses Repo (`thomasschulze/playground`) enthält mehrere unabhängige Projekte als Unterordner. `rostfall/` gehört zu diesem Spiel.
 > **`stellar-dominion/` stammt aus einer anderen Session – nicht anfassen.**
 
-> **Godot-Umstellung geplant:** Plan, Phasen und Fortschritt stehen in `docs/GODOT_MIGRATION.md`, der Auftrag für den Umsetzungs-Agenten in `docs/GODOT_AGENT_PROMPT.md`. Bis zum Abschluss (Phase 8) bleibt die JS-Version die spielbare Referenz.
+> **Godot-Umstellung geplant:** Plan, Phasen und Fortschritt stehen in `docs/GODOT_MIGRATION.md`, der Auftrag für den Umsetzungs-Agenten in `docs/GODOT_AGENT_PROMPT.md`. Bis Phase 8 bleibt die JS-Version die spielbare Referenz, danach wird sie samt altem Artifact gelöscht.
 
 ## Befehle (in `rostfall/` ausführen)
 

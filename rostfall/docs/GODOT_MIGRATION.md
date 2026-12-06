@@ -8,7 +8,8 @@ umsetzt. Die Phasen bauen aufeinander auf. Jede Phase endet mit grünen Tests un
 > geprüft, sodass gleiche Seeds gleiche Level und gleiche Kampfverläufe liefern. Die prozedurale Pixel-Art
 > wird anfangs aus dem vorhandenen JS-Code in PNG-Atlanten **gebacken**, der Held wird später als
 > GDScript-Generator nachgebaut. Darstellung, Licht, UI und Audio werden mit Godot-Mitteln neu gebaut.
-> Die JS-Version bleibt bis zur Feature-Parität als Referenz im Repo und bleibt spielbar.
+> Die JS-Version bleibt bis zur Feature-Parität als Referenz im Repo und bleibt spielbar. In Phase 8 wird sie
+> **vollständig gelöscht**, ebenso das bisherige JS-Artifact.
 
 ---
 
@@ -54,6 +55,9 @@ umsetzt. Die Phasen bauen aufeinander auf. Jede Phase endet mit grünen Tests un
 | Audio | SFX und Musikbausteine per OfflineAudioContext als WAV backen, Godot importiert sie mit QOA-Kompression. `MusicDirector` setzt die Musik generativ zusammen. | Gleicher Klang. Die Generativität bleibt erhalten. |
 | Speichern | `user://save_v1.json` und `user://options.json`, dazu Export- und Import-Code (Base64) | Ersetzt `localStorage`. Im Web-Export landet `user://` in IndexedDB. |
 | Tests | Headless-Testrunner nach dem Muster von `chronos7/tests/run_tests.gd` | Erprobt. Ausführung mit `godot --headless -s`. |
+| JS-Version nach der Umstellung | **Wird gelöscht** (Phase 8): `src/`, `dist/`, `tools/` mit allen `*.mjs`, `package*.json`. Kein `legacy-js/`, die Git-History genügt. | Entscheidung der Nutzerin bzw. des Nutzers. |
+| Projektwurzel nach der Umstellung | Der Inhalt von `rostfall/godot/` wird nach `rostfall/` hochgezogen (`git mv`), `rostfall/` ist dann das Godot-Projekt. | Ohne JS-Version braucht es den Unterordner nicht mehr. |
+| Altes JS-Artifact | **Wird gelöscht** (Slug `cb6eeaee-5267-4c60-a8d2-b1cd66553b51`). Der Godot-Web-Build kommt als neues Artifact. | Entscheidung der Nutzerin bzw. des Nutzers. |
 
 Weicht ein Agent von einer dieser Entscheidungen ab, muss er die Abweichung begründen und in diesem
 Dokument nachtragen.
@@ -64,7 +68,7 @@ Dokument nachtragen.
 
 ```
 rostfall/
-  src/ …                      # JS-Version (Referenz, bleibt bis Phase 8 unverändert spielbar)
+  src/ …                      # JS-Version (Referenz bis Phase 8, dann gelöscht)
   tools/godot/                # NEU: Brückenwerkzeuge JS → Godot (Node/Playwright)
     export_data.mjs           #   src/data/*.js → godot/scripts/data/*.gd
     export_golden.mjs         #   Golden-Dumps (RNG, Noise, Level, Skriptpartie) → godot/tests/golden/
@@ -412,14 +416,30 @@ Commit auf dem Arbeitszweig, `rostfall/CLAUDE.md` bzw. dieses Dokument aktualisi
 - `export_presets.cfg` (Linux, Windows, Web ohne Threads), `tools/export_web.sh` aus CHRONOS-7
   übernehmen (gzip+Base64-Shim wegen 32-MiB-Limit).
 - Paritäts-Checkliste (§10) vollständig abhaken.
-- `rostfall/CLAUDE.md` auf Godot umschreiben: Befehle, Architektur, Konventionen. Die JS-Version
-  nach `rostfall/legacy-js/` verschieben (`src`, `tools`, `dist`, `package*.json`) **oder** belassen,
-  das entscheidet die Nutzerin bzw. der Nutzer. Die Generator-Kopfkommentare in `scripts/data/*.gd`
-  entfernen, ab dann sind die `.gd`-Dateien die Quelle.
-- Artifact: Den Godot-Web-Build als **neues** Artifact veröffentlichen. Das bestehende JS-Artifact
-  (Slug `cb6eeaee-…`) nur nach Rückfrage ersetzen.
+- **JS-Version löschen**, aber erst wenn die Paritäts-Checkliste komplett ist: `git rm -r` für
+  `rostfall/src`, `rostfall/dist`, `rostfall/tools` (inkl. `tools/godot/`), `rostfall/package.json`,
+  `rostfall/package-lock.json` und die JS-Einträge in `rostfall/.gitignore`. Kein `legacy-js/`.
+  Danach sind folgende Dateien die Quelle:
+  - `godot/scripts/data/*.gd` (Generator-Kopfkommentare entfernen)
+  - `godot/assets/generated/**` mit gebackener Grafik und Audio (Ordner ggf. in `assets/art` und
+    `assets/audio` umbenennen)
+  - `godot/tests/golden/**` als eingefrorene Referenzdaten für die Regressionstests. In einer README
+    im Ordner vermerken, dass sie aus der gelöschten JS-Version stammen.
+- **Projektwurzel hochziehen:** Den Inhalt von `rostfall/godot/` per `git mv` nach `rostfall/`
+  verschieben, danach `godot --headless --path rostfall --import` und alle Tests ausführen. Pfade in
+  Skripten, `export_web.sh` und Doku anpassen.
+- `rostfall/CLAUDE.md` komplett auf Godot umschreiben: Befehle, Architektur, Konventionen,
+  Grafik-Pipeline (gebackene PNGs + Held-Generator), Teststand, offene Punkte. Hinweise auf
+  `localStorage`, `build.mjs`, esbuild und `dist/index.html` entfernen. Dieses Dokument bleibt in
+  `rostfall/docs/`, bekommt aktualisierte Pfade und wird als abgeschlossen markiert.
+- **Artifact:** Den Godot-Web-Build als **neues** Artifact „ROSTFALL“ veröffentlichen und den Link in
+  `CLAUDE.md` eintragen. Danach das alte JS-Artifact (Slug `cb6eeaee-5267-4c60-a8d2-b1cd66553b51`,
+  https://claude.ai/artifact/S81Q3Kk4QtkgfymrZcfm8k) mit `delete_artifact` löschen. Die Nutzerin bzw.
+  der Nutzer hat das freigegeben, den Lösch-Dialog muss sie bzw. er trotzdem bestätigen. Ist das Tool
+  nicht verfügbar, im Abschlussbericht darauf hinweisen.
 - **Abnahme:** Exporte für alle drei Plattformen laufen, der Web-Build startet im Browser
-  (Playwright-Check), alle Tests sind grün.
+  (Playwright-Check), alle Tests sind grün, und im Repo liegt kein JS-Spielcode mehr unter `rostfall/`
+  (Ausnahme: eingecheckte Web-Export-Ausgaben, falls es welche gibt).
 
 ---
 
@@ -493,6 +513,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 |---|---|
 | Golden-Parität scheitert an einem RNG-Detail | `export_golden.mjs` kann für die Skriptpartie zusätzlich einen RNG-Zähler je Snapshot ausgeben. So lässt sich der erste abweichende Aufruf eingrenzen. |
 | GDScript-Performance bei Level-Bake oder FOV | Image-Blits statt `set_pixel`, Packed Arrays, Lichttexturen cachen. Notfalls einzelne Funktionen in Shader verschieben. |
-| Web-Export groß (~38 MB wasm) gegenüber 264 KB heute | Wie bei CHRONOS-7 mit gzip+Base64. Die JS-Version bleibt bis zur Entscheidung als leichtes Artifact erhalten. |
+| Web-Export groß (~38 MB wasm) gegenüber 264 KB heute | Wie bei CHRONOS-7 mit gzip+Base64. Das alte JS-Artifact wird trotzdem gelöscht, das ist entschieden. |
+| JS-Version wird gelöscht, bevor alles Nötige übernommen ist | Löschen erst in Phase 8 nach vollständiger Paritäts-Checkliste. Golden-Daten und gebackene Assets sind dann längst eingecheckt und brauchen die JS-Version nicht mehr. |
 | Andere Sessions pushen ins selbe Repo | Nur `rostfall/` ändern, nie `stellar-dominion/` oder `chronos7/`. Vor jedem Push `git fetch` und mergen, nie force-pushen. |
 | Umfang zu groß für eine Session | Phasen sind einzeln committbar. Der Fortschritt steht in §9, damit ein Folgeagent nahtlos weitermacht. |
