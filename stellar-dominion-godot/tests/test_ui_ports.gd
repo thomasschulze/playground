@@ -26,7 +26,7 @@ func _model(rig: UiTestRig.RecordingAudio, view: WorldViewPort = WorldViewPort.n
 	ports.music = rig.music
 	ports.mission_audio = rig.mission
 	ports.world_view = view
-	return GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, world))
+	return GameScreenModel.new(ports, GameSession.new(MissionInfo.from_def(mission), "normal", GameScreenModel.PLAYER, world))
 
 
 func test_services_default_constructor_loads_no_assets() -> void:
@@ -35,7 +35,7 @@ func test_services_default_constructor_loads_no_assets() -> void:
 	check(bare.ports.sounds is UiSounds and bare.ports.music is MusicPort and bare.ports.mission_audio is MissionAudioPort and bare.ports.announcer is Announcer, "Null-Objekt-Klänge")
 	var full := Services.for_tests()
 	check(full.font != null and full.painter != null and full.icons != null and full.cursors != null, "for_tests lädt die Zeichenmittel")
-	check_equal(full.mission(3)["id"], 3, "Missionssuche")
+	check_equal(full.mission(3).id, 3, "Missionssuche")
 	check_equal(full.missions.size(), 8, "alle Missionen")
 
 
@@ -107,11 +107,11 @@ func test_model_wraps_messages_through_the_text_port() -> void:
 	ports.music = rig.music
 	ports.mission_audio = rig.mission
 	var mission := MissionDefs.mission_by_id(1)
-	var plain := GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	var plain := GameScreenModel.new(ports, GameSession.new(MissionInfo.from_def(mission), "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
 	plain.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird")
 	check_equal(plain.message_log.messages[0].lines.size(), 1, "Null-Objekt: eine Zeile")
 	ports.text = PixelFontMetrics.new(PixelFont.new())
-	var wrapped := GameScreenModel.new(ports, GameSession.new(mission, "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
+	var wrapped := GameScreenModel.new(ports, GameSession.new(MissionInfo.from_def(mission), "normal", GameScreenModel.PLAYER, Sim.create_world(mission, { Sim.OPT_DIFFICULTY: "normal" })))
 	wrapped.message_log.add("ein sehr langer Text, der mit dem Null-Objekt nicht umgebrochen wird, aber hier bei 300 Pixeln Breite schon: mehr mehr mehr mehr")
 	check(wrapped.message_log.messages[0].lines.size() > 1, "Pixel-Font-Adapter bricht um")
 
@@ -166,10 +166,10 @@ func test_scene_params_roundtrip_and_validation() -> void:
 	check_equal(MissionParams.from_dict(MissionParams.to_params(5)).mission_id, 5, "Missions-Id")
 	check_equal(BackParams.from_dict({}).back, SceneNames.TITLE, "Zurück-Ziel Standard")
 	check_equal(BackParams.from_dict(BackParams.to_params(SceneNames.GALAXY)).back, SceneNames.GALAXY, "Zurück-Ziel")
-	var stats := { "unitsBuilt": 1 }
+	var stats := PlayerStats.new()
+	stats.units_built = 1
 	var d := DebriefParams.from_dict(DebriefParams.new(4, true, stats, 3, 61.5, "").to_dict())
 	check(d.mission_id == 4 and d.won and d.rating == 3 and is_equal_approx(d.time, 61.5) and d.stats == stats, "Nachbesprechung")
-	check_equal(DebriefParams.STAT_KEYS.size(), 7, "sieben Kennzahlen")
 
 
 func test_model_with_existing_session_starts_and_shuts_down_cleanly() -> void:

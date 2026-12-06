@@ -28,7 +28,7 @@ class RecordingView:
 
 
 func _session() -> GameSession:
-	var mission := MissionDefs.mission_by_id(1)
+	var mission := MissionInfo.from_def(MissionDefs.mission_by_id(1))
 	return GameSession.new(mission, "normal", GameScreenModel.PLAYER)
 
 

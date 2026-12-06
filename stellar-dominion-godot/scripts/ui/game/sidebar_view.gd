@@ -90,7 +90,7 @@ func _draw_pings(canvas: CanvasItem, sb: Sidebar) -> void:
 		var rad := 2 + GfxMath.js_round((Sidebar.PING_TIME - t) * 2.0) % 6
 		var x := GfxMath.js_round(l.origin.x + pg.tile.x * l.scale)
 		var y := GfxMath.js_round(l.origin.y + pg.tile.y * l.scale)
-		BuildColumnView.outline(canvas, x - rad, y - rad, rad * 2 + 1, rad * 2 + 1, Color("#ec4a38"))
+		Frames.draw_outline(canvas, Rect2(x - rad, y - rad, rad * 2 + 1, rad * 2 + 1), Color("#ec4a38"))
 
 
 ## Tooltip über dem Spielfeld, links von der Seitenleiste.

@@ -6,7 +6,7 @@ extends RefCounted
 ## Liefert nur Texturen/Material; Zeichnen und Animation bleiben bei `WorldView`.
 
 const ROOT := "res://assets/terrain"
-const LIQUID_SHADER := "res://scripts/gfx/shaders/liquid.gdshader"
+const LIQUID_SHADER := "res://scripts/gfx/world/shaders/liquid.gdshader"
 
 var directory := ""
 var biome_key := "desert"

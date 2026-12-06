@@ -4,7 +4,7 @@ extends Node2D
 ## Größe wirken über Shader-Parameter, es gibt keine gebackenen Planetenbilder. Position = Mittelpunkt des Planeten.
 ## Erzeugung über `PlanetSprite.create(biome, size, options)`; `place_at` setzt die linke obere Ecke des Bildes.
 
-const SHADER := preload("res://scripts/gfx/shaders/planet.gdshader")
+const SHADER := preload("res://scripts/gfx/kit/shaders/planet.gdshader")
 ## Fester Startwert des Geländemusters je Biom (gilt, wenn `PlanetOptions.seed_value` = `USE_BIOME_SEED` ist).
 const BIOME_SEEDS := { "desert": 11, "ice": 23, "jungle": 37, "moon": 41, "lava": 53, "toxic": 67, "ashen": 79 }
 const RAMP_SLOTS := 8

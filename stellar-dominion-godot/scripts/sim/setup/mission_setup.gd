@@ -48,7 +48,7 @@ static func create_mission_world(def: Dictionary, opts: Dictionary = {}) -> SimW
 	world.economy.update_power()
 	world.fog.recompute()
 	for objective in world.mission.objectives:
-		world.emit(Protocol.Event.MESSAGE_POSTED, { "text": objective["text"], "kind": Protocol.MessageKind.OBJECTIVE })
+		world.emit(Protocol.Event.MESSAGE_POSTED, { "text": objective.text, "kind": Protocol.MessageKind.OBJECTIVE })
 	return world
 
 

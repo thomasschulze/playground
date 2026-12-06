@@ -70,7 +70,7 @@ func test_menus_to_mission_one() -> void:
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.GALAXY, "Neue Kampagne führt zur Galaxie")
 	var galaxy := h.scene() as GalaxyScene
-	check_equal(int(galaxy.selected.mission["id"]), 1, "Mission 1 vorgewählt")
+	check_equal(galaxy.selected.mission.id, 1, "Mission 1 vorgewählt")
 	h.click_widget(galaxy.start_button)
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.BRIEFING, "Einsatzbesprechung")

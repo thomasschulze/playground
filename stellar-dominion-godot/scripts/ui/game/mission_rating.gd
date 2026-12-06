@@ -5,15 +5,14 @@ extends RefCounted
 const RANK_TITLES: Array[String] = ["Gescheitert", "Bestanden", "Ausgezeichnet", "Legendär"]
 
 
-## `stats`: `sim.stats[player]` (Schlüssel unitsBuilt, unitsLost, unitsKilled, buildingsLost, buildingsKilled …).
-## Liefert 0 (Niederlage) … 3.
-static func rate_mission(stats: Dictionary, won: bool) -> int:
+## `stats`: `sim.stats[player]`. Liefert 0 (Niederlage) … 3.
+static func rate_mission(stats: PlayerStats, won: bool) -> int:
 	if not won:
 		return 0
 	var stars := 1
-	var kills := float(stats.get("unitsKilled", 0)) + float(stats.get("buildingsKilled", 0))
-	var losses := float(stats.get("unitsLost", 0)) + float(stats.get("buildingsLost", 0))
-	if losses <= maxf(3.0, float(stats.get("unitsBuilt", 0)) * 0.5):
+	var kills := float(stats.units_killed + stats.buildings_killed)
+	var losses := float(stats.units_lost + stats.buildings_lost)
+	if losses <= maxf(3.0, float(stats.units_built) * 0.5):
 		stars += 1
 	if kills >= maxf(4.0, losses * 2.0):
 		stars += 1

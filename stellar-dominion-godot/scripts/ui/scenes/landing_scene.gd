@@ -22,7 +22,7 @@ const SKY := {
 	"ashen": ["#0e0606", "#1c0c0a", "#2c1410", "#3e1c16", "#52261c", "#683222", "#80402a", "#9a5236"],
 }
 
-var mission: Dictionary
+var mission: MissionInfo
 var mission_id: int
 var backdrop: Backdrop
 
@@ -49,7 +49,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	_foreground = DrawLayerNode.attach(self, _paint_foreground, Z_FOREGROUND)
 	mission_id = MissionParams.from_dict(params).mission_id
 	mission = services.mission(mission_id)
-	var biome := String(mission["biome"])
+	var biome := mission.biome
 	if not SKY.has(biome):
 		push_error("LandingScene: kein Himmel für Biom '%s' (desert genutzt)" % biome)
 	_sky = SKY.get(biome, SKY["desert"])
@@ -72,7 +72,7 @@ func _build_planet_viewport() -> void:
 	_planet_viewport.transparent_bg = true
 	_planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_planet_viewport)
-	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, PlanetOptions.for_mission(mission_id))
+	_planet_sprite = PlanetSprite.create(mission.biome, PLANET_SOURCE, PlanetOptions.for_mission(mission_id))
 	_planet_sprite.position = Vector2(span, span) / 2.0
 	_planet_viewport.add_child(_planet_sprite)
 
@@ -163,7 +163,7 @@ func _paint_space(canvas: CanvasItem) -> void:
 	var h := tex.get_height() * k
 	canvas.draw_texture_rect(tex, Rect2(320.0 - w / 2.0, 190.0 - h / 2.0, w, h), false)
 	_draw_ship(canvas, 320.0, 330.0 - t * 150.0, 2.0 - t * 0.8)
-	services.font.draw(canvas, "ANFLUG AUF %s" % String(mission["planet"]).to_upper(), Vector2(320, 24), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(2))
+	services.font.draw(canvas, "ANFLUG AUF %s" % mission.planet.to_upper(), Vector2(320, 24), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(2))
 
 
 func _paint_atmosphere(canvas: CanvasItem) -> void:
@@ -200,7 +200,7 @@ func _paint_atmosphere(canvas: CanvasItem) -> void:
 	painter.panel(canvas, Rect2(8, 8, 186, 40), UiPainter.PanelStyle.DARK)
 	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", Vector2(16, 14), UiPainter.plain("red") if k < 0.7 else UiPainter.plain("green"))
 	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), Vector2(16, 28), UiPainter.plain("amber"))
-	font.draw(canvas, String(mission["planet"]).to_upper(), Vector2(632, 14), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_RIGHT).with_scale(2))
+	font.draw(canvas, mission.planet.to_upper(), Vector2(632, 14), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_RIGHT).with_scale(2))
 	if k > 0.86:
 		canvas.draw_rect(Rect2(0, 0, Layout.SCREEN_W, Layout.SCREEN_H), Color(0, 0, 0, roundf((k - 0.86) / 0.14 * 8.0) / 8.0))
 

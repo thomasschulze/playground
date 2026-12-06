@@ -36,10 +36,14 @@ func _ready() -> void:
 
 ## Erfundene Beispieldaten für die Nachbesprechung (`--scene=debrief`, `--lost` für Niederlage).
 static func demo_debrief_params(args: Dictionary) -> Dictionary:
-	var stats := {
-		"unitsBuilt": 24, "unitsLost": 6, "unitsKilled": 31, "buildingsBuilt": 12, "buildingsLost": 1, "buildingsKilled": 7,
-		"harvested": 12400.0,
-	}
+	var stats := PlayerStats.new()
+	stats.units_built = 24
+	stats.units_lost = 6
+	stats.units_killed = 31
+	stats.buildings_built = 12
+	stats.buildings_lost = 1
+	stats.buildings_killed = 7
+	stats.harvested = 12400.0
 	return DebriefParams.new(int(args.get("mission", 1)), not args.has("lost"), stats, 2, 754.0, "").to_dict()
 
 

@@ -57,9 +57,9 @@ func _finish() -> void:
 		return
 	_finished = true
 	var won := status == Protocol.MissionStatus.WON
-	var stats: Dictionary = _session.view.stats[_session.player].to_dict()
+	var stats := _session.view.stats[_session.player].snapshot()
 	var rating := MissionRating.rate_mission(stats, won)
-	var mission_id := int(_session.mission["id"])
+	var mission_id := _session.mission.id
 	if won:
 		_progress.conquer(mission_id, rating)
 	_scenes.go_to(SceneNames.DEBRIEF, DebriefParams.new(mission_id, won, stats, rating, _session.view.time, loss_reason).to_dict())

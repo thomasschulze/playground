@@ -50,7 +50,7 @@ func _handle(e: SimEvent) -> void:
 		Protocol.Event.OBJECTIVE_COMPLETED:
 			var index := int(e.data.get("index", -1))
 			if index >= 0 and index < _world.mission.objectives.size():
-				_messages.add("Ziel erfüllt: %s" % _world.mission.objectives[index]["text"], Protocol.MessageKind.OBJECTIVE)
+				_messages.add("Ziel erfüllt: %s" % _world.mission.objectives[index].text, Protocol.MessageKind.OBJECTIVE)
 		Protocol.Event.DEPLOY_FAILED:
 			if e.is_owned_by(_player):
 				_messages.add(_deploy_failed_text(), Protocol.MessageKind.WARNING)

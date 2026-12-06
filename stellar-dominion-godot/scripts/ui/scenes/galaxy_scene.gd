@@ -10,14 +10,14 @@ const INFO_Y := 292
 ## Ein Planet auf der Karte.
 class MapNode:
 	extends RefCounted
-	var mission: Dictionary
+	var mission: MissionInfo
 	var x: int
 	var y: int
 	var size: int
 	var spin: float
 	var planet: PlanetSprite
 
-	func _init(m: Dictionary, px: int, py: int, node_size: int, node_spin: float) -> void:
+	func _init(m: MissionInfo, px: int, py: int, node_size: int, node_spin: float) -> void:
 		mission = m
 		x = px
 		y = py
@@ -35,11 +35,10 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	super._init(scene_services, 11, 1.5, 70)
 	var count := services.missions.size()
 	for i in count:
-		var m: Dictionary = services.missions[i]
-		var g: Dictionary = m["galaxy"]
-		var node := MapNode.new(m, GfxMath.js_round(40.0 + float(g["x"]) * 560.0), GfxMath.js_round(MAP_TOP + 36.0 + float(g["y"]) * 240.0),
+		var m := services.missions[i]
+		var node := MapNode.new(m, GfxMath.js_round(40.0 + m.galaxy_pos.x * 560.0), GfxMath.js_round(MAP_TOP + 36.0 + m.galaxy_pos.y * 240.0),
 				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
-		node.planet = add_planet(String(m["biome"]), node.size, PlanetOptions.for_mission(int(m["id"])))
+		node.planet = add_planet(m.biome, node.size, PlanetOptions.for_mission(m.id))
 		nodes.append(node)
 	selected = _node_for(services.ports.progress.next_mission_id())
 	if selected == null:
@@ -51,7 +50,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 
 func _node_for(mission_id: int) -> MapNode:
 	for n in nodes:
-		if int(n.mission["id"]) == mission_id:
+		if n.mission.id == mission_id:
 			return n
 	return null
 
@@ -69,14 +68,14 @@ func _build_widgets() -> void:
 
 
 func _is_unlocked(node: MapNode) -> bool:
-	return node != null and services.ports.progress.is_unlocked(int(node.mission["id"]))
+	return node != null and services.ports.progress.is_unlocked(node.mission.id)
 
 
 func _open(node: MapNode) -> void:
 	if not _is_unlocked(node):
 		services.ports.sounds.error()
 		return
-	services.ports.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(int(node.mission["id"])))
+	services.ports.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(node.mission.id))
 
 
 func _node_at(x: float, y: float) -> MapNode:
@@ -98,7 +97,7 @@ func update(dt: float) -> void:
 func _update_planets() -> void:
 	for n in nodes:
 		var span := PlanetSprite.span_for(n.size)
-		n.planet.place_at(Vector2(GfxMath.js_round(n.x - span / 2.0), GfxMath.js_round(n.y - span / 2.0)), time * n.spin + int(n.mission["id"]))
+		n.planet.place_at(Vector2(GfxMath.js_round(n.x - span / 2.0), GfxMath.js_round(n.y - span / 2.0)), time * n.spin + n.mission.id)
 		n.planet.modulate.a = 1.0 if _is_unlocked(n) else 0.28
 
 
@@ -107,10 +106,10 @@ func _paint_background(canvas: CanvasItem) -> void:
 	for i in range(1, nodes.size()):
 		var a := nodes[i - 1]
 		var b := nodes[i]
-		var open := progress.is_unlocked(int(b.mission["id"]))
+		var open := progress.is_unlocked(b.mission.id)
 		var dashes := DashStyle.new(UiPainter.color_named("cyanDim"), 3, 3, -time * 8.0) if open else DashStyle.new(Color("#262c36"))
 		Frames.draw_dashed_line(canvas, Vector2(a.x, a.y), Vector2(b.x, b.y), dashes)
-		if open and not progress.is_conquered(int(b.mission["id"])):
+		if open and not progress.is_conquered(b.mission.id):
 			var t := fposmod(time * 0.4, 1.0)
 			canvas.draw_rect(Rect2(GfxMath.js_round(a.x + (b.x - a.x) * t) - 1, GfxMath.js_round(a.y + (b.y - a.y) * t) - 1, 3, 3), UiPainter.color_named("cyan"))
 
@@ -129,7 +128,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 	var progress := services.ports.progress
 	var font := services.font
-	var id := int(n.mission["id"])
+	var id := n.mission.id
 	var unlocked := progress.is_unlocked(id)
 	var conquered := progress.is_conquered(id)
 	var r := n.size / 2.0 + 4.0
@@ -145,10 +144,10 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 	if unlocked and not conquered and id == progress.next_mission_id():
 		var pulse := int(floorf(time * 4.0)) % 2
 		var side := (r + 3 + pulse) * 2 + 1
-		Frames.draw_corner_brackets(canvas, n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side, UiPainter.color_named("amber"), 6)
+		Frames.draw_corner_marks(canvas, Rect2(n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side), UiPainter.color_named("amber"), 6)
 	if n == selected or n == hover:
 		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 3, UiPainter.color_named("white") if n == hover else UiPainter.color_named("amberDim"))
-	var label := String(n.mission["planet"]).to_upper() if unlocked else "???"
+	var label := n.mission.planet.to_upper() if unlocked else "???"
 	var label_color := AlliancePalette.label if conquered else UiPainter.color_named("text")
 	font.draw(canvas, label, Vector2(n.x, n.y + r + 5), TextStyle.shadowed(label_color if unlocked else UiPainter.color_named("grey")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 
@@ -162,15 +161,15 @@ func _draw_info(canvas: CanvasItem) -> void:
 	if n == null:
 		return
 	var m := n.mission
-	var id := int(m["id"])
+	var id := m.id
 	painter.panel(canvas, Rect2(112, INFO_Y + 6, 386, 56), UiPainter.PanelStyle.SCREEN)
 	if not progress.is_unlocked(id):
 		font.draw(canvas, "UNBEKANNTE WELT", Vector2(122, INFO_Y + 12), UiPainter.plain("grey").with_scale(2))
 		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", Vector2(122, INFO_Y + 38), UiPainter.plain("grey"))
 		return
-	font.draw(canvas, String(m["planet"]).to_upper(), Vector2(122, INFO_Y + 11), UiPainter.shadowed("amber").with_scale(2))
-	font.draw(canvas, "%s  ·  Mission %d" % [BiomeDefs.BIOMES[m["biome"]]["name"], id], Vector2(490, INFO_Y + 12), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
-	font.draw(canvas, "\"%s\"" % m["title"], Vector2(122, INFO_Y + 33), UiPainter.plain("text"))
+	font.draw(canvas, m.planet.to_upper(), Vector2(122, INFO_Y + 11), UiPainter.shadowed("amber").with_scale(2))
+	font.draw(canvas, "%s  ·  Mission %d" % [m.biome_name, id], Vector2(490, INFO_Y + 12), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
+	font.draw(canvas, "\"%s\"" % m.title, Vector2(122, INFO_Y + 33), UiPainter.plain("text"))
 	var conquered := progress.is_conquered(id)
 	var status := "EROBERT" if conquered else "EINSATZ VERFÜGBAR"
 	font.draw(canvas, status, Vector2(122, INFO_Y + 47), TextStyle.plain(AlliancePalette.flag if conquered else UiPainter.color_named("green")))

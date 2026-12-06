@@ -1,4 +1,4 @@
-// Erzeugt scripts/gfx/palette.gd aus stellar-dominion/src/gfx/palette.js: node tools/golden/gen_palette.mjs
+// Erzeugt scripts/gfx/kit/palette.gd aus stellar-dominion/src/gfx/palette.js: node tools/golden/gen_palette.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,4 +18,4 @@ const nested = '{\n' + Object.entries(BIOME_PALETTES).map(([k, v]) => '\t"' + k 
 s += 'const BIOME_PALETTES := ' + nested + '\n\n';
 s += 'const UI := ' + dict(UI_COLORS) + '\n\n';
 s += '\n## Mittelton einer Teamfarbe (Minimap-Pixel, Beschriftungen).\nstatic func team_color(key: String, shade: int = 4) -> Color:\n\tvar ramp: Array = TEAM_RAMPS.get(key, TEAM_RAMPS["blue"])\n\treturn Color(String(ramp[mini(ramp.size() - 1, shade)]))\n';
-fs.writeFileSync(path.join(here, '../../scripts/gfx/palette.gd'), s);
+fs.writeFileSync(path.join(here, '../../scripts/gfx/kit/palette.gd'), s);

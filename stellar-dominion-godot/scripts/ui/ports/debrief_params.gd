@@ -10,12 +10,10 @@ const KEY_RATING := "rating"
 const KEY_TIME := "time"
 const KEY_REASON := "reason"
 
-const STAT_KEYS := PlayerStats.KEYS
-
 var mission_id: int
 var won: bool
-## Spielerstatistik der Sim (Schlüssel `STAT_KEYS`)
-var stats: Dictionary
+## Spielerstatistik der Sim (Momentaufnahme)
+var stats: PlayerStats
 ## 1..3 (`MissionRating`)
 var rating: int
 ## Einsatzdauer in Sekunden
@@ -24,7 +22,7 @@ var time: float
 var reason: String
 
 
-func _init(id: int, mission_won: bool, mission_stats: Dictionary, mission_rating: int, mission_time: float, loss_reason: String = "") -> void:
+func _init(id: int, mission_won: bool, mission_stats: PlayerStats, mission_rating: int, mission_time: float, loss_reason: String = "") -> void:
 	mission_id = id
 	won = mission_won
 	stats = mission_stats
@@ -39,15 +37,9 @@ func to_dict() -> Dictionary:
 
 static func from_dict(params: Dictionary) -> DebriefParams:
 	for key in [KEY_MISSION_ID, KEY_WON, KEY_STATS, KEY_RATING, KEY_TIME]:
-		if not params.has(key):
+		if not params.has(key) or (key == KEY_STATS and not params[key] is PlayerStats):
 			push_error("Nachbesprechung ohne Parameter %s: %s" % [key, params])
-			return DebriefParams.new(MissionParams.FALLBACK_MISSION_ID, false, _empty_stats(), 1, 0.0)
+			return DebriefParams.new(MissionParams.FALLBACK_MISSION_ID, false, PlayerStats.new(), 1, 0.0)
 	return DebriefParams.new(int(params[KEY_MISSION_ID]), bool(params[KEY_WON]), params[KEY_STATS], int(params[KEY_RATING]),
 			float(params[KEY_TIME]), String(params.get(KEY_REASON, "")))
 
-
-static func _empty_stats() -> Dictionary:
-	var out := {}
-	for key: String in STAT_KEYS:
-		out[key] = 0
-	return out

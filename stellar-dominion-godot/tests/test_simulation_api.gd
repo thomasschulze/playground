@@ -63,6 +63,22 @@ func test_visibility_rule_is_central() -> void:
 	check(sim.can_see(0, enemy_tank), "Randklemmung der Einheitenposition")
 	# Spieler ohne Nebelzustand sieht alles
 	check(sim.can_see(7, enemy_tank), "ungültiger Spieler: kein Nebel")
+	# SimView reicht nur durch: dieselbe Regel liegt im FogSystem
+	check(world.fog.can_see(0, enemy_building) == sim.can_see(0, enemy_building), "FogSystem.can_see = SimView.can_see")
+	check(world.fog.is_marked_on_radar(0, beast) == sim.is_marked_on_radar(0, beast), "FogSystem.is_marked_on_radar = SimView")
+
+
+func test_fog_point_queries_read_the_layers() -> void:
+	var world := SimHelpers.create_test_world()
+	var fog := world.players[0].fog
+	fog.visible.fill(0)
+	fog.explored.fill(0)
+	fog.visible[5 * world.map.w + 7] = 1
+	fog.explored[5 * world.map.w + 7] = 1
+	check(world.fog.is_visible_at(0, 7.9, 5.1) and world.fog.is_explored_at(0, 7.0, 5.0), "Bruchteile werden abgerundet")
+	check(not world.fog.is_visible_at(0, 8.0, 5.0), "Nachbarfeld unsichtbar")
+	check(not world.fog.is_visible_at(0, -0.5, 5.0) and not world.fog.is_explored_at(0, 5.0, float(world.map.h)), "außerhalb der Karte: nein (keine Klemmung)")
+	check(world.is_visible(0, 7.5, 5.5) == world.fog.is_visible_at(0, 7.5, 5.5), "SimWorld reicht durch")
 
 
 func test_can_attack_rules() -> void:

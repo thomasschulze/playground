@@ -29,8 +29,8 @@ var painter: UiPainter
 var sprites: SpriteBank
 var cursors: UiCursors
 var icons: SpriteAtlas
-## Alle Missionen in Kampagnenreihenfolge
-var missions: Array[Dictionary] = []
+## Alle Missionen in Kampagnenreihenfolge (einmal gebaut)
+var missions: Array[MissionInfo] = []
 ## „Taste drücken“-Sperre vor dem Titel (Web); der Titel hebt sie auf
 var start_gate: StartGate = StartGate.new()
 ## Bleiben Einstellungen und Fortschritt über den Neustart erhalten?
@@ -38,7 +38,7 @@ var storage_persistent: bool = true
 
 
 func _init() -> void:
-	missions.assign(MissionDefs.MISSIONS)
+	missions = MissionInfo.build_all()
 
 
 ## Baut die Dienste der App: lädt die Zeichenmittel (Dateien!) und hält die Ports unverändert (dasselbe Objekt).
@@ -67,10 +67,18 @@ static func _with_drawing_tools() -> Services:
 	return services
 
 
-## Missions-Definition zu einer Id; bei unbekannter Id Fehlermeldung und leeres Dictionary.
-func mission(id: int) -> Dictionary:
-	for m: Dictionary in missions:
-		if int(m["id"]) == id:
+## Die Mission zu einer Id oder `null` (ohne Meldung), z. B. für „nächste Mission“.
+func find_mission(id: int) -> MissionInfo:
+	for m in missions:
+		if m.id == id:
 			return m
-	push_error("Unbekannte Mission: %d" % id)
-	return {}
+	return null
+
+
+## Die Mission zu einer Id; bei unbekannter Id Fehlermeldung und die erste Mission als Ersatz (die Szenen brauchen immer eine).
+func mission(id: int) -> MissionInfo:
+	var found := find_mission(id)
+	if found == null:
+		push_error("Unbekannte Mission: %d" % id)
+		return missions[0]
+	return found

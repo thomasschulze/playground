@@ -13,12 +13,12 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	super._init(scene_services, 17, 2.0)
 	var progress := services.ports.progress
 	for i in services.missions.size():
-		var m: Dictionary = services.missions[i]
-		var id := int(m["id"])
+		var m := services.missions[i]
+		var id := m.id
 		var rect := Rect2i(60 + (i % 2) * 264, 70 + (i >> 1) * 46, 256, 40)
 		var b := add_button(rect, "", func() -> void: services.ports.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		b.enabled_when = func() -> bool: return progress.is_unlocked(id)
-		var planet := add_planet(String(m["biome"]), 28, PlanetOptions.for_mission(id))
+		var planet := add_planet(m.biome, 28, PlanetOptions.for_mission(id))
 		_entries.append({ "mission": m, "button": b, "planet": planet })
 	field = UiTextField.new(Rect2i(250, 274, 90, 16), 6, "^[A-Z0-9]$", _redeem)
 	field.placeholder = "CODE"
@@ -37,7 +37,7 @@ func _redeem(code: String) -> void:
 		services.ports.sounds.error()
 		return
 	var m := services.mission(id)
-	feedback = "Freigeschaltet bis Mission %d: %s" % [id, m["planet"]]
+	feedback = "Freigeschaltet bis Mission %d: %s" % [id, m.planet]
 	feedback_ok = true
 	services.ports.sounds.confirm()
 	field.value = ""
@@ -51,10 +51,10 @@ func update(dt: float) -> void:
 func _update_planets() -> void:
 	for e in _entries:
 		var b: UiButton = e["button"]
-		var m: Dictionary = e["mission"]
+		var m: MissionInfo = e["mission"]
 		var planet: PlanetSprite = e["planet"]
 		var span := PlanetSprite.span_for(28)
-		planet.place_at(Vector2(b.x + 6, b.y + 20 - span / 2.0), time * 0.1 + int(m["id"]))
+		planet.place_at(Vector2(b.x + 6, b.y + 20 - span / 2.0), time * 0.1 + m.id)
 		planet.modulate.a = 1.0 if b.is_enabled() else 0.3
 
 
@@ -73,12 +73,12 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		font.draw(canvas, feedback, Vector2(320, 298), (UiPainter.plain("green") if feedback_ok else UiPainter.plain("red")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 
 
-func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
+func _draw_entry_text(canvas: CanvasItem, m: MissionInfo, b: UiButton) -> void:
 	var font := services.font
 	var unlocked := b.is_enabled()
-	var id := int(m["id"])
-	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, Vector2(b.x + 44, b.y + 8), UiPainter.plain("amber") if unlocked else UiPainter.plain("grey"))
-	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", Vector2(b.x + 44, b.y + 22), UiPainter.plain("text") if unlocked else UiPainter.plain("grey"))
+	var id := m.id
+	font.draw(canvas, "%d. %s" % [id, m.planet.to_upper()] if unlocked else "%d. ???" % id, Vector2(b.x + 44, b.y + 8), UiPainter.plain("amber") if unlocked else UiPainter.plain("grey"))
+	font.draw(canvas, "%s · %s" % [m.title, m.biome_name] if unlocked else "Gesperrt", Vector2(b.x + 44, b.y + 22), UiPainter.plain("text") if unlocked else UiPainter.plain("grey"))
 	if services.ports.progress.is_conquered(id):
 		font.draw(canvas, "EROBERT", Vector2(b.x + 250, b.y + 8), TextStyle.plain(AlliancePalette.flag).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 

@@ -94,3 +94,27 @@ func test_golden_files_exist() -> void:
 		var g: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		check(g is Dictionary and g.has("map") and g.has("samples"), "%s lesbar" % path)
 		check_equal((g["samples"] as Array).size(), 180, "Samples M%d" % n)
+
+
+func test_mission_info_mirrors_definitions() -> void:
+	var all := MissionInfo.build_all()
+	check_equal(all.size(), MissionDefs.MISSIONS.size(), "alle Missionen")
+	for i in all.size():
+		var info := all[i]
+		var def: Dictionary = MissionDefs.MISSIONS[i]
+		check(info.def == def, "Mission %d: rohe Definition bleibt erhalten" % info.id)
+		check_equal(info.id, int(def["id"]), "Id")
+		check_equal(info.planet, def["planet"], "Planet")
+		check_equal(info.title, def["title"], "Titel")
+		check_equal(info.biome, def["biome"], "Biom")
+		check_equal(info.biome_name, BiomeDefs.BIOMES[def["biome"]]["name"], "Biomname")
+		check_equal(info.map_size, int(def["mapSize"]), "Kartengröße")
+		check(is_equal_approx(info.galaxy_pos.x, float(def["galaxy"]["x"])) and is_equal_approx(info.galaxy_pos.y, float(def["galaxy"]["y"])), "Galaxielage")
+		check_equal(info.briefing.size(), (def["briefing"] as Array).size(), "Briefingabsätze")
+		check_equal(info.objective_texts.size(), (def["objectives"] as Array).size(), "Zieltexte")
+		check_equal(info.enemy_names.size(), (def["enemies"] as Array).size(), "Gegnernamen")
+	check_equal(all[0].enemy_names[0], "Kael", "Kurzname der Fraktion")
+	var survive := 0
+	for info in all:
+		survive += 1 if info.has_survive_objective else 0
+	check(survive > 0, "mindestens eine Überlebensmission")

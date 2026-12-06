@@ -21,8 +21,8 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 	for para in EPILOGUE:
 		lines.append_array(services.font.wrap_text(para, 480))
 		lines.append("")
-	for m: Dictionary in services.missions:
-		_planets.append(add_planet(String(m["biome"]), 34, PlanetOptions.for_mission(int(m["id"]))))
+	for m in services.missions:
+		_planets.append(add_planet(m.biome, 34, PlanetOptions.for_mission(m.id)))
 	escape_target = SceneNames.TITLE
 	_update_planets()
 

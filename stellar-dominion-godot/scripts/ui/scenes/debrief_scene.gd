@@ -6,7 +6,7 @@ extends MenuScene
 const COUNT_UP_TIME := 1.6
 
 var result: DebriefParams
-var mission: Dictionary
+var mission: MissionInfo
 var is_final: bool
 
 var _planet: PlanetSprite
@@ -18,16 +18,15 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services, 41 if won else 43, 2.0)
 	result = parsed
 	mission = services.mission(parsed.mission_id)
-	var last: Dictionary = services.missions[services.missions.size() - 1]
-	is_final = won and int(mission["id"]) == int(last["id"])
-	_planet = add_planet(String(mission["biome"]), 110, PlanetOptions.for_mission(int(mission["id"])))
+	is_final = won and mission == services.missions[services.missions.size() - 1]
+	_planet = add_planet(mission.biome, 110, PlanetOptions.for_mission(mission.id))
 	_planet.place_at(Vector2(54, 70), 0.0)
 	var scenes := services.ports.scenes
 	if won:
 		add_button(Rect2i(482, 330, 150, 22), "Epilog" if is_final else "Zur Galaxiekarte",
 				func() -> void: scenes.go_to(SceneNames.ENDING if is_final else SceneNames.GALAXY))
 	else:
-		var id := int(mission["id"])
+		var id := mission.id
 		add_button(Rect2i(482, 330, 150, 22), "Erneut versuchen", func() -> void: scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		add_button(Rect2i(8, 334, 120, 18), "Galaxiekarte", func() -> void: scenes.go_to(SceneNames.GALAXY))
 	ui.set_focus(ui.widgets[0])
@@ -49,22 +48,22 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var stats := result.stats
 	var rating := result.rating
 	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", Vector2(320, 18), (UiPainter.shadowed("amber") if won else UiPainter.shadowed("red")).with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
-	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], Vector2(320, 50), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
+	font.draw(canvas, "%s  ·  %s" % [mission.planet.to_upper(), mission.title], Vector2(320, 50), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	if won:
-		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], Vector2(112, 200), TextStyle.plain(AlliancePalette.label).with_align(HORIZONTAL_ALIGNMENT_CENTER))
+		font.draw(canvas, "%s gehört nun der Allianz." % mission.planet, Vector2(112, 200), TextStyle.plain(AlliancePalette.label).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	else:
 		font.draw(canvas, "Ihre Streitkräfte wurden vernichtet.", Vector2(112, 200), UiPainter.plain("red").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	var r := Frames.draw_window(canvas, painter, Rect2(232, 70, 380, 236), "EINSATZBERICHT")
 	var k := minf(1.0, time / COUNT_UP_TIME)
 	var rows: Array[Array] = [
 		["Einsatzdauer", Frames.format_time(result.time)],
-		["Einheiten produziert", int(stats["unitsBuilt"])],
-		["Einheiten verloren", int(stats["unitsLost"])],
-		["Feindeinheiten vernichtet", int(stats["unitsKilled"])],
-		["Gebäude errichtet", int(stats["buildingsBuilt"])],
-		["Gebäude verloren", int(stats["buildingsLost"])],
-		["Feindgebäude zerstört", int(stats["buildingsKilled"])],
-		["Xenit geerntet", "%s CR" % Frames.format_number(float(stats["harvested"]) * k)],
+		["Einheiten produziert", stats.units_built],
+		["Einheiten verloren", stats.units_lost],
+		["Feindeinheiten vernichtet", stats.units_killed],
+		["Gebäude errichtet", stats.buildings_built],
+		["Gebäude verloren", stats.buildings_lost],
+		["Feindgebäude zerstört", stats.buildings_killed],
+		["Xenit geerntet", "%s CR" % Frames.format_number(stats.harvested * k)],
 	]
 	for i in rows.size():
 		var y := r.position.y + 4 + i * 16
@@ -79,9 +78,9 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		_draw_star(canvas, r.position.x + 90 + i * 22, ry, i < rating and time > COUNT_UP_TIME + i * 0.3)
 	font.draw(canvas, MissionRating.rank_title(rating).to_upper(), Vector2(r.position.x + r.size.x - 4, ry + 4), (UiPainter.plain("green") if won else UiPainter.plain("red")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 	if won and not is_final:
-		var next := services.mission(int(mission["id"]) + 1)
-		if not next.is_empty():
-			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.ports.progress.code_for(int(next["id"]))], Vector2(320, 316), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))
+		var next := services.find_mission(mission.id + 1)
+		if next != null:
+			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next.planet, services.ports.progress.code_for(next.id)], Vector2(320, 316), UiPainter.plain("cyanDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	ui.draw(canvas, painter)
 
 
