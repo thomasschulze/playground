@@ -7,11 +7,11 @@ func test_key_s_issues_stop_for_selected_own_units() -> void:
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	var enemy := r.world.add_unit("tank", 1, 8.5, 8.5)
 	r.selection.set_ids([tank.id])
-	check(r.key("KeyS"), "S verbraucht")
+	check(r.hotkey(UiActions.STOP), "S verbraucht")
 	check_equal(r.issued, [{ "type": Protocol.Command.STOP, "ids": [tank.id] }], "Stopp-Befehl")
 	check_equal(r.audio.sounds, ["ack_move"], "Ton")
 	r.selection.set_ids([enemy.id])
-	r.key("KeyS")
+	r.hotkey(UiActions.STOP)
 	check_equal(r.issued.size(), 1, "fremde Auswahl: nichts zu stoppen")
 
 
@@ -19,7 +19,7 @@ func test_key_d_deploys_mcv_when_sim_allows() -> void:
 	var r := UiTestRig.new()
 	var mcv := r.world.add_unit("mcv", 0, 20.5, 20.5)
 	r.selection.set_ids([mcv.id])
-	check(r.key("KeyD"), "D verbraucht")
+	check(r.hotkey(UiActions.DEPLOY), "D verbraucht")
 	check_equal(r.issued, [{ "type": Protocol.Command.DEPLOY, "id": mcv.id }], "Entfalten")
 	check_equal(r.audio.sounds, ["ack_move"], "Ton")
 
@@ -27,7 +27,7 @@ func test_key_d_deploys_mcv_when_sim_allows() -> void:
 	var mcv2 := r2.world.add_unit("mcv", 0, 20.5, 20.5)
 	r2.api.deployable = false
 	r2.selection.set_ids([mcv2.id])
-	r2.key("KeyD")
+	r2.hotkey(UiActions.DEPLOY)
 	check_equal(r2.issued.size(), 0, "nicht entfaltbar: kein Befehl")
 	check_equal(r2.audio.sounds, ["error"], "Fehlerton")
 
@@ -35,25 +35,25 @@ func test_key_d_deploys_mcv_when_sim_allows() -> void:
 func test_key_a_enters_attack_move_and_escape_leaves() -> void:
 	var r := UiTestRig.new()
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
-	r.key("KeyA")
-	check_equal(r.controller.mode_name(), &"normal", "ohne Auswahl bleibt es normal")
+	r.hotkey(UiActions.ATTACK_MOVE)
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "ohne Auswahl bleibt es normal")
 	r.selection.set_ids([tank.id])
-	r.key("KeyA")
-	check_equal(r.controller.mode_name(), &"attackMove", "Angriffsbewegung")
-	check(r.key("Escape"), "Esc verbraucht im Modus")
-	check_equal(r.controller.mode_name(), &"normal", "zurück")
-	check(not r.key("Escape"), "Esc im Normalmodus nicht verbraucht (Szene öffnet das Menü)")
+	r.hotkey(UiActions.ATTACK_MOVE)
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.ATTACK_MOVE, "Angriffsbewegung")
+	check(r.hotkey(UiActions.MENU), "Esc verbraucht im Modus")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "zurück")
+	check(not r.hotkey(UiActions.MENU), "Esc im Normalmodus nicht verbraucht (Szene öffnet das Menü)")
 
 
 func test_attack_move_click_issues_command_and_returns_to_normal() -> void:
 	var r := UiTestRig.new()
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	r.selection.set_ids([tank.id])
-	r.key("KeyA")
+	r.hotkey(UiActions.ATTACK_MOVE)
 	r.click_at_tile(10.5, 10.5)
 	check_equal(r.issued.size(), 1, "ein Befehl")
 	check_equal(r.issued[0]["type"], Protocol.Command.ATTACK_MOVE, "attackMove")
-	check_equal(r.controller.mode_name(), &"normal", "Modus beendet")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Modus beendet")
 	check_equal(r.audio.sounds, ["ack_attack"], "Ton")
 
 
@@ -62,31 +62,31 @@ func test_control_groups_home_and_alert() -> void:
 	var a := r.world.add_unit("tank", 0, 30.5, 30.5)
 	var b := r.world.add_unit("infantry", 0, 32.5, 30.5)
 	r.selection.set_ids([a.id, b.id])
-	r.key("Digit1", { "ctrl": true })
+	r.group(1, true)
 	check_equal(r.audio.sounds, ["confirm"], "Gruppe gespeichert")
 	r.selection.clear()
-	r.key("Digit1")
+	r.group(1)
 	var ids := r.selection.id_list()
 	ids.sort()
 	check_equal(ids, [a.id, b.id], "Gruppe gewählt")
 	var before := r.camera.x
-	r.key("Digit1") # Doppeltipp zentriert auf die Gruppe
+	r.group(1) # Doppeltipp zentriert auf die Gruppe
 	check(r.camera.x != before, "Doppeltipp zentriert")
 	var base := r.world.base_center(0)
-	r.key("KeyH")
+	r.hotkey(UiActions.HOME_BASE)
 	var v := r.camera.view_tiles()
 	check(absf(v.position.x + v.size.x / 2.0 - base.x) < 1.5 or r.camera.x == 0.0, "H zentriert auf die Basis")
 	check(absf(v.position.y + v.size.y / 2.0 - base.y) < 1.5 or r.camera.y == 0.0, "H zentriert auf die Basis (y)")
-	r.key("Home")
+	r.hotkey(UiActions.HOME_BASE)
 	r.controller.note_alert(50, 50)
-	r.key("Space")
+	r.hotkey(UiActions.LAST_ALERT)
 	v = r.camera.view_tiles()
 	check(absf(v.position.x + v.size.x / 2.0 - 50.0) < 1.5, "Leertaste springt zum letzten Alarm")
 	# Shift+Ziffer speichert ebenfalls
 	r.selection.set_ids([a.id])
-	r.key("Digit2", { "shift": true })
+	r.group(2, false, true)
 	r.selection.clear()
-	r.key("Digit2")
+	r.group(2)
 	check_equal(r.selection.id_list(), [a.id], "Shift+Ziffer")
 
 
@@ -107,11 +107,11 @@ func test_box_selection_skips_scripted_units() -> void:
 	var tank := r.world.add_unit("tank", 0, 2.5, 2.5)
 	var ship := r.world.add_unit("dropship", 0, 3.5, 2.5)
 	var beast := r.world.add_unit("beast", 0, 4.5, 2.5)
-	r.controller.handle(InputMapper.make_event("pointerdown", { "button": 0, "x": 10.0, "y": 10.0 }))
-	r.controller.handle(InputMapper.make_event("pointermove", { "x": 200.0, "y": 200.0 }))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 10.0, 10.0))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_MOVE, 200.0, 200.0))
 	check(r.controller.drag_rect().size.x > 0, "Rahmen aktiv")
 	check_equal(r.controller.cursor(), &"select", "Auswahlzeiger beim Ziehen")
-	r.controller.handle(InputMapper.make_event("pointerup", { "button": 0, "x": 200.0, "y": 200.0 }))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 200.0, 200.0))
 	check_equal(r.selection.id_list(), [tank.id], "nur der Panzer")
 	check(ship != null and beast != null, "Testeinheiten vorhanden")
 	check(r.controller.drag_rect().size == Vector2i.ZERO, "Rahmen beendet")
@@ -121,15 +121,15 @@ func test_box_selection_prefers_combat_units() -> void:
 	var r := UiTestRig.new()
 	var tank := r.world.add_unit("tank", 0, 2.5, 2.5)
 	var harv := r.world.add_unit("harvester", 0, 3.5, 2.5)
-	r.controller.handle(InputMapper.make_event("pointerdown", { "button": 0, "x": 10.0, "y": 10.0 }))
-	r.controller.handle(InputMapper.make_event("pointermove", { "x": 200.0, "y": 200.0 }))
-	r.controller.handle(InputMapper.make_event("pointerup", { "button": 0, "x": 200.0, "y": 200.0 }))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 10.0, 10.0))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_MOVE, 200.0, 200.0))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 200.0, 200.0))
 	check_equal(r.selection.id_list(), [tank.id], "Kampfeinheiten bevorzugt")
 	r.selection.clear()
 	r.world.destroy(tank)
-	r.controller.handle(InputMapper.make_event("pointerdown", { "button": 0, "x": 10.0, "y": 10.0 }))
-	r.controller.handle(InputMapper.make_event("pointermove", { "x": 200.0, "y": 200.0 }))
-	r.controller.handle(InputMapper.make_event("pointerup", { "button": 0, "x": 200.0, "y": 200.0 }))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 10.0, 10.0))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_MOVE, 200.0, 200.0))
+	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 200.0, 200.0))
 	check_equal(r.selection.id_list(), [harv.id], "sonst Ernter")
 
 
@@ -150,11 +150,11 @@ func test_right_click_deselects_and_cancels_mode() -> void:
 	var r := UiTestRig.new()
 	var tank := r.world.add_unit("tank", 0, 6.5, 6.5)
 	r.selection.set_ids([tank.id])
-	r.key("KeyA")
-	r.click_at_tile(1.5, 1.5, 2)
-	check_equal(r.controller.mode_name(), &"normal", "Rechtsklick bricht Modus ab")
+	r.hotkey(UiActions.ATTACK_MOVE)
+	r.click_at_tile(1.5, 1.5, UiInputEvent.ButtonId.RIGHT)
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Rechtsklick bricht Modus ab")
 	check_equal(r.selection.size(), 1, "Auswahl bleibt")
-	r.click_at_tile(1.5, 1.5, 2)
+	r.click_at_tile(1.5, 1.5, UiInputEvent.ButtonId.RIGHT)
 	check_equal(r.selection.size(), 0, "zweiter Rechtsklick wählt ab")
 
 
@@ -163,7 +163,7 @@ func test_shift_click_toggles() -> void:
 	var a := r.world.add_unit("tank", 0, 6.5, 6.5)
 	var b := r.world.add_unit("tank", 0, 9.5, 6.5)
 	r.selection.set_ids([a.id])
-	r.input.set_key("ShiftLeft", true)
+	r.input.shift_down = true
 	r.click_at_tile(9.5, 6.5)
 	var ids := r.selection.id_list()
 	ids.sort()
@@ -182,7 +182,7 @@ func test_double_click_selects_all_of_type_in_view() -> void:
 	var p := r.camera.tile_to_screen(6.5, 6.5)
 	r.point_at_tile(6.5, 6.5)
 	r.controller.update(0.0)
-	check(r.controller.handle(InputMapper.make_event("dblclick", { "x": p.x, "y": p.y })), "verbraucht")
+	check(r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.DOUBLE_CLICK, p.x, p.y)), "verbraucht")
 	var ids := r.selection.id_list()
 	ids.sort()
 	check_equal(ids, [a.id, b.id], "alle Panzer im Bild")
@@ -193,10 +193,10 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	var r := UiTestRig.new()
 	r.camera.center_on_tile(32.0, 32.0)
 	var x0 := r.camera.x
-	r.input.set_key("ArrowRight", true)
+	r.input.set_action_held(UiActions.SCROLL_RIGHT, true)
 	r.controller.update(0.1)
-	check(is_equal_approx(r.camera.x - x0, GameController.SCROLL_SPEED * 0.1), "Pfeil rechts scrollt")
-	r.input.set_key("ArrowRight", false)
+	check(is_equal_approx(r.camera.x - x0, CameraScroller.SPEED * 0.1), "Pfeil rechts scrollt")
+	r.input.set_action_held(UiActions.SCROLL_RIGHT, false)
 	# Kantenscrollen: nur mit Maus im Fenster am Rand
 	r.input.inside = true
 	r.input.x = 0.0
@@ -210,17 +210,17 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "Kantenscrollen abschaltbar")
 	r.settings.edge_scroll = true
-	r.input.type = "touch"
+	r.input.pointer_type = InputState.PointerType.TOUCH
 	r.controller.update(0.1)
 	check_equal(r.camera.x, x1, "bei Touch kein Kantenscrollen")
 
 
 func test_camera_clamps_and_pan() -> void:
 	var r := UiTestRig.new()
-	r.controller.handle(InputMapper.make_event("pan", { "dx": 500.0, "dy": 500.0 }))
+	r.controller.handle(UiInputEvent.pan(0.0, 0.0, Vector2(500.0, 500.0)))
 	check_equal(r.camera.x, 0.0, "geklemmt links")
 	check_equal(r.camera.y, 0.0, "geklemmt oben")
-	r.controller.handle(InputMapper.make_event("pan", { "dx": -99999.0, "dy": -99999.0 }))
+	r.controller.handle(UiInputEvent.pan(0.0, 0.0, Vector2(-99999.0, -99999.0)))
 	check_equal(r.camera.x, 64.0 * 24.0 - Layout.VIEW_W, "geklemmt rechts")
 	check_equal(r.camera.y, 64.0 * 24.0 - Layout.VIEW_H, "geklemmt unten")
 
@@ -230,17 +230,17 @@ func test_placement_mode() -> void:
 	r.world.add_building("cyard", 0, 4, 4, true)
 	var ready := [true]
 	r.controller.start_placement("power", func() -> bool: return ready[0])
-	check_equal(r.controller.mode_name(), &"place", "Platzierungsmodus")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "Platzierungsmodus")
 	r.point_at_tile(9.0, 5.0)
 	r.controller.update(0.0)
 	var overlay := r.controller.placement_overlay()
-	check_equal(overlay.get("tx"), 8, "Fußabdruck x")
-	check_equal(overlay.get("ty"), 4, "Fußabdruck y")
-	check_equal(overlay.get("valid"), true, "gültig")
+	check_equal(overlay.tile.x, 8, "Fußabdruck x")
+	check_equal(overlay.tile.y, 4, "Fußabdruck y")
+	check_equal(overlay.valid, true, "gültig")
 	check_equal(r.controller.cursor(), &"place", "Zeiger")
 	r.click_at_tile(9.0, 5.0)
 	check_equal(r.issued, [{ "type": Protocol.Command.PLACE, "item": "power", "tx": 8, "ty": 4 }], "Platzieren")
-	check_equal(r.controller.mode_name(), &"normal", "danach wieder normal")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "danach wieder normal")
 	# ungültig: Überlappung mit dem Bauhof
 	r.controller.start_placement("power", func() -> bool: return ready[0])
 	r.click_at_tile(5.5, 5.5)
@@ -250,14 +250,14 @@ func test_placement_mode() -> void:
 	# nicht mehr fertig: Modus verfällt
 	ready[0] = false
 	r.controller.update(0.0)
-	check_equal(r.controller.mode_name(), &"normal", "abgelaufen")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "abgelaufen")
 
 
 func test_structure_tools() -> void:
 	var r := UiTestRig.new()
 	var b := r.world.add_building("power", 0, 8, 8, true)
-	r.controller.toggle_tool(&"repair")
-	check_equal(r.controller.mode_name(), &"repair", "Reparaturmodus")
+	r.controller.toggle_tool(InteractionMode.Kind.REPAIR)
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.REPAIR, "Reparaturmodus")
 	r.point_at_tile(9.0, 9.0)
 	r.controller.update(0.0)
 	check_equal(r.controller.cursor(), &"nope", "unbeschädigt: nope")
@@ -266,9 +266,9 @@ func test_structure_tools() -> void:
 	check_equal(r.controller.cursor(), &"repair", "beschädigt")
 	r.click_at_tile(9.0, 9.0)
 	check_equal(r.issued, [{ "type": Protocol.Command.SET_REPAIR, "id": b.id, "enabled": true }], "Reparatur an")
-	r.controller.toggle_tool(&"repair")
-	check_equal(r.controller.mode_name(), &"normal", "Umschalten beendet das Werkzeug")
-	r.controller.toggle_tool(&"sell")
+	r.controller.toggle_tool(InteractionMode.Kind.REPAIR)
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Umschalten beendet das Werkzeug")
+	r.controller.toggle_tool(InteractionMode.Kind.SELL)
 	r.click_at_tile(9.0, 9.0)
 	check_equal(r.issued[1], { "type": Protocol.Command.SELL, "id": b.id }, "Verkaufen")
 

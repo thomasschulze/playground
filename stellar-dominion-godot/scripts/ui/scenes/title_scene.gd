@@ -90,7 +90,7 @@ func update(dt: float) -> void:
 
 func _update_planets() -> void:
 	var span := PlanetSprite.span_for(240)
-	_planet.place_at(Vector2(Const.SCREEN_W - span * 0.72, Const.SCREEN_H - span * 0.62), time * 0.05)
+	_planet.place_at(Vector2(Layout.SCREEN_W - span * 0.72, Layout.SCREEN_H - span * 0.62), time * 0.05)
 	_moon.place_at(Vector2(78, 250), time * 0.12)
 
 
@@ -115,7 +115,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		if int(floorf(time * 1.6)) % 2 == 0:
 			font.draw(canvas, "KLICKEN ODER TASTE DRÜCKEN", 320, 230, UiPainter.color_named("white"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 2)
 	else:
-		painter.panel(canvas, 320 - (MENU_W >> 1) - 8, 168, MENU_W + 16, _menu_height() + 12, UiPainter.PanelStyle.DARK)
+		painter.panel(canvas, Rect2(320 - (MENU_W >> 1) - 8, 168, MENU_W + 16, _menu_height() + 12), UiPainter.PanelStyle.DARK)
 		ui.draw(canvas, painter)
 	font.draw(canvas, "V1.0  ·  INSPIRIERT VON DUNE II UND COMMAND & CONQUER", 6, 349, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
 	if not services.storage_persistent:
@@ -127,17 +127,16 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		_confirm.draw(canvas, painter)
 
 
-func on_event(ev: Dictionary) -> bool:
-	var kind := String(ev.get("kind", ""))
+func on_event(ev: UiInputEvent) -> bool:
 	if gate:
-		if kind == "pointerdown" or kind == "keydown":
+		if ev.kind == UiInputEvent.Kind.POINTER_DOWN or ev.kind == UiInputEvent.Kind.KEY_DOWN:
 			services.start_gate = false
 			gate = false
 			services.music.play("menu")
 			services.sounds.confirm()
 		return true
 	if confirm_reset:
-		if kind == "keydown" and String(ev.get("code", "")) == "Escape":
+		if ev.kind == UiInputEvent.Kind.KEY_DOWN and ev.key == KEY_ESCAPE:
 			confirm_reset = false
 			return true
 		return _confirm.handle(ev)

@@ -51,8 +51,8 @@ func _drag(index: int, pos: Vector2) -> InputEventScreenDrag:
 
 
 func _mapper(r: UiTestRig) -> InputMapper:
-	var m := InputMapper.new(r.controller)
-	m.state = r.input
+	var m := InputMapper.new(r.input)
+	m.bind_game(r.controller)
 	return m
 
 
@@ -63,26 +63,56 @@ func _click(m: InputMapper, pos: Vector2, button: MouseButton = MOUSE_BUTTON_LEF
 
 
 func test_actions_resolve_to_hotkeys() -> void:
-	# Die Actions aus project.godot müssen auf die Spieltasten zeigen.
+	# Die Actions aus project.godot müssen auf die Spieltasten zeigen (inklusive der Zweitbelegungen des JS-Originals).
 	var m := InputMapper.new()
 	var expected := {
-		KEY_S: "KeyS", KEY_A: "KeyA", KEY_D: "KeyD", KEY_H: "KeyH", KEY_SPACE: "Space", KEY_P: "KeyP", KEY_ESCAPE: "Escape",
-		KEY_KP_ADD: "NumpadAdd", KEY_KP_SUBTRACT: "NumpadSubtract", KEY_LEFT: "ArrowLeft", KEY_RIGHT: "ArrowRight",
-		KEY_UP: "ArrowUp", KEY_DOWN: "ArrowDown", KEY_1: "Digit1", KEY_9: "Digit9", KEY_HOME: "Home", KEY_F1: "F1",
-		KEY_EQUAL: "Equal", KEY_BRACKETRIGHT: "BracketRight", KEY_MINUS: "Minus", KEY_SLASH: "Slash", KEY_0: "Digit0",
+		KEY_S: UiActions.STOP, KEY_A: UiActions.ATTACK_MOVE, KEY_D: UiActions.DEPLOY, KEY_H: UiActions.HOME_BASE,
+		KEY_HOME: UiActions.HOME_BASE, KEY_SPACE: UiActions.LAST_ALERT, KEY_P: UiActions.PAUSE, KEY_ESCAPE: UiActions.MENU,
+		KEY_F1: UiActions.HELP, KEY_KP_ADD: UiActions.SPEED_UP, KEY_EQUAL: UiActions.SPEED_UP, KEY_BRACKETRIGHT: UiActions.SPEED_UP,
+		KEY_KP_SUBTRACT: UiActions.SPEED_DOWN, KEY_MINUS: UiActions.SPEED_DOWN, KEY_SLASH: UiActions.SPEED_DOWN,
+		KEY_LEFT: UiActions.SCROLL_LEFT, KEY_RIGHT: UiActions.SCROLL_RIGHT, KEY_UP: UiActions.SCROLL_UP, KEY_DOWN: UiActions.SCROLL_DOWN,
+		KEY_0: &"group_0", KEY_1: &"group_1", KEY_9: &"group_9",
 	}
 	for kc: Key in expected:
-		check_equal(m.code_for(_key(kc)), expected[kc], "Taste %s" % OS.get_keycode_string(kc))
-	check_equal(m.code_for(_key(KEY_F5)), "", "unbelegte Taste")
+		check_equal(m.action_for(_key(kc)), expected[kc], "Taste %s" % OS.get_keycode_string(kc))
+	check_equal(m.action_for(_key(KEY_F5)), &"", "unbelegte Taste")
+	check_equal(m.action_for(_key(KEY_X)), &"", "X ist keine Aktion")
 
 
 func test_project_actions_exist_and_match() -> void:
-	for action: StringName in InputMapper.ACTION_CODES:
+	for action in UiActions.HOTKEYS:
 		check(InputMap.has_action(action), "Action %s in project.godot" % action)
+	for action in UiActions.GROUP_ACTIONS:
+		check(InputMap.has_action(action), "Action %s in project.godot" % action)
+	check_equal(UiActions.GROUP_ACTIONS.size(), 10, "Gruppen 0 bis 9")
 	check(_key(KEY_S).is_action(&"stop"), "S = stop")
 	check(_key(KEY_1, true, { "ctrl": true }).is_action(&"group_1"), "Strg+1 trifft group_1")
 	check(_key(KEY_KP_ADD).is_action(&"speed_up"), "Num + = speed_up")
 	check(not _key(KEY_X).is_action(&"stop"), "X ist nicht stop")
+
+
+func test_key_events_carry_action_key_and_text() -> void:
+	var r := UiTestRig.new()
+	var m := _mapper(r)
+	var seen: Array[UiInputEvent] = []
+	m.bind_menu(func(ev: UiInputEvent) -> bool:
+		seen.append(ev)
+		return false)
+	var e := _key(KEY_S)
+	e.unicode = "s".unicode_at(0)
+	m.handle_input(e)
+	m.handle_input(_key(KEY_3, true, { "ctrl": true }))
+	m.handle_input(_key(KEY_ENTER, false))
+	check_equal(seen.size(), 3, "drei Ereignisse")
+	check_equal(seen[0].kind, UiInputEvent.Kind.KEY_DOWN, "Art")
+	check_equal(seen[0].key, KEY_S, "Tastencode")
+	check_equal(seen[0].action, UiActions.STOP, "Aktion")
+	check_equal(seen[0].text, "s", "Zeichen")
+	check_equal(seen[1].action, UiActions.GROUP, "Kontrollgruppe als Aktion")
+	check_equal(seen[1].index, 3, "Gruppennummer")
+	check(seen[1].ctrl, "Strg")
+	check_equal(seen[2].kind, UiInputEvent.Kind.KEY_UP, "Loslassen")
+	check_equal(seen[2].action, &"", "Enter ist keine Spielaktion")
 
 
 func test_hotkeys_reach_controller() -> void:
@@ -94,9 +124,9 @@ func test_hotkeys_reach_controller() -> void:
 	check_equal(r.issued, [{ "type": Protocol.Command.STOP, "ids": [tank.id] }], "Stopp")
 	m.handle_input(_key(KEY_S, false))
 	m.handle_input(_key(KEY_A))
-	check_equal(r.controller.mode_name(), &"attackMove", "A: Angriffsbewegung")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.ATTACK_MOVE, "A: Angriffsbewegung")
 	check(m.handle_input(_key(KEY_ESCAPE)), "Esc beendet den Modus")
-	check_equal(r.controller.mode_name(), &"normal", "normal")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "normal")
 	var mcv := r.world.add_unit("mcv", 0, 20.5, 20.5)
 	r.selection.set_ids([mcv.id])
 	m.handle_input(_key(KEY_D))
@@ -123,8 +153,8 @@ func test_hotkeys_reach_controller() -> void:
 func test_scene_keys_signal() -> void:
 	var r := UiTestRig.new()
 	var m := _mapper(r)
-	var seen: Array[StringName] = []
-	m.scene_key.connect(func(a: StringName) -> void: seen.append(a))
+	var seen: Array[InputMapper.SceneKey] = []
+	m.scene_key.connect(func(k: InputMapper.SceneKey) -> void: seen.append(k))
 	m.handle_input(_key(KEY_ESCAPE))
 	m.handle_input(_key(KEY_P))
 	m.handle_input(_key(KEY_F1))
@@ -134,7 +164,9 @@ func test_scene_keys_signal() -> void:
 	m.handle_input(_key(KEY_KP_SUBTRACT))
 	m.handle_input(_key(KEY_MINUS))
 	m.handle_input(_key(KEY_SLASH))
-	check_equal(seen, [&"menu", &"pause", &"help", &"speed_up", &"speed_up", &"speed_up", &"speed_down", &"speed_down", &"speed_down"], "Szenentasten")
+	check_equal(seen, [InputMapper.SceneKey.MENU, InputMapper.SceneKey.PAUSE, InputMapper.SceneKey.HELP,
+			InputMapper.SceneKey.SPEED_UP, InputMapper.SceneKey.SPEED_UP, InputMapper.SceneKey.SPEED_UP,
+			InputMapper.SceneKey.SPEED_DOWN, InputMapper.SceneKey.SPEED_DOWN, InputMapper.SceneKey.SPEED_DOWN], "Szenentasten")
 	# Esc im Platzierungs-/Angriffsmodus öffnet das Menü NICHT
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	r.selection.set_ids([tank.id])
@@ -142,7 +174,7 @@ func test_scene_keys_signal() -> void:
 	m.handle_input(_key(KEY_A))
 	m.handle_input(_key(KEY_ESCAPE))
 	check_equal(seen.size(), 0, "Esc bricht zuerst den Modus ab")
-	check_equal(r.controller.mode_name(), &"normal", "Modus beendet")
+	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "Modus beendet")
 	# Loslassen löst nichts aus; Echo wird ignoriert
 	m.handle_input(_key(KEY_P, false))
 	var echo := _key(KEY_P)
@@ -154,42 +186,79 @@ func test_scene_keys_signal() -> void:
 func test_paused_and_blocked() -> void:
 	var r := UiTestRig.new()
 	var m := _mapper(r)
-	var seen: Array[StringName] = []
-	m.scene_key.connect(func(a: StringName) -> void: seen.append(a))
+	var seen: Array[InputMapper.SceneKey] = []
+	m.scene_key.connect(func(k: InputMapper.SceneKey) -> void: seen.append(k))
 	var tank := r.world.add_unit("tank", 0, 4.5, 4.5)
 	r.selection.set_ids([tank.id])
 	m.paused = true
 	m.handle_input(_key(KEY_S))
 	check(r.issued.is_empty(), "pausiert: keine Spielbefehle")
 	m.handle_input(_key(KEY_P))
-	check_equal(seen, [&"pause"], "pausiert: Szenentaste wirkt")
+	check_equal(seen, [InputMapper.SceneKey.PAUSE], "pausiert: Szenentaste wirkt")
 	m.paused = false
-	m.blocked = true
+	m.set_blocked(&"test", true)
 	m.handle_input(_key(KEY_P))
 	m.handle_input(_key(KEY_S))
 	check_equal(seen.size(), 1, "blockiert: nichts")
 	check(r.issued.is_empty(), "blockiert: keine Befehle")
 
 
+func test_blocking_has_one_owner_per_source() -> void:
+	var m := InputMapper.new()
+	check(not m.is_blocked(), "anfangs frei")
+	m.set_blocked(InputMapper.BLOCK_TRANSITION, true)
+	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
+	m.set_blocked(InputMapper.BLOCK_MISSION_END, false)
+	check(m.is_blocked(), "die Überblendung sperrt weiter, auch wenn das Missionsende freigibt")
+	m.set_blocked(InputMapper.BLOCK_TRANSITION, false)
+	check(not m.is_blocked(), "ohne Sperrbesitzer frei")
+
+
+func test_bind_and_unbind_reset_scene_state_atomically() -> void:
+	var r := UiTestRig.new()
+	var m := _mapper(r)
+	var seen: Array[InputMapper.SceneKey] = []
+	m.scene_key.connect(func(k: InputMapper.SceneKey) -> void: seen.append(k))
+	m.paused = true
+	m.set_blocked(InputMapper.BLOCK_MISSION_END, true)
+	m.set_blocked(InputMapper.BLOCK_TRANSITION, true)
+	m.bind_game(r.controller)
+	check(not m.paused, "bind_game setzt Pause zurück")
+	check(m.is_blocked(), "die Überblendung gehört dem SceneManager und bleibt")
+	m.set_blocked(InputMapper.BLOCK_TRANSITION, false)
+	check(not m.is_blocked(), "Missionsende-Sperre der alten Szene ist weg")
+	m.handle_input(_key(KEY_P))
+	check_equal(seen, [InputMapper.SceneKey.PAUSE], "Szenentasten an")
+	var got: Array[UiInputEvent] = []
+	m.bind_menu(func(ev: UiInputEvent) -> bool:
+		got.append(ev)
+		return true)
+	m.handle_input(_key(KEY_P))
+	check_equal(seen.size(), 1, "Menü: keine Szenentasten (Buchstaben für Textfelder)")
+	check_equal(got.size(), 1, "Menü: Vorab-Handler bekommt die Taste")
+	m.unbind()
+	check(m.handle_input(_key(KEY_S)) == false and got.size() == 1 and r.issued.is_empty(), "nach unbind erreicht nichts mehr eine Szene")
+
+
 func test_held_keys_and_focus_loss() -> void:
 	var r := UiTestRig.new()
 	var m := _mapper(r)
 	m.handle_input(_key(KEY_LEFT))
-	check(m.state.is_key_down("ArrowLeft"), "Pfeil gehalten")
+	check(m.state.is_action_held(UiActions.SCROLL_LEFT), "Pfeil gehalten")
 	var x0 := r.camera.x
 	r.camera.center_on_tile(32.0, 32.0)
 	x0 = r.camera.x
 	r.controller.update(0.1)
 	check(r.camera.x < x0, "scrollt nach links")
 	m.handle_input(_key(KEY_LEFT, false))
-	check(not m.state.is_key_down("ArrowLeft"), "losgelassen")
+	check(not m.state.is_action_held(UiActions.SCROLL_LEFT), "losgelassen")
 	m.handle_input(_key(KEY_UP))
 	m.on_focus_lost()
-	check(not m.state.is_key_down("ArrowUp"), "Fokusverlust leert Tasten")
+	check(not m.state.is_action_held(UiActions.SCROLL_UP), "Fokusverlust leert Tasten")
 	m.handle_input(_key(KEY_SHIFT))
-	check(m.state.is_key_down("ShiftLeft"), "Shift gemerkt")
+	check(m.state.shift_down, "Shift gemerkt")
 	m.handle_input(_key(KEY_SHIFT, false))
-	check(not m.state.is_key_down("ShiftLeft"), "Shift losgelassen")
+	check(not m.state.shift_down, "Shift losgelassen")
 
 
 func test_mouse_select_move_and_deselect() -> void:
@@ -250,19 +319,19 @@ func test_double_click_detection() -> void:
 func test_wheel_goes_to_pre_handler() -> void:
 	var r := UiTestRig.new()
 	var m := _mapper(r)
-	var got: Array[Dictionary] = []
-	m.pre_handler = func(ev: Dictionary) -> bool:
-		if ev["kind"] == "wheel":
+	var got: Array[UiInputEvent] = []
+	m.bind_game(r.controller, func(ev: UiInputEvent) -> bool:
+		if ev.kind == UiInputEvent.Kind.WHEEL:
 			got.append(ev)
 			return true
-		return false
+		return false)
 	check(m.handle_input(_mouse(MOUSE_BUTTON_WHEEL_DOWN, true, Vector2(500, 100))), "Rad verbraucht")
 	m.handle_input(_mouse(MOUSE_BUTTON_WHEEL_UP, true, Vector2(500, 100)))
 	m.handle_input(_mouse(MOUSE_BUTTON_WHEEL_UP, false, Vector2(500, 100)))
 	check_equal(got.size(), 2, "zwei Raddrehungen")
-	check_equal(got[0]["deltaY"], 1, "Rad runter")
-	check_equal(got[1]["deltaY"], -1, "Rad hoch")
-	check_equal(got[0]["x"], 500.0, "Position")
+	check_equal(got[0].scroll, 1, "Rad runter")
+	check_equal(got[1].scroll, -1, "Rad hoch")
+	check_equal(got[0].x, 500.0, "Position")
 
 
 func test_pre_handler_can_claim_clicks() -> void:
@@ -270,7 +339,7 @@ func test_pre_handler_can_claim_clicks() -> void:
 	var m := _mapper(r)
 	var tank := r.world.add_unit("tank", 0, 6.5, 6.5)
 	r.selection.set_ids([tank.id])
-	m.pre_handler = func(ev: Dictionary) -> bool: return float(ev["x"]) >= Layout.SIDEBAR_X
+	m.bind_game(r.controller, func(ev: UiInputEvent) -> bool: return ev.x >= Layout.SIDEBAR_X)
 	_click(m, Vector2(520, 100))
 	check(r.issued.is_empty(), "Seitenleiste verbraucht den Klick")
 	_click(m, Vector2(200, 100))
@@ -291,7 +360,7 @@ func test_shift_modifier_from_mouse() -> void:
 	ids.sort()
 	check_equal(ids, [a.id, b.id], "Shift-Klick über Modifikator")
 	m.handle_input(_mouse(MOUSE_BUTTON_LEFT, true, p))
-	check(not m.state.is_key_down("ShiftLeft"), "Shift nach Klick ohne Modifikator gelöscht")
+	check(not m.state.shift_down, "Shift nach Klick ohne Modifikator gelöscht")
 
 
 func test_pointer_leaves_window() -> void:
@@ -322,7 +391,7 @@ func test_touch_tap_moves() -> void:
 	r.selection.set_ids([tank.id])
 	var p := r.camera.tile_to_screen(12.5, 9.5)
 	m.handle_input(_touch(0, true, p))
-	check_equal(m.state.type, "touch", "Zeigerart")
+	check_equal(m.state.pointer_type, InputState.PointerType.TOUCH, "Zeigerart")
 	m.handle_input(_touch(0, false, p))
 	check_equal(r.issued.size(), 1, "Tippen = Klick")
 	check_equal(r.issued[0]["type"], Protocol.Command.MOVE, "move")
@@ -373,10 +442,35 @@ func test_two_finger_pan() -> void:
 	check(r.issued.is_empty(), "Scrollen löst keine Befehle aus")
 
 
-func test_make_event_defaults() -> void:
-	var ev := InputMapper.make_event("pointerup", { "x": 3.0, "button": 2 })
-	check_equal(ev["kind"], "pointerup", "kind")
-	check_equal(ev["x"], 3.0, "x")
-	check_equal(ev["button"], 2, "button")
-	check_equal(ev["ctrl"], false, "ctrl")
-	check_equal(ev["code"], "", "code")
+func test_ui_input_event_factories() -> void:
+	var down := UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 3.0, 4.0, UiInputEvent.ButtonId.RIGHT)
+	check_equal(down.position(), Vector2(3, 4), "Position")
+	check_equal(down.button, UiInputEvent.ButtonId.RIGHT, "Taste")
+	check(not down.is_primary_down(), "Rechtsklick ist keine Primärtaste")
+	check(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 0.0, 0.0).is_primary_down(), "Linksklick")
+	var wheel := UiInputEvent.wheel(1.0, 2.0, -1)
+	check_equal(wheel.kind, UiInputEvent.Kind.WHEEL, "Rad")
+	check_equal(wheel.scroll, -1, "Raddrehung")
+	var pan := UiInputEvent.pan(5.0, 6.0, Vector2(7, 8))
+	check_equal([pan.dx, pan.dy], [7.0, 8.0], "Verschiebung")
+	var hot := UiInputEvent.hotkey(UiActions.GROUP, 4)
+	check(hot.is_key_press() and hot.action == UiActions.GROUP and hot.index == 4, "Hotkey mit Gruppennummer")
+	var k := UiInputEvent.key_down(KEY_ENTER, "x")
+	check(k.key == KEY_ENTER and k.text == "x" and k.action == &"", "Taste ohne Aktion")
+
+
+func test_click_tracker() -> void:
+	var clock := Clock.new()
+	var t := ClickTracker.new()
+	t.clock = clock.now
+	check(not t.register_click(Vector2(10, 10)), "erster Klick")
+	clock.t += 0.2
+	check(t.register_click(Vector2(11, 10)), "zweiter Klick nah und schnell")
+	clock.t += 0.2
+	check(not t.register_click(Vector2(11, 10)), "danach beginnt der Zähler neu")
+	t.begin_press(Vector2(0, 0))
+	check(t.is_pressed(), "Drücken gemerkt")
+	clock.t += 0.1
+	check(not t.register_click(Vector2(50, 0)), "Ziehen zählt nicht")
+	t.end_press()
+	check(not t.is_pressed(), "Drücken beendet")

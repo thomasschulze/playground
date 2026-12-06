@@ -118,7 +118,7 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	for n in nodes:
 		_draw_node(canvas, n)
-	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, UiPainter.PanelStyle.DARK)
+	painter.panel(canvas, Rect2(0, 0, Layout.SCREEN_W, 22), UiPainter.PanelStyle.DARK)
 	painter.font.draw(canvas, "GALAXIEKARTE  ·  ORION-SEKTOR", 8, 7, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
 	painter.font.draw(canvas, "SCHWIERIGKEIT", 440, 7, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_info(canvas)
@@ -156,13 +156,13 @@ func _draw_info(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var progress := services.progress
-	painter.panel(canvas, 0, INFO_Y, Const.SCREEN_W, 68, UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(0, INFO_Y, Layout.SCREEN_W, 68), UiPainter.PanelStyle.PLATE)
 	var n := hover if hover != null else selected
 	if n == null:
 		return
 	var m := n.mission
 	var id := int(m["id"])
-	painter.panel(canvas, 112, INFO_Y + 6, 386, 56, UiPainter.PanelStyle.SCREEN)
+	painter.panel(canvas, Rect2(112, INFO_Y + 6, 386, 56), UiPainter.PanelStyle.SCREEN)
 	if not progress.is_unlocked(id):
 		font.draw(canvas, "UNBEKANNTE WELT", 122, INFO_Y + 12, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, PixelFont.NO_SHADOW, 2)
 		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", 122, INFO_Y + 38, UiPainter.color_named("grey"))
@@ -186,25 +186,22 @@ func _draw_stars(canvas: CanvasItem, x: int, y: int, rating: int) -> void:
 
 
 ## Ein Widget hat den Zeiger: kein Planet ist überfahren.
-func on_widget_handled(ev: Dictionary) -> void:
-	if String(ev.get("kind", "")) == "pointermove":
+func on_widget_handled(ev: UiInputEvent) -> void:
+	if ev.kind == UiInputEvent.Kind.POINTER_MOVE:
 		hover = null
 
 
-func on_unhandled_event(ev: Dictionary) -> bool:
-	var kind := String(ev.get("kind", ""))
-	var x := float(ev.get("x", 0.0))
-	var y := float(ev.get("y", 0.0))
-	match kind:
-		"pointermove":
-			var n := _node_at(x, y)
+func on_unhandled_event(ev: UiInputEvent) -> bool:
+	match ev.kind:
+		UiInputEvent.Kind.POINTER_MOVE:
+			var n := _node_at(ev.x, ev.y)
 			if n != hover and n != null:
 				services.sounds.hover()
 			hover = n
-		"pointerdown":
-			if int(ev.get("button", 0)) != 0:
+		UiInputEvent.Kind.POINTER_DOWN:
+			if ev.button != UiInputEvent.ButtonId.LEFT:
 				return false
-			var n := _node_at(x, y)
+			var n := _node_at(ev.x, ev.y)
 			if n == null:
 				return false
 			if n == selected and _is_unlocked(n):
@@ -213,16 +210,16 @@ func on_unhandled_event(ev: Dictionary) -> bool:
 				return true
 			selected = n
 			services.sounds.click()
-		"dblclick":
-			var n := _node_at(x, y)
+		UiInputEvent.Kind.DOUBLE_CLICK:
+			var n := _node_at(ev.x, ev.y)
 			if n != null:
 				_open(n)
-		"keydown":
-			match String(ev.get("code", "")):
-				"Enter", "NumpadEnter":
+		UiInputEvent.Kind.KEY_DOWN:
+			match ev.key:
+				KEY_ENTER, KEY_KP_ENTER:
 					_open(selected)
-				"ArrowRight", "ArrowLeft":
-					var i := nodes.find(selected) + (1 if String(ev["code"]) == "ArrowRight" else -1)
+				KEY_RIGHT, KEY_LEFT:
+					var i := nodes.find(selected) + (1 if ev.key == KEY_RIGHT else -1)
 					if i >= 0 and i < nodes.size():
 						selected = nodes[i]
 						services.sounds.hover()

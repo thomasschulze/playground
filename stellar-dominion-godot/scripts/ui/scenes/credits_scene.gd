@@ -13,7 +13,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 
 
 func _paint_background(canvas: CanvasItem) -> void:
-	var y := Const.SCREEN_H - fposmod(time * SCROLL_SPEED, _height + 380.0)
+	var y := Layout.SCREEN_H - fposmod(time * SCROLL_SPEED, _height + 380.0)
 	_height = CreditsBlock.draw(canvas, services.painter, y)
 
 

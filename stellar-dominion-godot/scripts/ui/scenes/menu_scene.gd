@@ -53,23 +53,23 @@ func _paint_foreground(_canvas: CanvasItem) -> void:
 	pass
 
 
-func on_event(ev: Dictionary) -> bool:
+func on_event(ev: UiInputEvent) -> bool:
 	if ui.handle(ev):
 		on_widget_handled(ev)
 		return true
-	if escape_target != &"" and String(ev.get("kind", "")) == "keydown" and String(ev.get("code", "")) == "Escape":
+	if escape_target != &"" and ev.kind == UiInputEvent.Kind.KEY_DOWN and ev.key == KEY_ESCAPE:
 		services.scenes.go_to(escape_target)
 		return true
 	return on_unhandled_event(ev)
 
 
 ## Hook: Ein Widget hat das Ereignis verbraucht (z. B. um einen Hover-Zustand der Szene zurückzusetzen).
-func on_widget_handled(_ev: Dictionary) -> void:
+func on_widget_handled(_ev: UiInputEvent) -> void:
 	pass
 
 
 ## Hook: Ereignis, das weder ein Widget noch `escape_target` verbraucht hat.
-func on_unhandled_event(_ev: Dictionary) -> bool:
+func on_unhandled_event(_ev: UiInputEvent) -> bool:
 	return false
 
 

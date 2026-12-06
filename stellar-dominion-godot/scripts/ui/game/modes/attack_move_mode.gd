@@ -3,8 +3,8 @@ extends InteractionMode
 ## Einmaliger Angriffsbewegungs-Befehl (Taste A).
 
 
-func mode_name() -> StringName:
-	return &"attackMove"
+func kind() -> Kind:
+	return Kind.ATTACK_MOVE
 
 
 func _order(hover: HoverInfo) -> ContextOrder:
@@ -23,7 +23,7 @@ func click(hover: HoverInfo) -> void:
 	for cmd in order.commands:
 		ctx.issue.call(cmd)
 	ctx.sounds.ack_attack()
-	ctx.set_mode.call(NormalMode.new(ctx))
+	ctx.return_to_normal()
 
 
 func expired() -> bool:

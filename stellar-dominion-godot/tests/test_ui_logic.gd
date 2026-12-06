@@ -8,7 +8,10 @@ func test_layout_constants() -> void:
 	check_equal(Layout.VIEW_W, 496, "Spielfeld")
 	check_equal(Layout.SIDEBAR_W, 144, "Seitenleiste")
 	check_equal(Layout.SIDEBAR_X + Layout.SIDEBAR_W, Layout.SCREEN_W, "füllt den Schirm")
-	check_equal(Layout.grid_column(1)["x"], Layout.GRID_X + Layout.GRID_COL_W + Layout.GRID_GAP, "zweite Spalte")
+	var col := Layout.grid_column(1)
+	check_equal(col.bounds.position.x, Layout.GRID_X + Layout.GRID_COL_W + Layout.GRID_GAP, "zweite Spalte")
+	check_equal(col.rows, Layout.GRID_ROWS, "Zeilen")
+	check_equal(col.row_origin(2), Vector2i(col.bounds.position.x, Layout.GRID_Y + 2 * Layout.GRID_ROW_H), "Ursprung der dritten Zeile")
 
 
 func test_camera_conversions() -> void:
@@ -73,10 +76,10 @@ func test_selection_basics() -> void:
 
 
 func test_message_log() -> void:
-	var log := MessageLog.new(func(text: String, _w: int) -> Array[String]: return [text.substr(0, 5), text.substr(5)])
+	var log := MessageLog.new(func(text: String, _w: int) -> PackedStringArray: return PackedStringArray([text.substr(0, 5), text.substr(5)]))
 	log.add("Hallo Welt", &"hint")
 	check_equal(log.messages.size(), 1, "eine Nachricht")
-	check_equal(log.messages[0]["lines"], ["Hallo", " Welt"], "Umbruch über Callback")
+	check_equal(log.messages[0]["lines"], PackedStringArray(["Hallo", " Welt"]), "Umbruch über Callback")
 	check_equal(log.messages[0]["left"], 16.0, "Lebensdauer Hinweis")
 	log.add("Hallo Welt", &"hint")
 	check_equal(log.messages.size(), 1, "gleicher Text in 3 s wird zusammengeführt")
@@ -104,7 +107,7 @@ func test_message_log_subtitles() -> void:
 	log.add_subtitle("Basis wird angegriffen", 1)
 	check_equal(log.messages.size(), 1, "Priorität 1 erscheint")
 	check_equal(log.messages[0]["kind"], &"voice", "Art voice")
-	check_equal(log.messages[0]["lines"], ["Basis wird angegriffen"], "ohne Umbruch eine Zeile")
+	check_equal(log.messages[0]["lines"], PackedStringArray(["Basis wird angegriffen"]), "ohne Umbruch eine Zeile")
 
 
 func test_pie_mask_geometry() -> void:
@@ -180,39 +183,39 @@ func test_build_column_options_and_scroll() -> void:
 		check(not col.scroll(100) or col.offset == col.max_offset(), "klemmt")
 	# Treffer
 	col.offset = 0
-	var x := float(col.rect["x"]) + 5.0
-	var y := float(col.rect["y"]) + 5.0
+	var cx := float(col.rect.bounds.position.x)
+	var cy := float(col.rect.bounds.position.y)
+	var x := cx + 5.0
+	var y := cy + 5.0
 	check_equal(col.hit(x, y), col.options[0], "erste Zeile")
-	check(col.hit(x, float(col.rect["y"]) + BuildColumn.ICON_H + 0.5) == null, "Lücke zwischen Zeilen")
-	check(col.hit(float(col.rect["x"]) - 1.0, y) == null, "links daneben")
-	check(col.hit(float(col.rect["x"]) + BuildColumn.ICON_W, y) == null, "rechts daneben")
-	check_equal(col.rect_of(col.options[1]), Rect2i(int(col.rect["x"]), int(col.rect["y"]) + int(col.rect["rowH"]), BuildColumn.ICON_W, BuildColumn.ICON_H), "Rechteck der Option")
+	check(col.hit(x, cy + BuildColumn.ICON_H + 0.5) == null, "Lücke zwischen Zeilen")
+	check(col.hit(cx - 1.0, y) == null, "links daneben")
+	check(col.hit(cx + BuildColumn.ICON_W, y) == null, "rechts daneben")
+	check_equal(col.rect_of(col.options[1]), Rect2i(int(cx), int(cy) + col.rect.row_h, BuildColumn.ICON_W, BuildColumn.ICON_H), "Rechteck der Option")
 
 
 func test_build_column_clicks_issue_commands() -> void:
 	var r := _columns_world()
-	var placed: Array[String] = []
-	var place := func(item: String) -> void: placed.append(item)
-	var issue := func(cmd: Dictionary) -> bool: return r.api.issue(0, cmd)
+	var controller := r.new_controller(func(cmd: Dictionary) -> bool: return r.api.issue(0, cmd))
 	var power := _option(r, "barracks")
 	check(power.prerequisites_met, "Kaserne baubar (Kraftwerk steht)")
-	check_equal(BuildColumn.click_option(power, 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_BUILD, "Linksklick baut")
+	check_equal(BuildColumn.click_option(power, UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.BUILD, "Linksklick baut")
 	check_equal(r.audio.sounds, ["click"], "Klickton")
 	check_equal(_option(r, "barracks").queued, 1, "in der Warteschlange")
 	var queued := _option(r, "barracks")
-	check_equal(BuildColumn.click_option(queued, 2, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_CANCEL, "Rechtsklick bricht ab")
+	check_equal(BuildColumn.click_option(queued, UiInputEvent.ButtonId.RIGHT, controller), BuildColumn.Click.CANCEL, "Rechtsklick bricht ab")
 	check_equal(_option(r, "barracks").queued, 0, "abgebrochen")
 	check(r.audio.sounds.has("voice:cancelled"), "Ansage")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 2, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_NONE, "nichts abzubrechen")
-	check_equal(BuildColumn.click_option(_option(r, "barracks"), 1, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_NONE, "Mitteltaste ohne Wirkung")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), UiInputEvent.ButtonId.RIGHT, controller), BuildColumn.Click.NONE, "nichts abzubrechen")
+	check_equal(BuildColumn.click_option(_option(r, "barracks"), UiInputEvent.ButtonId.MIDDLE, controller), BuildColumn.Click.NONE, "Mitteltaste ohne Wirkung")
 	# Voraussetzungen fehlen
 	var locked := _option(r, "refinery")
 	check(locked != null, "Option gelesen")
-	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_ERROR, "Fehler bei fehlenden Voraussetzungen")
+	check_equal(BuildColumn.click_option(_fake_option("x", false, 0, false, false), UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.ERROR, "Fehler bei fehlenden Voraussetzungen")
 	# fertiges Gebäude: platzieren
 	var ready_option := _fake_option("power", true, 1, true, false)
-	check_equal(BuildColumn.click_option(ready_option, 0, issue, r.audio.ui, r.audio.mission, place), BuildColumn.CLICK_PLACE, "Platzieren")
-	check_equal(placed, ["power"], "Platzierungs-Callback")
+	check_equal(BuildColumn.click_option(ready_option, UiInputEvent.ButtonId.LEFT, controller), BuildColumn.Click.PLACE, "Platzieren")
+	check_equal(controller.mode_kind(), InteractionMode.Kind.PLACEMENT, "Platzierungsmodus gestartet")
 
 
 func test_build_column_blocked_text() -> void:

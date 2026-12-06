@@ -13,8 +13,8 @@ func _init(context: ModeContext, structure: String, ready_check: Callable) -> vo
 	still_ready = ready_check
 
 
-func mode_name() -> StringName:
-	return &"place"
+func kind() -> Kind:
+	return Kind.PLACEMENT
 
 
 ## Obere linke Kachel des Fußabdrucks, zentriert auf den Zeiger.
@@ -23,23 +23,23 @@ func footprint(hover: HoverInfo) -> Vector2i:
 	return Vector2i(floori(hover.tile.x - float(size[0]) / 2.0 + 0.5), floori(hover.tile.y - float(size[1]) / 2.0 + 0.5))
 
 
-func placement(hover: HoverInfo) -> Dictionary:
+func placement(hover: HoverInfo) -> PlacementPreview:
 	var f := footprint(hover)
-	return { "item": item, "tx": f.x, "ty": f.y, "valid": ctx.world.can_place(ctx.player, item, f.x, f.y), "player": ctx.player }
+	return PlacementPreview.new(item, f, ctx.world.can_place(ctx.player, item, f.x, f.y), ctx.player)
 
 
 func cursor(hover: HoverInfo) -> StringName:
-	return UiCursors.Kind.PLACE if placement(hover)["valid"] else UiCursors.Kind.NOPE
+	return UiCursors.Kind.PLACE if placement(hover).valid else UiCursors.Kind.NOPE
 
 
 func click(hover: HoverInfo) -> void:
 	var p := placement(hover)
-	if not p["valid"]:
+	if not p.valid:
 		ctx.sounds.error()
 		ctx.announcer.announce(VoiceLines.CANNOT_PLACE)
 		return
-	ctx.issue.call({ "type": Protocol.Command.PLACE, "item": item, "tx": p["tx"], "ty": p["ty"] })
-	ctx.set_mode.call(NormalMode.new(ctx))
+	ctx.issue.call({ "type": Protocol.Command.PLACE, "item": item, "tx": p.tile.x, "ty": p.tile.y })
+	ctx.return_to_normal()
 
 
 func expired() -> bool:

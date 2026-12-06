@@ -99,6 +99,7 @@ var api: DeployApi
 var camera: Camera
 var selection: Selection
 var audio: RecordingAudio = RecordingAudio.new()
+var ports: GameScreenPorts
 var settings: SettingsPort = SettingsPort.new()
 var input: InputState = InputState.new()
 var issued: Array[Dictionary] = []
@@ -110,16 +111,36 @@ func _init(map_size: int = 64) -> void:
 	api = DeployApi.new(world)
 	camera = Camera.new(map_size, map_size, Layout.VIEW_W, Layout.VIEW_H)
 	selection = Selection.new(api, 0)
+	ports = GameScreenPorts.new()
+	ports.sounds = audio.ui
+	ports.mission_audio = audio.mission
+	ports.settings = settings
+	ports.input = input
 	var sink := issued
-	controller = GameController.new(camera, selection, audio.ui, audio.mission, settings, input,
-			func(cmd: Dictionary) -> bool:
-				sink.append(cmd)
-				return true)
+	controller = new_controller(func(cmd: Dictionary) -> bool:
+		sink.append(cmd)
+		return true)
 
 
-## Hotkey als Dictionary-Ereignis im JS-Schema.
-func key(code: String, mods: Dictionary = {}) -> bool:
-	return controller.handle(InputMapper.make_event("keydown", { "code": code }.merged(mods)))
+## Ein weiterer Controller auf derselben Kamera/Auswahl, dessen Befehle an `issue_command` gehen.
+func new_controller(issue_command: Callable) -> GameController:
+	return GameController.new(camera, selection, ports, issue_command)
+
+
+## Spiel-Hotkey (`UiActions.*`, ohne Kontrollgruppen) an den Controller.
+func hotkey(action: StringName, ctrl: bool = false, shift: bool = false) -> bool:
+	var ev := UiInputEvent.hotkey(action)
+	ev.ctrl = ctrl
+	ev.shift = shift
+	return controller.handle(ev)
+
+
+## Kontrollgruppen-Hotkey `n` (mit Strg oder Umschalt: Gruppe speichern).
+func group(n: int, ctrl: bool = false, shift: bool = false) -> bool:
+	var ev := UiInputEvent.hotkey(UiActions.GROUP, n)
+	ev.ctrl = ctrl
+	ev.shift = shift
+	return controller.handle(ev)
 
 
 ## Zeigt auf einen Tile-Punkt (Kamera bei 0/0): setzt den Zeiger in Bildschirmpixeln.
@@ -130,9 +151,9 @@ func point_at_tile(tx: float, ty: float) -> void:
 	input.inside = true
 
 
-func click_at_tile(tx: float, ty: float, button: int = 0) -> void:
+func click_at_tile(tx: float, ty: float, button: UiInputEvent.ButtonId = UiInputEvent.ButtonId.LEFT) -> void:
 	var p := camera.tile_to_screen(tx, ty)
 	point_at_tile(tx, ty)
 	controller.update(0.0)
-	controller.handle(InputMapper.make_event("pointerdown", { "x": p.x, "y": p.y, "button": button }))
-	controller.handle(InputMapper.make_event("pointerup", { "x": p.x, "y": p.y, "button": button }))
+	controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, p.x, p.y, button))
+	controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, p.x, p.y, button))

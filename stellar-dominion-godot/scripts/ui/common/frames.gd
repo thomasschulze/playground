@@ -8,15 +8,15 @@ const SHADOW := Color("#05070a")
 
 ## Dunkle, durchscheinende Abdunklung des ganzen Bildschirms (für Dialoge).
 static func dim_screen(canvas: CanvasItem, alpha: float = 0.6) -> void:
-	canvas.draw_rect(Rect2(0, 0, Const.SCREEN_W, Const.SCREEN_H), Color(4.0 / 255.0, 5.0 / 255.0, 8.0 / 255.0, alpha))
+	canvas.draw_rect(Rect2(0, 0, Layout.SCREEN_W, Layout.SCREEN_H), Color(4.0 / 255.0, 5.0 / 255.0, 8.0 / 255.0, alpha))
 
 
 ## Fenster mit Plattenrahmen und Kopfleiste; liefert das innere Inhaltsrechteck.
 static func draw_window(canvas: CanvasItem, painter: UiPainter, x: float, y: float, w: float, h: float, title: String) -> Rect2i:
-	painter.panel(canvas, x, y, w, h, UiPainter.PanelStyle.PLATE)
-	painter.panel(canvas, x + 4, y + 4, w - 8, 16, UiPainter.PanelStyle.HEADER)
+	painter.panel(canvas, Rect2(x, y, w, h), UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, Rect2(x + 4, y + 4, w - 8, 16), UiPainter.PanelStyle.HEADER)
 	painter.font.draw(canvas, title, x + w / 2.0, y + 8, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, SHADOW)
-	painter.panel(canvas, x + 4, y + 22, w - 8, h - 26, UiPainter.PanelStyle.INSET)
+	painter.panel(canvas, Rect2(x + 4, y + 22, w - 8, h - 26), UiPainter.PanelStyle.INSET)
 	return Rect2i(int(x) + 10, int(y) + 28, int(w) - 20, int(h) - 36)
 
 

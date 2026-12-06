@@ -60,11 +60,11 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 			font.draw(canvas, lines[i].substr(0, left), 80, 170 + i * 12, UiPainter.color_named("text"))
 			left -= lines[i].length()
 	else:
-		_credits_height = CreditsBlock.draw(canvas, services.painter, Const.SCREEN_H - (time - TEXT_TIME) * 22.0)
+		_credits_height = CreditsBlock.draw(canvas, services.painter, Layout.SCREEN_H - (time - TEXT_TIME) * 22.0)
 
 
-func on_unhandled_event(ev: Dictionary) -> bool:
-	if String(ev.get("kind", "")) == "pointerdown" and time < TEXT_TIME:
+func on_unhandled_event(ev: UiInputEvent) -> bool:
+	if ev.kind == UiInputEvent.Kind.POINTER_DOWN and time < TEXT_TIME:
 		time = TEXT_TIME
 		return true
 	return false

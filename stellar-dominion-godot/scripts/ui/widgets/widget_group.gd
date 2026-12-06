@@ -1,7 +1,7 @@
 class_name WidgetGroup
 extends RefCounted
 ## Besitzt eine Liste von Widgets: Hover, Drücken, Ziehen, Tastaturfokus und Bedienklänge (Port von `WidgetGroup`).
-## Szenen leiten ihre Eingabe-Ereignisse (Dictionaries im Schema des `InputMapper`) an `handle` weiter und zeichnen mit `draw`.
+## Szenen leiten ihre Eingabe-Ereignisse (`UiInputEvent`) an `handle` weiter und zeichnen mit `draw`.
 
 var widgets: Array[UiWidget] = []
 var hover: UiWidget = null
@@ -60,15 +60,13 @@ func tooltip() -> String:
 
 
 ## Verarbeitet ein Ereignis. Liefert true, wenn ein Widget es verbraucht hat.
-func handle(ev: Dictionary) -> bool:
-	var x := float(ev.get("x", 0.0))
-	var y := float(ev.get("y", 0.0))
-	match String(ev.get("kind", "")):
-		"pointermove":
+func handle(ev: UiInputEvent) -> bool:
+	match ev.kind:
+		UiInputEvent.Kind.POINTER_MOVE:
 			if pressed != null:
-				pressed.drag(x, y)
+				pressed.drag(ev.x, ev.y)
 				return true
-			var w := _at(x, y)
+			var w := _at(ev.x, ev.y)
 			var target: UiWidget = w if w != null and w.is_enabled() else null
 			if target != hover:
 				hover = target
@@ -76,36 +74,36 @@ func handle(ev: Dictionary) -> bool:
 					focus = target
 					_sounds.hover()
 			return w != null
-		"pointerdown":
-			if int(ev.get("button", 0)) != 0:
+		UiInputEvent.Kind.POINTER_DOWN:
+			if ev.button != UiInputEvent.ButtonId.LEFT:
 				return false
-			var w := _at(x, y)
+			var w := _at(ev.x, ev.y)
 			if w == null:
 				return false
 			if not w.is_enabled():
 				return true
 			pressed = w
 			focus = w
-			w.press(x, y)
+			w.press(ev.x, ev.y)
 			return true
-		"pointerup":
-			if int(ev.get("button", 0)) != 0 or pressed == null:
+		UiInputEvent.Kind.POINTER_UP:
+			if ev.button != UiInputEvent.ButtonId.LEFT or pressed == null:
 				return false
 			var w := pressed
 			pressed = null
-			if w.contains(x, y):
+			if w.contains(ev.x, ev.y):
 				_sounds.click()
 				w.activate()
 			return true
-		"cancel":
+		UiInputEvent.Kind.CANCEL:
 			pressed = null
 			return false
-		"keydown":
+		UiInputEvent.Kind.KEY_DOWN:
 			return _key(ev)
 	return false
 
 
-func _key(ev: Dictionary) -> bool:
+func _key(ev: UiInputEvent) -> bool:
 	if focus != null and focus.is_visible_now() and focus.key(ev):
 		return true
 	var list: Array[UiWidget] = []
@@ -115,19 +113,18 @@ func _key(ev: Dictionary) -> bool:
 	if list.is_empty():
 		return false
 	var i := list.find(focus)
-	var code := String(ev.get("code", ""))
-	if code == "ArrowDown" or code == "ArrowUp":
-		var dir := 1 if code == "ArrowDown" else -1
+	if ev.key == KEY_DOWN or ev.key == KEY_UP:
+		var dir := 1 if ev.key == KEY_DOWN else -1
 		focus = list[posmod(i + dir, list.size())]
 		if i < 0:
 			focus = list[0 if dir > 0 else list.size() - 1]
 		_sounds.hover()
 		return true
-	if (code == "ArrowLeft" or code == "ArrowRight") and focus != null and list.has(focus):
-		if focus.adjust(1 if code == "ArrowRight" else -1):
+	if (ev.key == KEY_LEFT or ev.key == KEY_RIGHT) and focus != null and list.has(focus):
+		if focus.adjust(1 if ev.key == KEY_RIGHT else -1):
 			_sounds.hover()
 			return true
-	if (code == "Enter" or code == "Space" or code == "NumpadEnter") and focus != null and list.has(focus):
+	if (ev.key == KEY_ENTER or ev.key == KEY_SPACE or ev.key == KEY_KP_ENTER) and focus != null and list.has(focus):
 		_sounds.click()
 		focus.activate()
 		return true
@@ -136,4 +133,4 @@ func _key(ev: Dictionary) -> bool:
 
 func draw(canvas: CanvasItem, painter: UiPainter) -> void:
 	for w in visible_widgets():
-		w.draw(canvas, painter, { "hover": w == hover, "pressed": w == pressed, "focus": w == focus, "time": time })
+		w.draw(canvas, painter, WidgetVisualState.new(w == hover, w == pressed, w == focus, time))

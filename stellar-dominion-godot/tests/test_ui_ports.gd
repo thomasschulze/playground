@@ -43,7 +43,13 @@ func test_services_create_takes_ports_unchanged() -> void:
 	var rig := UiTestRig.RecordingAudio.new()
 	var input := InputState.new()
 	var nav := SceneNavigator.new()
-	var s := Services.create(rig.ui, rig.music, rig.mission, SettingsPort.new(), ProgressPort.new(), nav, input, true, false)
+	var ports := ServicePorts.new()
+	ports.sounds = rig.ui
+	ports.music = rig.music
+	ports.mission_audio = rig.mission
+	ports.scenes = nav
+	ports.input = input
+	var s := Services.create(ports, true, false)
 	check(s.sounds == rig.ui and s.music == rig.music and s.mission_audio == rig.mission, "Klang-Ports übernommen")
 	check(s.scenes == nav and s.input == input, "Navigator und Eingabezustand übernommen")
 	check(s.start_gate and not s.storage_persistent, "Schalter übernommen")
@@ -70,7 +76,7 @@ func test_null_objects_do_nothing() -> void:
 	view.handle_event({})
 	view.advance(0.1)
 	check(view.radar_tile(1.0, 2.0, Rect2()) == null, "kein Radar ohne Weltansicht")
-	check(not InputReceiver.new().handle({}), "Empfänger verbraucht nichts")
+	check(not InputReceiver.new().handle(UiInputEvent.key_down(KEY_A)), "Empfänger verbraucht nichts")
 	var nav := SceneNavigator.new()
 	nav.go_to(SceneNames.TITLE)
 	nav.go_to_immediately(SceneNames.TITLE)
@@ -78,12 +84,29 @@ func test_null_objects_do_nothing() -> void:
 	check_equal(ProgressPort.new().try_redeem_code("X"), ProgressPort.NO_MISSION, "kein Code")
 
 
-func test_input_state_keys() -> void:
+func test_input_state_held_actions_and_pointer() -> void:
 	var state := InputState.new()
-	state.set_key("ArrowLeft", true)
-	check(state.is_key_down("ArrowLeft") and not state.is_key_down("ArrowRight"), "Taste gehalten")
+	state.set_action_held(UiActions.SCROLL_LEFT, true)
+	state.set_button(UiInputEvent.ButtonId.RIGHT, true)
+	state.shift_down = true
+	check(state.is_action_held(UiActions.SCROLL_LEFT) and not state.is_action_held(UiActions.SCROLL_RIGHT), "Aktion gehalten")
+	check(state.is_button_down(UiInputEvent.ButtonId.RIGHT) and not state.is_button_down(UiInputEvent.ButtonId.LEFT), "Maustaste gehalten")
 	state.clear_held()
-	check(not state.is_key_down("ArrowLeft"), "geleert")
+	check(not state.is_action_held(UiActions.SCROLL_LEFT) and not state.is_button_down(UiInputEvent.ButtonId.RIGHT) and not state.shift_down, "geleert")
+	state.move_to(Vector2(10, 20), InputState.PointerType.TOUCH)
+	check(state.inside and state.pointer_type == InputState.PointerType.TOUCH and state.position() == Vector2(10, 20), "Zeigerposition")
+	state.move_to(Vector2(-1, 20), InputState.PointerType.MOUSE)
+	check(not state.inside, "außerhalb des Fensters")
+
+
+func test_service_ports_take_over() -> void:
+	var a := ServicePorts.new()
+	var b := ServicePorts.new()
+	b.take_ports_from(a)
+	check(b.sounds == a.sounds and b.settings == a.settings and b.input == a.input and b.scenes == a.scenes, "dieselben Objekte")
+	var g := GameScreenPorts.new()
+	g.take_ports_from(a)
+	check(g.progress == a.progress and g.world_view != null, "GameScreenPorts übernimmt Ports, behält die Weltansicht")
 
 
 func test_scene_params_roundtrip_and_validation() -> void:
@@ -141,7 +164,7 @@ func test_model_sidebar_uses_radar_port() -> void:
 	model.world.players[0].has_radar = true
 	var before := model.camera.view_pixels()
 	var r := Layout.RADAR
-	model.sidebar.handle(InputMapper.make_event("pointerdown", { "x": r.position.x + 5.0, "y": r.position.y + 5.0, "button": 0 }))
+	model.sidebar.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, r.position.x + 5.0, r.position.y + 5.0))
 	check(model.camera.view_pixels() != before, "Radarklick zentriert die Kamera auf die Kachel des Ports")
 	var center := model.camera.view_pixels().get_center() / float(Const.TILE)
 	check(center.distance_to(Vector2(30, 28)) < 1.5, "Kamera blickt auf Kachel (30, 28)")

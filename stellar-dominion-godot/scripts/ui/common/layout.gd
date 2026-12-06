@@ -31,6 +31,7 @@ const FOOTER_H := 20
 const EDGE_SCROLL_MARGIN := 4
 
 
-## Rechteck der Bau-Spalte `i` (0 = Gebäude, 1 = Einheiten): `x`, `y`, `rowH`, `rows`.
-static func grid_column(i: int) -> Dictionary:
-	return { "x": GRID_X + i * (GRID_COL_W + GRID_GAP), "y": GRID_Y, "rowH": GRID_ROW_H, "rows": GRID_ROWS }
+## Lage der Bau-Spalte `i` (0 = Gebäude, 1 = Einheiten).
+static func grid_column(i: int) -> GridColumnRect:
+	var bounds := Rect2i(GRID_X + i * (GRID_COL_W + GRID_GAP), GRID_Y, GRID_COL_W, GRID_ROWS * GRID_ROW_H)
+	return GridColumnRect.new(bounds, GRID_ROW_H, GRID_ROWS)

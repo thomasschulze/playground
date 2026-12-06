@@ -3,8 +3,21 @@ extends InteractionMode
 ## Standardmodus: kontextabhängig wählen / bewegen / angreifen / ernten / betreten / entfalten.
 
 
-func mode_name() -> StringName:
-	return &"normal"
+func kind() -> Kind:
+	return Kind.NORMAL
+
+
+func is_default() -> bool:
+	return true
+
+
+func allows_drag_select() -> bool:
+	return true
+
+
+## Im Standardmodus gibt es nichts abzubrechen.
+func on_cancel() -> bool:
+	return false
 
 
 func _order(hover: HoverInfo) -> ContextOrder:
@@ -23,7 +36,8 @@ func click(hover: HoverInfo) -> void:
 		return
 	var order := _order(hover)
 	if order.select != null:
-		ctx.select_entities.call([order.select])
+		var picked: Array[Entity] = [order.select]
+		ctx.select(picked)
 		return
 	if order.commands.is_empty():
 		if order.cursor == UiCursors.Kind.NOPE:

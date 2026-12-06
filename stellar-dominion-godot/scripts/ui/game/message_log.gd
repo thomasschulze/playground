@@ -19,13 +19,13 @@ const KIND_STYLE := {
 	&"info": { "color": Color("#8a949e"), "life": 6.0 },
 }
 
-## Eintrag: `text`, `kind`, `left` (verbleibende Sekunden), `lines` (umbrochene Zeilen).
+## Eintrag: `text`, `kind`, `left` (verbleibende Sekunden), `lines` (umbrochene Zeilen als `PackedStringArray`).
 var messages: Array[Dictionary] = []
 
 var _wrap: Callable
 
 
-## `wrap`: `(text: String, width: int) -> Array[String]` (Schrift der Ansicht); ohne Callback bleibt der Text eine Zeile.
+## `wrap`: `(text: String, width: int) -> PackedStringArray` (z. B. `PixelFont.wrap_text`); ohne Callback bleibt der Text eine Zeile.
 func _init(wrap: Callable = Callable()) -> void:
 	_wrap = wrap
 
@@ -52,9 +52,9 @@ func add(text: String, kind: StringName = KIND_INFO) -> void:
 		for m in messages:
 			if m["kind"] == &"hint":
 				m["left"] = minf(float(m["left"]), 1.5)
-	var lines: Array[String] = [text]
+	var lines := PackedStringArray([text])
 	if _wrap.is_valid():
-		lines.assign(_wrap.call(text, WRAP_W))
+		lines = _wrap.call(text, WRAP_W)
 	messages.append({ "text": text, "kind": kind, "left": life, "lines": lines })
 	while messages.size() > MAX_MESSAGES:
 		messages.pop_front()

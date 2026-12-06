@@ -76,13 +76,20 @@ func setup(ephemeral: bool = false) -> void:
 	audio.apply_settings(_volumes_of(settings), settings.voice_enabled)
 	settings.changed.connect(_on_setting_changed)
 	var input := InputState.new()
-	mapper = InputMapper.new(null, input)
+	mapper = InputMapper.new(input)
 	_scene_host = Node2D.new()
 	_scene_host.name = "Scenes"
 	add_child(_scene_host)
 	scenes = SceneManager.new(_scene_host, mapper, _build_scene)
-	services = Services.create(ServiceUiSounds.new(audio), ServiceMusicPort.new(audio), ServiceMissionAudio.new(audio), settings,
-			progress, scenes, input, OS.has_feature("web"), settings.last_save_succeeded and progress.last_save_succeeded)
+	var ports := ServicePorts.new()
+	ports.sounds = ServiceUiSounds.new(audio)
+	ports.music = ServiceMusicPort.new(audio)
+	ports.mission_audio = ServiceMissionAudio.new(audio)
+	ports.settings = settings
+	ports.progress = progress
+	ports.scenes = scenes
+	ports.input = input
+	services = Services.create(ports, OS.has_feature("web"), settings.last_save_succeeded and progress.last_save_succeeded)
 	_overlay = CanvasLayer.new()
 	_overlay.layer = 100
 	add_child(_overlay)

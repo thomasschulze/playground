@@ -15,14 +15,14 @@ func _init(painter: UiPainter, icon_atlas: SpriteAtlas) -> void:
 
 ## `team_color`: Teamfarbe des Spielers (Icons), `time`: Zeit für das Blinken, `hover`: Option unter dem Zeiger (oder null).
 func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: float, hover: BuildOption) -> void:
-	var r := column.rect
 	var font := _painter.font
-	for i in int(r["rows"]):
-		var x := float(r["x"])
-		var y := float(r["y"]) + i * float(r["rowH"])
+	for i in column.rect.rows:
+		var origin := column.rect.row_origin(i)
+		var x := float(origin.x)
+		var y := float(origin.y)
 		var index := column.offset + i
 		if index >= column.options.size():
-			_painter.panel(canvas, x, y, BuildColumn.ICON_W, BuildColumn.ICON_H, UiPainter.PanelStyle.INSET)
+			_painter.panel(canvas, Rect2(x, y, BuildColumn.ICON_W, BuildColumn.ICON_H), UiPainter.PanelStyle.INSET)
 			continue
 		var o := column.options[index]
 		var frame := _icons.frame("%s/%s" % [o.item, team_color])

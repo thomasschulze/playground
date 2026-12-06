@@ -27,21 +27,21 @@ func is_active() -> bool:
 	return active_when.is_valid() and bool(active_when.call())
 
 
-func draw(canvas: CanvasItem, painter: UiPainter, state: Dictionary) -> void:
+func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> void:
 	var s := visual_state(state)
-	painter.button(canvas, x, y, w, h, "" if icon_painter.is_valid() else label, s, UiPainter.STATE_TEXT_COLOR, text_scale)
+	painter.button(canvas, rect(), "" if icon_painter.is_valid() else label, s, UiPainter.STATE_TEXT_COLOR, text_scale)
 	if icon_painter.is_valid():
 		icon_painter.call(canvas, x + (w >> 1), y + (h >> 1), s)
 
 
 ## Darstellungszustand in der Reihenfolge des JS: gesperrt, gedrückt, eingerastet, überfahren/fokussiert, normal.
-func visual_state(state: Dictionary) -> UiPainter.ButtonState:
+func visual_state(state: WidgetVisualState) -> UiPainter.ButtonState:
 	if not is_enabled():
 		return UiPainter.ButtonState.DISABLED
-	if bool(state.get("pressed", false)):
+	if state.pressed:
 		return UiPainter.ButtonState.PRESSED
 	if is_active():
 		return UiPainter.ButtonState.ACTIVE
-	if bool(state.get("hover", false)) or bool(state.get("focus", false)):
+	if state.hover or state.focus:
 		return UiPainter.ButtonState.HOVER
 	return UiPainter.ButtonState.NORMAL

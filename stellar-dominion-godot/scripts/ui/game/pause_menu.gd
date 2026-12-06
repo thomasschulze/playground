@@ -1,7 +1,18 @@
 class_name PauseMenu
 extends RefCounted
 ## Pausenmenü über dem Spiel mit Unterseiten Optionen, Missionsziele, Steuerung und einer Rückfrage vor Neustart/Aufgeben
-## (Port von ui/game/PauseMenu.js). Es verbraucht alle Eingaben, solange es offen ist.
+## (Port von ui/game/PauseMenu.js). Es verbraucht alle Eingaben, solange es offen ist. Die Wirkungen meldet es als Signale
+## (`resume_requested`, `restart_requested`, `abandon_requested`); das Spielmodell reagiert darauf.
+
+## „Fortsetzen“ gewählt (oder Esc im Hauptmenü).
+signal resume_requested
+## Neustart bestätigt.
+signal restart_requested
+## Aufgeben bestätigt.
+signal abandon_requested
+
+## Wozu die Rückfrage gestellt wird.
+enum Confirm { NONE, RESTART, ABANDON }
 
 const PAGE_MAIN := &"main"
 const PAGE_OPTIONS := &"options"
@@ -11,30 +22,22 @@ const PAGE_CONFIRM := &"confirm"
 
 var is_open: bool = false
 var page: StringName = PAGE_MAIN
-## Aktion der Rückfrage: `&"restart"` oder `&"abandon"`
-var confirm_action: StringName = &""
+## Aktion der Rückfrage (Seite `PAGE_CONFIRM`)
+var confirm_action: Confirm = Confirm.NONE
 
 var _painter: UiPainter
 var _sounds: UiSounds
 var _settings: SettingsPort
-## `() -> MissionState`
-var _mission: Callable
-## Aktionen `resume`, `restart`, `abandon`: `() -> void`
-var _on_resume: Callable
-var _on_restart: Callable
-var _on_abandon: Callable
+## Die Sim-Sicht für die Missionsziele
+var _world: SimView
 var _pages: Dictionary = {}
 
 
-func _init(painter: UiPainter, sounds: UiSounds, settings: SettingsPort, mission: Callable,
-		resume: Callable, restart: Callable, abandon: Callable) -> void:
-	_painter = painter
-	_sounds = sounds
-	_settings = settings
-	_mission = mission
-	_on_resume = resume
-	_on_restart = restart
-	_on_abandon = abandon
+func _init(ports: GameScreenPorts, world: SimView) -> void:
+	_painter = ports.painter
+	_sounds = ports.sounds
+	_settings = ports.settings
+	_world = world
 	_pages = {
 		PAGE_MAIN: _main_page(),
 		PAGE_OPTIONS: _options_page(),
@@ -62,12 +65,12 @@ func current_widgets() -> WidgetGroup:
 func _main_page() -> WidgetGroup:
 	var g := WidgetGroup.new(_sounds)
 	var items: Array[Array] = [
-		["Fortsetzen", func() -> void: _on_resume.call()],
+		["Fortsetzen", func() -> void: resume_requested.emit()],
 		["Missionsziele", func() -> void: page = PAGE_OBJECTIVES],
 		["Optionen", func() -> void: page = PAGE_OPTIONS],
 		["Steuerung", func() -> void: page = PAGE_HELP],
-		["Mission neu starten", func() -> void: _ask(&"restart")],
-		["Aufgeben", func() -> void: _ask(&"abandon")],
+		["Mission neu starten", func() -> void: _ask(Confirm.RESTART)],
+		["Aufgeben", func() -> void: _ask(Confirm.ABANDON)],
 	]
 	for i in items.size():
 		g.add(UiButton.new(Rect2i(250, 118 + i * 22, 140, 18), String(items[i][0]), items[i][1]))
@@ -96,16 +99,16 @@ func _confirm_page() -> WidgetGroup:
 	return g
 
 
-func _ask(action: StringName) -> void:
+func _ask(action: Confirm) -> void:
 	confirm_action = action
 	page = PAGE_CONFIRM
 
 
 func _confirmed() -> void:
-	if confirm_action == &"restart":
-		_on_restart.call()
+	if confirm_action == Confirm.RESTART:
+		restart_requested.emit()
 	else:
-		_on_abandon.call()
+		abandon_requested.emit()
 
 
 func update(dt: float) -> void:
@@ -115,14 +118,14 @@ func update(dt: float) -> void:
 ## Esc: von einer Unterseite zurück, im Hauptmenü weiterspielen.
 func escape() -> void:
 	if page == PAGE_MAIN:
-		_on_resume.call()
+		resume_requested.emit()
 	else:
 		page = PAGE_MAIN
 
 
 ## Verarbeitet ein Ereignis; verbraucht immer (das Menü ist modal).
-func handle(ev: Dictionary) -> bool:
-	if String(ev.get("kind", "")) == "keydown" and String(ev.get("code", "")) == "Escape":
+func handle(ev: UiInputEvent) -> bool:
+	if ev.kind == UiInputEvent.Kind.KEY_DOWN and ev.key == KEY_ESCAPE:
 		escape()
 		return true
 	current_widgets().handle(ev)
@@ -141,13 +144,13 @@ func draw(canvas: CanvasItem) -> void:
 		PAGE_HELP:
 			HelpContent.draw(canvas, _painter, Frames.draw_window(canvas, _painter, 60, 30, 520, 296, "STEUERUNG"))
 		PAGE_CONFIRM:
-			var r := Frames.draw_window(canvas, _painter, 200, 140, 240, 84, "NEU STARTEN" if confirm_action == &"restart" else "AUFGEBEN")
+			var r := Frames.draw_window(canvas, _painter, 200, 140, 240, 84, "NEU STARTEN" if confirm_action == Confirm.RESTART else "AUFGEBEN")
 			_painter.font.draw(canvas, "Sind Sie sicher, Kommandant?", 320, r.position.y + 4, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
 	current_widgets().draw(canvas, _painter)
 
 
 func _draw_objectives(canvas: CanvasItem, r: Rect2i) -> void:
-	var mission: MissionState = _mission.call()
+	var mission := _world.mission
 	_painter.font.draw(canvas, mission.title.to_upper(), r.position.x, r.position.y, UiPainter.color_named("amber"))
 	var y := r.position.y + 18
 	for o in mission.objectives:

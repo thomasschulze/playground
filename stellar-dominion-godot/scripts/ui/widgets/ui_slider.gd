@@ -53,14 +53,14 @@ func value_text() -> String:
 	return "%d%%" % GfxMath.js_round(v * 100.0)
 
 
-func draw(canvas: CanvasItem, painter: UiPainter, state: Dictionary) -> void:
-	var hot := bool(state.get("hover", false)) or bool(state.get("focus", false)) or bool(state.get("pressed", false))
+func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> void:
+	var hot := state.is_hot()
 	var shadow := Color("#05070a")
 	painter.font.draw(canvas, label, x, y + 3, UiPainter.color_named("white") if hot else UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_LEFT, shadow)
 	var tx := _track_x()
 	var tw := _track_w()
 	var value: float = getter.call()
-	painter.bar(canvas, tx, y + 3, tw, 8, value, UiPainter.color_named("amber") if hot else UiPainter.color_named("amberDim"), 4)
+	painter.bar(canvas, Rect2(tx, y + 3, tw, 8), value, UiPainter.color_named("amber") if hot else UiPainter.color_named("amberDim"), 4)
 	var kx := tx + GfxMath.js_round(value * (tw - 1))
 	canvas.draw_rect(Rect2(kx - 2, y + 1, 5, 12), shadow)
 	canvas.draw_rect(Rect2(kx - 1, y + 2, 3, 10), UiPainter.color_named("white") if hot else UiPainter.color_named("edgeLight"))

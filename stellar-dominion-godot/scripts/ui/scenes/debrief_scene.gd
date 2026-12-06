@@ -102,8 +102,8 @@ func _draw_star(canvas: CanvasItem, x: float, y: float, lit: bool) -> void:
 			canvas.draw_rect(Rect2(x + rows[i][0], y + i, rows[i][1], 1), edge if i == 3 else color)
 
 
-func on_unhandled_event(ev: Dictionary) -> bool:
-	if String(ev.get("kind", "")) == "pointerdown" and time < COUNT_UP_TIME:
+func on_unhandled_event(ev: UiInputEvent) -> bool:
+	if ev.kind == UiInputEvent.Kind.POINTER_DOWN and time < COUNT_UP_TIME:
 		time = COUNT_UP_TIME + 1.0
 		return true
 	return false

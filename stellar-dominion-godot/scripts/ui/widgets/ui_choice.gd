@@ -43,12 +43,12 @@ func adjust(direction: int) -> bool:
 	return true
 
 
-func draw(canvas: CanvasItem, painter: UiPainter, state: Dictionary) -> void:
-	var hot := bool(state.get("hover", false)) or bool(state.get("focus", false)) or bool(state.get("pressed", false))
+func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> void:
+	var hot := state.is_hot()
 	painter.font.draw(canvas, label, x, y + 3, UiPainter.color_named("white") if hot else UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_LEFT, Color("#05070a"))
 	var bx := x + label_w
 	var bw := w - label_w
-	painter.panel(canvas, bx, y, bw, h, UiPainter.PanelStyle.INSET)
+	painter.panel(canvas, Rect2(bx, y, bw, h), UiPainter.PanelStyle.INSET)
 	var arrow := UiPainter.color_named("amber") if hot else UiPainter.color_named("amberDim")
 	painter.font.draw(canvas, "<", bx + 5, y + 3, arrow)
 	painter.font.draw(canvas, ">", bx + bw - 9, y + 3, arrow)

@@ -48,7 +48,7 @@ func _go(scene_name: StringName, params: Dictionary, instant: bool) -> void:
 		_fade_dir = 0 if instant else -1
 	else:
 		_fade_dir = 1
-		_mapper.blocked = true
+		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, true)
 
 
 ## Läuft gerade ein Übergang?
@@ -96,9 +96,11 @@ func _swap() -> void:
 		current = null
 	var next := _build_scene.call(_pending_name, _pending_params) as UiScene
 	if next == null:
+		_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false)
 		return
 	current = next
 	current_name = _pending_name
 	_host.add_child(current)
 	current.bind_input(_mapper)
+	_mapper.set_blocked(InputMapper.BLOCK_TRANSITION, false) # die neue Szene ist gebunden: Eingabe frei (auch während des Einblendens)
 	current.enter()

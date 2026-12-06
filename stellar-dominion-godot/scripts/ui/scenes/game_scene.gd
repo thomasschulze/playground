@@ -37,13 +37,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 ## Die Ports des Spielmodells aus den Diensten der App (das Modell kennt `Services` nicht).
 static func _ports_for(scene_services: Services, view_port: WorldViewPort) -> GameScreenPorts:
 	var ports := GameScreenPorts.new(scene_services.painter)
-	ports.sounds = scene_services.sounds
-	ports.music = scene_services.music
-	ports.mission_audio = scene_services.mission_audio
-	ports.settings = scene_services.settings
-	ports.progress = scene_services.progress
-	ports.navigator = scene_services.scenes
-	ports.input = scene_services.input
+	ports.take_ports_from(scene_services)
 	ports.world_view = view_port
 	return ports
 
@@ -75,12 +69,11 @@ func update(dt: float) -> void:
 
 ## Kamera, Auswahl und Platzierung an die Weltansicht geben.
 func _refresh_view() -> void:
-	var options := {
-		"player": GameScreenModel.PLAYER,
-		"selection": model.selection.ids,
-		"hover_id": model.controller.hover_id(),
-		"placement": {} if model.is_halted() else model.controller.placement_overlay(),
-	}
+	var options := ViewOptions.new()
+	options.player = GameScreenModel.PLAYER
+	options.selection = model.selection.ids
+	options.hover_id = model.controller.hover_id()
+	options.placement = null if model.is_halted() else model.controller.placement_overlay()
 	world_view.set_view(Rect2(model.camera.view_pixels()), options)
 
 
@@ -107,7 +100,7 @@ func unbind_input(mapper: InputMapper) -> void:
 	model.unbind_input(mapper)
 
 
-func on_event(ev: Dictionary) -> bool:
+func on_event(ev: UiInputEvent) -> bool:
 	return model.pre_handle(ev)
 
 

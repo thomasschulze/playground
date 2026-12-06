@@ -6,15 +6,6 @@ extends RefCounted
 const SETTINGS_PATH := "user://test_harness_settings.cfg"
 const PROGRESS_PATH := "user://test_harness_progress.cfg"
 
-## Godot-Taste zu JS-Tastencode (nur die in den Tests benutzten)
-const KEYS := {
-	"KeyS": KEY_S, "KeyA": KEY_A, "KeyD": KEY_D, "KeyH": KEY_H, "KeyP": KEY_P, "Space": KEY_SPACE, "Escape": KEY_ESCAPE,
-	"Home": KEY_HOME, "Minus": KEY_MINUS, "Equal": KEY_EQUAL, "NumpadAdd": KEY_KP_ADD, "NumpadSubtract": KEY_KP_SUBTRACT,
-	"ArrowRight": KEY_RIGHT, "ArrowLeft": KEY_LEFT, "ArrowUp": KEY_UP, "ArrowDown": KEY_DOWN, "Enter": KEY_ENTER,
-	"Digit1": KEY_1, "Digit2": KEY_2, "Digit3": KEY_3, "Digit4": KEY_4, "Digit5": KEY_5, "Digit6": KEY_6, "Digit7": KEY_7,
-	"Digit8": KEY_8, "Digit9": KEY_9, "F1": KEY_F1, "Backspace": KEY_BACKSPACE,
-}
-
 var audio: UiTestRig.RecordingAudio = UiTestRig.RecordingAudio.new()
 var settings: Settings
 var progress: CampaignProgress
@@ -34,11 +25,19 @@ func _init(tree: SceneTree, start_gate: bool = false) -> void:
 		ids.append(int(m["id"]))
 	progress = CampaignProgress.new(ids, PROGRESS_PATH)
 	var input := InputState.new()
-	mapper = InputMapper.new(null, input)
+	mapper = InputMapper.new(input)
 	host = Node2D.new()
 	tree.root.add_child(host)
 	scenes = SceneManager.new(host, mapper, _build_scene)
-	services = Services.create(audio.ui, audio.music, audio.mission, settings, progress, scenes, input, start_gate, true)
+	var ports := ServicePorts.new()
+	ports.sounds = audio.ui
+	ports.music = audio.music
+	ports.mission_audio = audio.mission
+	ports.settings = settings
+	ports.progress = progress
+	ports.scenes = scenes
+	ports.input = input
+	services = Services.create(ports, start_gate, true)
 
 
 func _build_scene(scene_name: StringName, params: Dictionary) -> UiScene:
@@ -126,13 +125,13 @@ func wheel(x: float, y: float, down: bool) -> void:
 	mapper.handle_input(e)
 
 
-## Taste drücken und loslassen (`code`: JS-Tastencode, z. B. "KeyS").
-func key(code: String, ctrl: bool = false, shift: bool = false) -> bool:
+## Taste drücken und loslassen (`keycode`: Godot-Tastencode, z. B. `KEY_S`).
+func key(keycode: Key, ctrl: bool = false, shift: bool = false) -> bool:
 	var consumed := false
 	for pressed in [true, false]:
 		var e := InputEventKey.new()
-		e.physical_keycode = KEYS[code]
-		e.keycode = KEYS[code]
+		e.physical_keycode = keycode
+		e.keycode = keycode
 		e.pressed = pressed
 		e.ctrl_pressed = ctrl
 		e.shift_pressed = shift

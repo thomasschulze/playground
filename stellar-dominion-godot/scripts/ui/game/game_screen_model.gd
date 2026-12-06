@@ -23,8 +23,8 @@ var pause_menu: PauseMenu
 ## Einstellungen (Tempo für die Anzeige im HUD)
 var settings: SettingsPort
 var paused: bool = false
-## Endstand der Mission (`&"won"` / `&"lost"`) ab Erkennung, sonst leer
-var ending_status: StringName = &""
+## Stand der Mission (`Protocol.MissionStatus`): `RUNNING`, solange sie läuft, sonst `WON` oder `LOST` ab der Erkennung
+var ending_status: StringName = Protocol.MissionStatus.RUNNING
 var ending_time: float = 0.0
 var loss_reason: String = ""
 
@@ -47,12 +47,14 @@ func _init(mission_def: Dictionary, game_ports: GameScreenPorts, existing_sessio
 	world = session.world
 	camera = session.create_camera()
 	selection = session.create_selection()
-	controller = GameController.new(camera, selection, game_ports.sounds, game_ports.mission_audio, settings, game_ports.input,
-			func(cmd: Dictionary) -> bool: return session.issue(cmd))
-	sidebar = Sidebar.new(controller, game_ports.world_view.radar_tile, game_ports.sounds, game_ports.mission_audio, open_menu)
-	message_log = MessageLog.new(_wrap_text)
-	pause_menu = PauseMenu.new(game_ports.painter, game_ports.sounds, settings, func() -> MissionState: return world.mission,
-			close_menu, _restart, _abandon)
+	controller = GameController.new(camera, selection, game_ports, func(cmd: Dictionary) -> bool: return session.issue(cmd))
+	sidebar = Sidebar.new(controller, game_ports)
+	sidebar.menu_requested.connect(func() -> void: open_menu())
+	message_log = MessageLog.new(game_ports.painter.font.wrap_text)
+	pause_menu = PauseMenu.new(game_ports, world)
+	pause_menu.resume_requested.connect(close_menu)
+	pause_menu.restart_requested.connect(_restart)
+	pause_menu.abandon_requested.connect(_abandon)
 
 
 ## Beginnt den Einsatz: Ereignisse der Sitzung, Untertitel, Einsatzklang und Biom-Musik. Gegenstück: `shutdown`.
@@ -79,18 +81,12 @@ func shutdown() -> void:
 	_ports.mission_audio.end_mission()
 
 
-func _wrap_text(text: String, width: int) -> Array[String]:
-	var lines: Array[String] = []
-	lines.assign(_ports.painter.font.wrap_text(text, width))
-	return lines
-
-
 func _restart() -> void:
-	_ports.navigator.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
+	_ports.scenes.go_to(SceneNames.GAME, MissionParams.to_params(mission_id))
 
 
 func _abandon() -> void:
-	_ports.navigator.go_to(SceneNames.GALAXY)
+	_ports.scenes.go_to(SceneNames.GALAXY)
 
 
 # ---------------------------------------------------------------- Zustand
@@ -101,7 +97,7 @@ func is_halted() -> bool:
 
 
 func has_ended() -> bool:
-	return ending_status != &""
+	return ending_status != Protocol.MissionStatus.RUNNING
 
 
 func open_menu(start_page: StringName = PauseMenu.PAGE_MAIN) -> void:
@@ -133,9 +129,7 @@ func cursor() -> StringName:
 ## Verbindet das Modell mit dem Eingabeübersetzer: Spielsteuerung, Szenentasten und Vorab-Handler (Menü, Seitenleiste).
 func bind_input(mapper: InputMapper) -> void:
 	_mapper = mapper
-	mapper.controller = controller
-	mapper.scene_keys_enabled = true
-	mapper.pre_handler = pre_handle
+	mapper.bind_game(controller, pre_handle)
 	if not mapper.scene_key.is_connected(on_scene_key):
 		mapper.scene_key.connect(on_scene_key)
 	_sync_mapper()
@@ -144,44 +138,41 @@ func bind_input(mapper: InputMapper) -> void:
 func unbind_input(mapper: InputMapper) -> void:
 	if mapper.scene_key.is_connected(on_scene_key):
 		mapper.scene_key.disconnect(on_scene_key)
-	mapper.pre_handler = Callable()
-	mapper.controller = null
-	mapper.blocked = false
-	mapper.paused = false
+	mapper.unbind()
 	_mapper = null
 
 
 func _sync_mapper() -> void:
 	if _mapper == null:
 		return
-	_mapper.blocked = has_ended()
+	_mapper.set_blocked(InputMapper.BLOCK_MISSION_END, has_ended())
 	_mapper.paused = paused and not pause_menu.is_open
 
 
 ## Vorab-Handler des Übersetzers: offenes Menü verbraucht alles, sonst die Seitenleiste.
-func pre_handle(ev: Dictionary) -> bool:
+func pre_handle(ev: UiInputEvent) -> bool:
 	if pause_menu.is_open:
 		return pause_menu.handle(ev)
 	return sidebar.handle(ev)
 
 
-## Szenenweite Tasten (`menu`, `pause`, `help`, `speed_up`, `speed_down`).
-func on_scene_key(action: StringName) -> void:
+## Szenenweite Tasten (`InputMapper.SceneKey`).
+func on_scene_key(key: InputMapper.SceneKey) -> void:
 	if pause_menu.is_open:
-		if action == &"menu":
+		if key == InputMapper.SceneKey.MENU:
 			pause_menu.escape()
 		return
-	match action:
-		&"menu":
+	match key:
+		InputMapper.SceneKey.MENU:
 			open_menu()
-		&"pause":
+		InputMapper.SceneKey.PAUSE:
 			toggle_pause()
-		&"help":
+		InputMapper.SceneKey.HELP:
 			open_menu(PauseMenu.PAGE_HELP)
-		&"speed_up":
+		InputMapper.SceneKey.SPEED_UP:
 			settings.step_game_speed(1)
 			_ports.sounds.click()
-		&"speed_down":
+		InputMapper.SceneKey.SPEED_DOWN:
 			settings.step_game_speed(-1)
 			_ports.sounds.click()
 
@@ -233,7 +224,7 @@ func _finish_mission() -> void:
 	var rating := MissionRating.rate_mission(stats, won)
 	if won:
 		_ports.progress.conquer(mission_id, rating)
-	_ports.navigator.go_to(SceneNames.DEBRIEF, DebriefParams.new(mission_id, won, stats, rating, world.time, loss_reason).to_dict())
+	_ports.scenes.go_to(SceneNames.DEBRIEF, DebriefParams.new(mission_id, won, stats, rating, world.time, loss_reason).to_dict())
 
 
 # ---------------------------------------------------------------- Sim-Ereignisse
