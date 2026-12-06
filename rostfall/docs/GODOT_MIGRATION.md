@@ -476,7 +476,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 
 | Phase | Status | Notizen |
 |---|---|---|
-| 0 Werkzeuge/Gerüst | offen | |
+| 0 Werkzeuge/Gerüst | **fertig** (2026-12-06) | Godot 4.5.1 headless installiert, `rostfall/godot/` mit `project.godot` (GL Compatibility, Nearest, Pixel-Snap, 1280×720, InputMap mit physischen Tasten: WASD/Pfeile/Numpad/QEZYC, 1–6, Leertaste/./Num5, F/Enter, R, X, H, G, I/K/J, Esc), Pixelify Sans + OFL (von `raw.githubusercontent.com`, `github.com/.../raw` liefert 403 am Proxy), `theme.tres`, Testrunner + `test_case.gd` aus chronos7 kopiert. Tests: 3/3 grün (Dummy-Tests). Export-Templates bewusst noch nicht geladen (Phase 8). |
 | 1 Brückenwerkzeuge | offen | |
 | 2 Kern/Daten | offen | |
 | 3 Welt/Generatoren | offen | |
