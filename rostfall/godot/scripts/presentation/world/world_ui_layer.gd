@@ -4,7 +4,7 @@ extends Node2D
 ## Sprechblasen, NPC-Namen, Gebäudeschilder im Lager. Alles in Weltpixeln (die Ebene liegt unter dem Kamera-Offset).
 
 const TILE := Const.TILE
-const FONT: Font = preload("res://assets/fonts/PixelifySans.ttf")
+const FONT: Font = preload("res://assets/fonts/ui_font.tres")
 const OUTLINE: Array[Vector2] = [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]
 ## Gebäudeschilder des Lagers (Text, Kachel x, Kachel y, Farbe).
 const SIGNS := [

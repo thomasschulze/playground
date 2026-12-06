@@ -60,7 +60,7 @@ func refresh() -> void:
 	add_child(VSeparator.new())
 	add_child(_util_slot("heal", "H", _atlas.item_icon("nanogel"), "", ItemText.plain_tip("Schnell heilen", "Nutzt das passendste Heilmittel aus dem Rucksack."), str(heal)))
 	add_child(_util_slot("rest", "R", null, "z", ItemText.plain_tip("Rasten (R)", "Wartet und regeneriert bis 70 % LP – nur ohne Gegner in Sicht.")))
-	add_child(_util_slot("explore", "X", null, "⌖", ItemText.plain_tip("Auto-Erkunden (X)", "Läuft zu unerforschten Bereichen und Beute. Stoppt bei Gegnern.")))
+	add_child(_util_slot("explore", "X", null, "◎", ItemText.plain_tip("Auto-Erkunden (X)", "Läuft zu unerforschten Bereichen und Beute. Stoppt bei Gegnern.")))
 
 
 func _slot_box(active: bool, dim: bool) -> PanelContainer:

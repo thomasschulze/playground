@@ -3,7 +3,7 @@ extends RefCounted
 ## Gemeinsame Farben und Bausteine der Oberfläche (src/ui/style.css): Paletten, Panel-Stile und kleine Fabrikfunktionen für
 ## Beschriftungen und Knöpfe. Rein statisch, keine Szenenabhängigkeit außer den erzeugten Controls.
 
-const FONT: Font = preload("res://assets/fonts/PixelifySans.ttf")
+const FONT: Font = preload("res://assets/fonts/ui_font.tres")
 
 const BG := Color("#10131a")
 const BG_SOFT := Color("#171b25")
