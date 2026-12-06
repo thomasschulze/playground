@@ -1,5 +1,5 @@
 # Baut STELLAR DOMINION (stellar-dominion-godot/) nach jedem Merge auf main als Windows-Version.
-# Download: Reiter "Releases" -> "Windows-Build (neuester Stand von main)" (immer der letzte Build, kein Login nötig)
+# Download: Reiter "Releases" -> "STELLAR DOMINION – Windows (neuester Stand von main)" (immer der letzte Build, kein Login nötig)
 # oder in diesem Lauf unter "Artifacts".
 name: Windows-Build
 
@@ -25,8 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Godot-Version
-        run: godot --version
+      - name: Export-Vorlagen bereitstellen (Actions setzt HOME um; godot-ci legt sie unter /root ab)
+        run: |
+          mkdir -p ~/.local/share/godot
+          cp -r /root/.local/share/godot/export_templates ~/.local/share/godot/
+          godot --version
+          ls ~/.local/share/godot/export_templates
 
       - name: Projekt importieren
         working-directory: ${{ env.PROJECT }}
@@ -83,14 +87,14 @@ jobs:
           (cd out && zip -9 "../stellar-dominion-windows.zip" stellar_dominion.exe LIESMICH.txt)
           ls -l stellar-dominion-windows.zip
 
-      - name: Rolling-Release "windows-latest" aktualisieren
+      - name: Rolling-Release "stellar-dominion-latest" aktualisieren
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           short="${GITHUB_SHA::7}"
-          gh release delete windows-latest --cleanup-tag --yes || true
-          gh release create windows-latest stellar-dominion-windows.zip \
+          gh release delete stellar-dominion-latest --cleanup-tag --yes || true
+          gh release create stellar-dominion-latest stellar-dominion-windows.zip \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Windows-Build (neuester Stand von main)" \
+            --title "STELLAR DOMINION – Windows (neuester Stand von main)" \
             --notes "Automatischer Windows-Build von Commit ${short} (${GITHUB_SHA}). Wird nach jedem Merge auf main ersetzt."
