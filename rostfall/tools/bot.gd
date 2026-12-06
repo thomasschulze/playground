@@ -54,6 +54,16 @@ static func new_state() -> Dictionary:
 ## Ein Entscheidungsschritt des Bots (genau ein Spielbefehl). `st` stammt aus `new_state()`. Liefert PLAY_CONTINUE, PLAY_VICTORY
 ## oder PLAY_CLEARED. Auch von Szenen-Tests nutzbar, die dasselbe Spiel in der echten Darstellung steuern.
 static func play_turn(g: Game, dungeon: String, st: Dictionary) -> int:
+	var turn_before := g.turn
+	var result := _decide(g, dungeon, st)
+	# Kam kein Zug zustande (z. B. Diagonalangriff um eine Ecke ist gesperrt, beide Seiten stehen sich gegenüber), verstreicht ein Zug,
+	# damit die Gegner handeln können. Ohne das hing der Bot endlos in derselben Stellung (Brecher, Ruinen Ebene 2).
+	if result == PLAY_CONTINUE and g.turn == turn_before and g.mode == "play":
+		g.wait()
+	return result
+
+
+static func _decide(g: Game, dungeon: String, st: Dictionary) -> int:
 	if g.mode == "dead":
 		st["deaths"] += 1
 		g.respawn()
@@ -73,7 +83,9 @@ static func play_turn(g: Game, dungeon: String, st: Dictionary) -> int:
 		if a.pending != null:
 			for t: Vector2i in a.pending["tiles"]:
 				danger[t] = true
-	if danger.has(Vector2i(p.x, p.y)):
+	# Ausweichen nur, wenn es nötig ist: Wer bei jeder Ankündigung wegtritt, kommt gegen mehrere Schützen nie zum Zug und tänzelt ewig
+	# (Hänger in Ruinen Ebene 1). Bei gutem Zustand wird der angekündigte Schaden in Kauf genommen und zurückgeschlagen.
+	if danger.has(Vector2i(p.x, p.y)) and float(p.hp) < float(p.max_hp) * 0.35:
 		var opts: Array[Vector2i] = []
 		for d in STEP_ORDER:
 			if g.can_step(p, d.x, d.y) and L.is_free(p.x + d.x, p.y + d.y) and not danger.has(Vector2i(p.x + d.x, p.y + d.y)):
@@ -93,7 +105,9 @@ static func play_turn(g: Game, dungeon: String, st: Dictionary) -> int:
 		if target == null or dd < target_d:
 			target = e
 			target_d = dd
-	if target != null and (target_d <= 9 or not g.hostiles_visible(true).is_empty()):
+	# Nur Gegner angehen, die der Held sieht (oder wenn irgendein Gegner wach in Sicht ist). Früher reichte "Abstand ≤ 9": Ein ruhender
+	# Gegner hinter einer Wand zog den Bot dann ewig hin und her, ohne dass er ihn je erreichte (Hänger in Ruinen Ebene 0).
+	if target != null and (L.is_visible_at(target.x, target.y) or not g.hostiles_visible(true).is_empty()):
 		var used := false
 		var skills: Array = ClassTable.CLASSES[p.class_id]["skills"].duplicate()
 		skills.reverse()
@@ -121,6 +135,23 @@ static func play_turn(g: Game, dungeon: String, st: Dictionary) -> int:
 		if g.can_attack(target):
 			g.attack(target)
 			return PLAY_CONTINUE
+		# Steht der Gegner diagonal hinter einer Ecke (Angriff gesperrt), auf ein Nachbarfeld mit freier Linie ausweichen, statt hin und her zu
+		# pendeln (Hänger bei Schützen, Brecher Ruinen Ebene 1).
+		if target_d <= 2 and p.range <= 1:
+			var side_goal: Variant = null
+			var side_len := 9999
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var sx: int = target.x + d.x
+				var sy: int = target.y + d.y
+				if not L.is_free(sx, sy) and not (sx == p.x and sy == p.y):
+					continue
+				var sp: Variant = GridOps.find_path(L, p.x, p.y, sx, sy, pass_fn, 200)
+				if sp != null and sp.size() < side_len:
+					side_len = sp.size()
+					side_goal = sp
+			if side_goal != null and not side_goal.is_empty():
+				g.step(side_goal[0].x - p.x, side_goal[0].y - p.y)
+				return PLAY_CONTINUE
 		var path: Variant = GridOps.find_path(L, p.x, p.y, target.x, target.y, pass_fn, 3000, true)
 		if path != null and not path.is_empty():
 			if p.range > 1 and target_d <= p.range and target_d > 1:
