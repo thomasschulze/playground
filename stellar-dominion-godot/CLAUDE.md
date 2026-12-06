@@ -1,0 +1,150 @@
+# STELLAR DOMINION (Godot-Port) – Hinweise für Claude
+
+Port des Browser-RTS `../stellar-dominion/` (JS) nach Godot 4.5.1, GDScript mit statischen Typen, Renderer
+`gl_compatibility`, 640×360-Pixel-Art, deutsche Oberfläche. Plan: `../stellar-dominion/docs/GODOT_PORT_PLAN.md`.
+Das JS-Projekt bleibt unverändert (Referenz, Bake-Quelle, Orakel für Golden Traces). `rostfall/`, `chronos7/` nicht anfassen.
+
+## Befehle
+
+```bash
+godot --headless --path . --import                 # nach Asset-Änderungen
+godot --headless --path . -s tests/run_tests.gd    # alle Tests (muss grün sein; --long für den vollen Soak)
+godot --path .                                     # spielen (Titel); --scene=<name> --mission=N startet direkt in eine Szene
+tools/smoke.sh                                     # Rauchtest: jede Szene einmal gerendert (xvfb) und live, Bilder in /tmp/sd_smoke
+xvfb-run -a godot --path . --rendering-driver opengl3 -- --shot=scene --scene=game --mission=1 --steps="ff:840,deploy,ff:240,build:power,ff:900" --out=/tmp/g.png
+node tools/compare/js_shots.mjs ../stellar-dominion/dist/index.html /tmp/js_shots   # JS-Referenzbilder (NODE_PATH=/opt/node-tools/node_modules)
+xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 -- --shot=game --mission=1 --tick=600 --out=/tmp/s.png
+node tools/golden/make_traces.mjs                  # Golden Traces aus der JS-Sim → tests/golden/
+```
+
+Godot 4.5.1 liegt unter `/usr/local/bin/godot`. Nach neuen `class_name`-Skripten einmal `godot --headless --path . --import`
+laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“. Ohne Cache-Neuaufbau keine `pkill -f`.
+
+## Schichten (wie `CONTRACT.md` des JS-Projekts)
+
+```
+app ──► ui ──► gfx ──► sim (nur Read-Model: SimView, Entities, BuildOption, GameMap) ──► data
+ │       └──► sim                    ui/app erreichen sim NUR über SimView/SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
+ └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über den Port `UiAudioPort` (Adapter in app)
+```
+
+`gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
+(`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von GameSession/GameScreenModel/ShotDirector/Tests); die UI gibt Befehle
+nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**` (dort liegen außer den generierten Tabellen die handgepflegten Schlüsselkonstanten `SfxNames`/`VoiceLines`): kein `Node`,
+`Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload`. Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat).
+
+## Port-Regeln Simulation (Determinismus)
+
+- RNG mulberry32: nach jeder Operation `& 0xFFFFFFFF`; `Math.imul` → `(a*b) & 0xFFFFFFFF`; `>>>` auf maskiertem Wert. Helper `i32()/u32()` in `sim/core/bits.gd`.
+- `Math.floor` → `floori()/floorf()`, nie `int()` bei negativen Werten. `Math.round` → `js_round()`.
+- `Array.sort` ist in JS stabil, `sort_custom` nicht: Tiebreak per `id` oder eigener stabiler Merge-Sort.
+- `Map/Set` → `Dictionary` (Einfügereihenfolge bleibt). Typed Arrays → Packed*Array.
+- Ganzzahldivision: zwei `int` ergeben in GDScript eine Ganzzahl; Werte wo nötig als `float` führen.
+- Entities: eigene Klassen mit snake_case-Feldern, Abbildung auf das Read-Model in `CONTRACT_GODOT.md`.
+- Strings aus `protocol.js` bleiben wertgleich (Traces vergleichbar).
+- Ziel: ≤ 3 ms pro Tick auf M8 (72²).
+
+## Stand
+
+- **Phase 1** (Gerüst): fertig. `project.godot`, Autoload `App`, Test-Runner, schwarzer 640×360-Start.
+- **Phase 2** (Daten + Golden Traces): fertig. `scripts/data/*` generiert über `tools/golden/gen_data.mjs`;
+  Traces in `tests/golden/` über `tools/golden/make_traces.mjs` (Node, nur die JS-Sim als Orakel).
+- **Phase 3** (Simulation): fertig. `scripts/sim/**` ist ein zeilengetreuer Port; Einstieg `Sim.create_world()` → `SimulationApi`
+  (`CONTRACT_GODOT.md`). Karten-Hashes und alle Zustands-Hashes (8 Missionen × 180 s) sind identisch zur JS-Sim,
+  ~0,5–0,9 ms pro Tick. Tests: `test_trace`, `test_maps`, `test_rng`, `test_pathfinding`, `test_gameplay`,
+  `test_production`, `test_simulation_api`, `test_architecture`, `test_soak` (nur mit `-- --long`).
+  Hilfsklassen für Tests: `tests/sim_helpers.gd` (flache Testwelt), `tests/golden_util.gd` (FNV, Zustandsstring, Trace).
+
+- **Phase 4** (Asset-Bake Grafik): fertig. `tools/bake/*.mjs` (Node + Playwright; ein kleiner statischer Server liefert das Repo, die Seiten
+  importieren `stellar-dominion/src/gfx/**` direkt, kein Bundler nötig): `bake_sprites.mjs` (units, buildings, fx → `assets/sprites/*.png|json`),
+  `bake_terrain.mjs` (`assets/terrain/m1..m8/{base,liquid_mask,minimap}.png`, `meta.json`, `liquid_<art>.png` mit 8 Frames), `bake_ui.mjs`
+  (Icons, Cursor, Pixel-Font `assets/fonts/pixel_font.{png,json}`, Sternenfelder `assets/backdrops`, Planeten-Referenzbilder `tests/golden/planets`).
+  Bake ist deterministisch (zweiter Lauf bitgleich). Alle 6 Teamfarben und alle 6 Kristallfarben sind direkt gebacken (gleiche Pixel
+  werden dedupliziert): Sprites 3,7 MiB + Gelände 12 MiB; **kein Palette-Swap nötig**.
+  Atlas-Format: `{pages:[{file,w,h}], frames:{key:[page,x,y,w,h,ox,oy,meta?]}, meta}`; Laufzeit-Zugriff über `SpriteAtlas`/`AtlasFrame`
+  (`scripts/gfx/`). Schlüsselschemata stehen in `tools/bake/sprites_page.js`. Vorschau: `tools/sprite_sheet.tscn` (Screenshot-Vergleich mit
+  `node tools/bake/js_sheet.mjs <out.png>` visuell gleich).
+  **Planeten** werden nicht gebacken (96 Rotationsschritte × Größen × Seeds wären > 20 MiB): Phase 5 portiert `renderPlanet` als Shader
+  und prüft ihn gegen die Referenzbilder in `tests/golden/planets/`. UiPainter (Panels, Buttons, Balken) wird in Phase 7 direkt in GDScript gezeichnet.
+
+- **Phase 5** (Laufzeit-Grafik): fertig. `scripts/gfx/`: `WorldView` (Node2D, Einstieg `WorldView.create(sim, bank, font, view_size)`, `handle_event`, `advance(dt)`,
+  `set_view(rect, options)`) zeichnet im Immediate-Mode in Kind-Layern: Gelände+Decals → Flüssigkeits-Shader → Objekte/Effekte → Nebel-Shader → Overlays.
+  Dazu `SpriteBank` (Atlas-Zugriff), `DecalLayer` (Image-gestützt, gedrosselter Upload), `EffectsSystem`/`EventEffects`/`AmbientEmitters`,
+  `FogLayer` (Ecken-Textur + Bayer-Dithering im Shader), `Minimap`, `PixelFont`, `UnitVisuals`, `GfxMath` (`hash2`/`bayer` wertgleich zum JS).
+  Vergleich mit dem JS-Renderer: `node tools/bake/js_world_shot.mjs /tmp/js.png 1 600` gegen den Godot-Shot (Befehl oben) – visuell gleich.
+  **Planeten** sind ein Shader (`shaders/planet.gdshader`, Node `PlanetSprite`): GLSL-Port von `renderPlanet` mit exaktem uint-Hash.
+  `tools/check_planets.sh` (braucht xvfb/OpenGL, nicht headless) vergleicht alle 7 Biome gegen `tests/golden/planets/*_64.png`: 100 % pixelgleich.
+  Paletten (`palette.gd`) werden von `tools/golden/gen_palette.mjs` erzeugt. Test: `test_gfx` (Hilfen, Font-Maße, Paletten).
+
+- **Phase 6** (Audio): fertig. `node tools/bake/audio.mjs [--only=sfx|voice|music] [--verify]` bakt aus dem JS-DSP nach `assets/audio/`
+  (84 SFX-Dateien, 27 Chirps, 13 Musik-Tracks als Stems; OGG 5,2 MB gesamt, ≤ 6 MiB geprüft; Bake bitgleich, ~7,5 min). `manifest.json` hält
+  Pfad/SHA256/Pegel je Datei. `scripts/audio/`: `AudioService` (Node; Busse Master/Music/SFX/Voice mit Ducking), `SfxPlayer` (24 Stimmen),
+  `MusicPlayer` (Stems per `AudioStreamSynchronized`, Intensität blendet Drums/Lead), `VoiceAnnouncer` (deutsche Texte 1:1, TTS-Backend mit
+  Chirp-Fallback, Untertitel immer), `SoundDirector` (Port von `director.js`, Datei `sound_director.gd`). Abweichungen: kein 4-Takt-Intro, feste Lead-Aufnahme je Track,
+  Master-Lautstärke nach dem Kompressor. Test: `test_audio`. Ungetestet: echte TTS-Stimme, `AudioStreamSynchronized` im Web-Build.
+- **Phase 8 (Teil)**: `export_presets.cfg` (Web ohne Threads, Linux, Windows; `include_filter="*.json"`), `tools/export_web.sh` (gzip+Base64-Shim, je Datei < 32 MiB;
+  aktuell .pck ≈ 12 MB), `tools/web_smoke.mjs` (Web-Build im headless Chromium, scheitert bei Konsolenfehlern).
+
+- **Phase 7** (Oberfläche): fertig. `scripts/ui/widgets/` (UiWidget, UiButton, UiSlider, UiChoice, UiTextField, WidgetGroup mit Hover/Fokus/Klänge),
+  `scripts/ui/common/` (Frames, Backdrop, Logo mit Glanz-Shader, HelpContent wortgleich, OptionsPanel, CreditsBlock),
+  `scripts/ui/scenes/` (`UiScene` ► `MenuScene` ► Titel, Galaxie, Missionswahl mit Codes, Briefing, Debrief, Ende, Optionen, Hilfe, Credits;
+  `LandingScene` mit Planet im SubViewport, `GameScene`; `Services` bündelt Audio/Einstellungen/Fortschritt/Zeichenmittel, `SceneNavigator` ist die Wechsel-Schnittstelle),
+  `scripts/ui/game/` (`GameScreenModel` = Spielablauf ohne Zeichnen: Sitzung, Kamera, Auswahl, Controller, Seitenleiste, Pausenmenü, Tempo/Pause, Missionsende;
+  `Sidebar`/`SidebarView`, `BuildColumnView`, `HudView`, `PauseMenu`). Gezeichnet wird in `_draw()` über `DrawLayer`-Knoten (Z: Hintergrund 0, Planeten 1,
+  Vordergrund 5; Spiel: HUD 1, Seitenleiste 2, Menü 3) mit `UiPainter`/`PixelFont`, keine Godot-Theme-Widgets.
+  `scripts/app/`: `App` (Autoload, Composition Root: Settings, CampaignProgress, AudioService, `SceneManager` mit Überblendung, `CursorLayer` mit Pixel-Cursor,
+  Fokusverlust/Mausaustritt), `AudioServicePort` (UiAudioPort ► AudioService), `SceneFactory`, `Boot`. Schalter nach `--`: `--scene=<name>`, `--mission=N`, `--back=<szene>`,
+  `--fresh` (eigene Einstellungs-/Fortschrittsdateien), `--shot=scene|game|planet` (`ShotDirector`; Schritte `--steps=ff:N,deploy,build:<item>,select:<typ>`).
+  Tests: `test_playthrough` (echte `InputEvent`s über `InputMapper`: Titel → Galaxie → Briefing → Landung → Spiel → MBF entfalten → Kraftwerk bauen/platzieren →
+  alle Hotkeys und Mausaktionen der Hilfe; alle 8 Missionen; Missionsende → Debrief), `test_ui_scenes` (Widgets, Szenen, Codes, Manager), Hilfsaufbau `tests/ui_harness.gd`.
+  Wichtig: ein `SCRIPT ERROR` mitten in einem Test bricht nur diese Testfunktion ab und zählt NICHT als Fehlschlag – Protokoll immer auf „SCRIPT ERROR“ prüfen.
+  `SceneNames` und `GameLoop` liegen jetzt in `ui` (ui darf `app` nicht kennen).
+  Abweichungen vom JS: Titel-Logo/Credits-Techzeile „Godot 4 · GDScript · gebackene Pixel-Assets“; Pausenmenü/Seitenleiste ignorieren Tastatur-Aktivierung (im JS sprang
+  der Widget-Fokus der Leiste auf Leertaste/Enter an); der Landeplanet wird in einem 160-px-SubViewport gezeichnet und mit Nearest hochskaliert; Planeten-Shader multipliziert
+  `COLOR` (Abdunkeln gesperrter Galaxie-Planeten über `modulate`); Radar-Rauschen nutzt exakte 64-Bit-LCG (JS rechnet in Doubles, daher anderes Muster).
+
+- **Phase 8** (Export, Doku, Review): fertig. Web-Build (`tools/export_web.sh`, `.pck` ≈ 11,5 MiB, `.wasm` 38 MB → je gzip+Base64 < 12 MB) lädt im headless Chromium
+  ohne Konsolenfehler und spielt Mission 1 bis ins Spiel (`node tools/web_smoke.mjs build/web_artifact /tmp/w.png --play`). Linux (82 MB) und Windows (109 MB) exportieren.
+  **Abschluss-Review** (`arxitect:architecture-review`, drei Reviewer): 0 kritische Befunde; Schichtgrenzen halten auch gegen eine Prüfung über die Textsuche hinaus.
+  Formal CHANGES_REQUESTED wegen der Warnungsschwelle (4 + 4 + 11). Behoben: Architekturtest gehärtet (ui ↛ audio, gfx/audio ↛ Sim-Steuerung, Autoload nur in app,
+  Ordnerregel, strengere Sim-Reinheit), veraltete Kommentare, `GameSession.sim_time` aus der Sim-Uhr, `SimulationApi.OWNER_ANY`.
+  **Nacharbeit Paket 1** (alles hash-neutral, Traces unverändert): `SimView` (lesend) / `SimulationApi extends SimView` (CA-001); typisierte `BuildOption` statt
+  Dictionaries (OO-003); `is_building` als einziges Klassifikationsfeld, Flags `Building.is_wall/is_walkable/is_dock/is_repair_pad`, `Unit.is_deployer` statt
+  wiederholter `def.get(...)`-Abfragen (OO-004); `StableSort.by_key` statt dreifachem decorated sort (OO-014); `sim_facade.gd` → `sim.gd`, `despawn` entfernt,
+  `Sim.OPT_*` mit Warnung bei unbekannten Optionen; `BuildColumn.click_option` nimmt `issue` als Callable (ein Befehlsweg).
+
+  **Nacharbeit Paket 2** (gfx + audio, bildgleich: alle 11 Szenen, 16 Zusatzbilder, 2 Spiel-Shots und 7 Planeten pixelgleich zu vorher):
+  *gfx*: `WorldView` (225 statt 584 Zeilen) nur noch Ebenen, Culling, Y-Sortierung; `TerrainAssets` lädt/hält die Geländedateien (`TerrainAssets.load_mission`),
+  gezeichnet wird von Zeichnern mit gemeinsamer Schnittstelle `EntityRenderer.draw(canvas, entity, origin)` (`BuildingRenderer`, `UnitRenderer` mit
+  Zuordnung `drawer`-Name → `VehicleRenderer`/`InfantryRenderer`/`BeastRenderer`, `AirUnitRenderer`, `OverlayRenderer`) plus `CrystalFieldRenderer`/`ProjectileRenderer`;
+  gemeinsamer lesender Zustand `RenderContext`. `DrawLayerNode` (gfx) ersetzt `WorldView.Layer` und `ui/scenes/draw_layer.gd`. Fabriken statt Zweiphasen-Init:
+  `WorldView.create(...)`, `PlanetSprite.create(biome, size, opts)` (+ `place_at`, `quantize_rotation`, `diameter` nur lesbar). `draw_brackets`/`draw_health_bar` → `UiPainter`.
+  Enums statt Strings: `PixelFont` nutzt `HorizontalAlignment`, Schatten `Color` (`PixelFont.NO_SHADOW`), `UiPainter.PanelStyle`/`ButtonState`, `SpriteBank.SmokeTone`
+  (Atlas-Schlüssel unverändert), `UiCursors.Kind.*` (`StringName`); `UiPainter.col` → `color_named`. `team` → `team_color`. `SpriteAtlas.frame` liefert für unbekannte
+  Schlüssel einen magentafarbenen 8×8-Platzhalter und warnt einmal je Schlüssel (`missing_keys()` zum Prüfen).
+  *audio*: `DirectorSink` (Null-Objekt; `ServiceDirectorSink` im Spiel, Rekorder in Tests) statt acht Callables im `SoundDirector`; `VoiceAnnouncer.say` liefert `SayResult`
+  (`SPOKEN`, `QUEUED`, `COOLDOWN`, `DISABLED`, `NO_BACKEND`, `UNKNOWN_KEY`, `BUSY`) und warnt einmal bei unbekanntem Schlüssel, `SfxPlayer.play` ebenso; Namenskonstanten `SfxNames`/`VoiceLines`
+  (in `scripts/data/`, von Hand gepflegt und gegen `manifest.json` geprüft – nur dort dürfen auch ui/app sie nutzen); `Volumes` (master/music/sfx/voice, einzige Quelle der Standardwerte,
+  `Settings.DEFAULTS` verweist darauf) und `AudioService.apply_settings(volumes, voice_enabled)`; Dateien `director.gd` → `sound_director.gd`, `voice.gd` → `voice_announcer.gd`.
+  Bewusst unverändert: `EffectsSystem`-Partikelarten bleiben eine Tabelle/`match` (Hotpath, bis 1600 Partikel), `UiAudioPort.ui_*`/`AudioService.ui_*` (Paket 3), Musik-Schlüssel sind noch Literale.
+
+## Offene Punkte
+
+Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
+- **UI-Pakete**: Ports (`UiAudioPort`, `SettingsPort`, `ProgressPort`, `SceneNavigator`, `SceneNames`, `InputState`) liegen in `ui/game`/`ui/scenes` und erzeugen Paketzyklen
+  innerhalb von `ui`; Zielbild: Unterpaket `ui/ports`. `Services` ist eine Sammeltasche (Service-Locator), `GameScreenModel` braucht echte Assets und eine echte Sim.
+- **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
+- **Typisierung**: Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
+  (Enums/kleine Klassen wären sicherer); die `UnitVisuals`-Felder (`drawer`, `box` …) sind Dictionaries; Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale.
+- **Aufteilung**: `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen); `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang
+  (`AudioService.ui_*` entsprechend; Paket 3).
+- **Benennung**: `started()`/`complete()` ohne Prädikatsnamen.
+- **Stiller Fehlschlag**: `MusicPlayer.play` liefert bei unbekanntem Track weiter nur `false` ohne Meldung.
+- `ShotDirector` und `App.scene_params` (Demo-Daten) liegen im ausgelieferten app-Paket; besser unter `tools/` und per Export-Filter ausgeschlossen.
+
+Betrieb:
+- Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), echte Sprachausgabe (keine deutsche Stimme headless), `AudioStreamSynchronized`/`HardLimiter` im Web-Build.
+  Unter xvfb ohne Sprachdienst meldet Godot beim Landungsansager `tts_linux.cpp: "synth" is null` (`smoke.sh` filtert das). Beim Beenden melden OpenGL-Läufe Textur-Lecks (statische Caches), harmlos.
+- Ein `SCRIPT ERROR` in einer Testfunktion bricht nur diese Funktion ab und zählt nicht als Fehlschlag: Testlog immer auf „SCRIPT ERROR“ prüfen.
+- Credit-Zähler und Meldungsprotokoll zeigen im Screenshot-Modus andere Zwischenzustände als der Live-JS-Lauf (Rollzähler/Alterung hängen an Echtzeit).
+- Spiel-/Balance-Punkte des JS-Originals (siehe `../stellar-dominion/CLAUDE.md`) sind unverändert offen; erst danach dürfen die Golden Traces neu erzeugt werden.

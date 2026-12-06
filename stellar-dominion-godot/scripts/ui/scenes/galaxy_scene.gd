@@ -1,0 +1,232 @@
+class_name GalaxyScene
+extends MenuScene
+## Eroberungskarte im Stil von Dune II: Die Kampagnenplaneten, verbunden durch Hyperrouten. Eroberte Welten tragen die
+## Farben der Allianz, gesperrte bleiben dunkel, das aktuelle Ziel pulsiert (JS: `GalaxyScene`).
+
+const MAP_TOP := 22
+const INFO_Y := 292
+
+
+## Ein Planet auf der Karte.
+class MapNode:
+	extends RefCounted
+	var mission: Dictionary
+	var x: int
+	var y: int
+	var size: int
+	var spin: float
+	var planet: PlanetSprite
+
+	func _init(m: Dictionary, px: int, py: int, node_size: int, node_spin: float) -> void:
+		mission = m
+		x = px
+		y = py
+		size = node_size
+		spin = node_spin
+
+
+var nodes: Array[MapNode] = []
+var hover: MapNode = null
+var selected: MapNode = null
+var start_button: UiButton
+
+
+func _init(scene_services: Services, _params: Dictionary = {}) -> void:
+	super._init(scene_services, 11, 1.5, 70)
+	var count := services.missions.size()
+	for i in count:
+		var m: Dictionary = services.missions[i]
+		var g: Dictionary = m["galaxy"]
+		var node := MapNode.new(m, GfxMath.js_round(40.0 + float(g["x"]) * 560.0), GfxMath.js_round(MAP_TOP + 36.0 + float(g["y"]) * 240.0),
+				46 if i == count - 1 else 30 + (i % 3) * 4, 0.04 + (i % 4) * 0.015)
+		node.planet = add_planet(String(m["biome"]), node.size, { "seed": int(m["id"]) * 13 })
+		nodes.append(node)
+	selected = _node_for(services.progress.next_target())
+	if selected == null:
+		selected = nodes[0]
+	_build_widgets()
+	_update_planets()
+
+
+func _node_for(mission_id: int) -> MapNode:
+	for n in nodes:
+		if int(n.mission["id"]) == mission_id:
+			return n
+	return null
+
+
+func _build_widgets() -> void:
+	var settings := services.settings
+	for i in OptionDefs.DIFFICULTIES.size():
+		var d: Dictionary = OptionDefs.DIFFICULTIES[i]
+		var key: String = d["key"]
+		var b := add_button(Rect2i(446 + i * 64, 4, 62, 14), String(d["label"]), func() -> void: settings.set_value("difficulty", key))
+		b.active_when = func() -> bool: return settings.get_value("difficulty") == key
+	add_button(Rect2i(8, INFO_Y + 44, 96, 16), "Hauptmenü", func() -> void: services.scenes.go(SceneNames.TITLE))
+	start_button = add_button(Rect2i(506, INFO_Y + 40, 126, 20), "Einsatzbesprechung", func() -> void: _open(selected))
+	start_button.enabled_when = func() -> bool: return _is_unlocked(selected)
+
+
+func _is_unlocked(node: MapNode) -> bool:
+	return node != null and services.progress.is_unlocked(int(node.mission["id"]))
+
+
+func _open(node: MapNode) -> void:
+	if not _is_unlocked(node):
+		services.audio.ui_error()
+		return
+	services.scenes.go(SceneNames.BRIEFING, { "missionId": int(node.mission["id"]) })
+
+
+func _node_at(x: float, y: float) -> MapNode:
+	for n in nodes:
+		if Vector2(n.x - x, n.y - y).length() <= n.size / 2.0 + 4.0:
+			return n
+	return null
+
+
+func enter() -> void:
+	services.audio.play_music("galaxy")
+
+
+func update(dt: float) -> void:
+	super.update(dt)
+	_update_planets()
+
+
+func _update_planets() -> void:
+	for n in nodes:
+		var span := PlanetSprite.span_for(n.size)
+		n.planet.place_at(Vector2(GfxMath.js_round(n.x - span / 2.0), GfxMath.js_round(n.y - span / 2.0)), time * n.spin + int(n.mission["id"]))
+		n.planet.modulate.a = 1.0 if _is_unlocked(n) else 0.28
+
+
+func _paint_background(canvas: CanvasItem) -> void:
+	var progress := services.progress
+	for i in range(1, nodes.size()):
+		var a := nodes[i - 1]
+		var b := nodes[i]
+		var open := progress.is_unlocked(int(b.mission["id"]))
+		Frames.draw_dashed_line(canvas, a.x, a.y, b.x, b.y, UiPainter.color_named("cyanDim") if open else Color("#262c36"), 3, 3, -time * 8.0 if open else 0.0)
+		if open and not progress.is_conquered(int(b.mission["id"])):
+			var t := fposmod(time * 0.4, 1.0)
+			canvas.draw_rect(Rect2(GfxMath.js_round(a.x + (b.x - a.x) * t) - 1, GfxMath.js_round(a.y + (b.y - a.y) * t) - 1, 3, 3), UiPainter.color_named("cyan"))
+
+
+func _paint_foreground(canvas: CanvasItem) -> void:
+	var painter := services.painter
+	for n in nodes:
+		_draw_node(canvas, n)
+	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, UiPainter.PanelStyle.DARK)
+	painter.font.draw(canvas, "GALAXIEKARTE  ·  ORION-SEKTOR", 8, 7, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
+	painter.font.draw(canvas, "SCHWIERIGKEIT", 440, 7, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT)
+	_draw_info(canvas)
+	ui.draw(canvas, painter)
+
+
+func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
+	var progress := services.progress
+	var font := services.font
+	var id := int(n.mission["id"])
+	var unlocked := progress.is_unlocked(id)
+	var conquered := progress.is_conquered(id)
+	var r := n.size / 2.0 + 4.0
+	if conquered:
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r, Color("#3674c6"))
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 1, Color("#163064"))
+		var fx := GfxMath.js_round(n.x + r * 0.6)
+		var fy := GfxMath.js_round(n.y - r - 6)
+		canvas.draw_rect(Rect2(fx, fy, 1, 11), Color("#c0c5ca"))
+		canvas.draw_rect(Rect2(fx + 1, fy, 7, 4), Color("#5c9ee8"))
+		canvas.draw_rect(Rect2(fx + 1, fy + 4, 7, 1), Color("#244f96"))
+		canvas.draw_rect(Rect2(fx + 3, fy + 1, 2, 2), Color("#f2f4f0"))
+	if unlocked and not conquered and id == progress.next_target():
+		var pulse := int(floorf(time * 4.0)) % 2
+		var side := (r + 3 + pulse) * 2 + 1
+		Frames.draw_corner_brackets(canvas, n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side, UiPainter.color_named("amber"), 6)
+	if n == selected or n == hover:
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 3, UiPainter.color_named("white") if n == hover else UiPainter.color_named("amberDim"))
+	var label := String(n.mission["planet"]).to_upper() if unlocked else "???"
+	var label_color := Color("#a2cdfb") if conquered else UiPainter.color_named("text")
+	font.draw(canvas, label, n.x, n.y + r + 5, label_color if unlocked else UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
+
+
+func _draw_info(canvas: CanvasItem) -> void:
+	var painter := services.painter
+	var font := services.font
+	var progress := services.progress
+	painter.panel(canvas, 0, INFO_Y, Const.SCREEN_W, 68, UiPainter.PanelStyle.PLATE)
+	var n := hover if hover != null else selected
+	if n == null:
+		return
+	var m := n.mission
+	var id := int(m["id"])
+	painter.panel(canvas, 112, INFO_Y + 6, 386, 56, UiPainter.PanelStyle.SCREEN)
+	if not progress.is_unlocked(id):
+		font.draw(canvas, "UNBEKANNTE WELT", 122, INFO_Y + 12, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, PixelFont.NO_SHADOW, 2)
+		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", 122, INFO_Y + 38, UiPainter.color_named("grey"))
+		return
+	font.draw(canvas, String(m["planet"]).to_upper(), 122, INFO_Y + 11, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW, 2)
+	font.draw(canvas, "%s  ·  Mission %d" % [BiomeDefs.BIOMES[m["biome"]]["name"], id], 490, INFO_Y + 12, UiPainter.color_named("cyanDim"), HORIZONTAL_ALIGNMENT_RIGHT)
+	font.draw(canvas, "\"%s\"" % m["title"], 122, INFO_Y + 33, UiPainter.color_named("text"))
+	var conquered := progress.is_conquered(id)
+	var status := "EROBERT" if conquered else "EINSATZ VERFÜGBAR"
+	font.draw(canvas, status, 122, INFO_Y + 47, Color("#5c9ee8") if conquered else UiPainter.color_named("green"))
+	if conquered:
+		_draw_stars(canvas, 122 + font.measure(status) + 8, INFO_Y + 47, progress.best_rating(id))
+
+
+func _draw_stars(canvas: CanvasItem, x: int, y: int, rating: int) -> void:
+	for i in 3:
+		var color := Color("#f2dc4a") if i < rating else Color("#3a404b")
+		canvas.draw_rect(Rect2(x + i * 9 + 2, y, 3, 7), color)
+		canvas.draw_rect(Rect2(x + i * 9, y + 2, 7, 3), color)
+		canvas.draw_rect(Rect2(x + i * 9 + 1, y + 1, 5, 5), color)
+
+
+func on_event(ev: Dictionary) -> bool:
+	var kind := String(ev.get("kind", ""))
+	if ui.handle(ev):
+		if kind == "pointermove":
+			hover = null
+		return true
+	var x := float(ev.get("x", 0.0))
+	var y := float(ev.get("y", 0.0))
+	match kind:
+		"pointermove":
+			var n := _node_at(x, y)
+			if n != hover and n != null:
+				services.audio.ui_hover()
+			hover = n
+		"pointerdown":
+			if int(ev.get("button", 0)) != 0:
+				return false
+			var n := _node_at(x, y)
+			if n == null:
+				return false
+			if n == selected and _is_unlocked(n):
+				services.audio.ui_confirm()
+				_open(n)
+				return true
+			selected = n
+			services.audio.ui_click()
+		"dblclick":
+			var n := _node_at(x, y)
+			if n != null:
+				_open(n)
+		"keydown":
+			match String(ev.get("code", "")):
+				"Escape":
+					services.scenes.go(SceneNames.TITLE)
+				"Enter", "NumpadEnter":
+					_open(selected)
+				"ArrowRight", "ArrowLeft":
+					var i := nodes.find(selected) + (1 if String(ev["code"]) == "ArrowRight" else -1)
+					if i >= 0 and i < nodes.size():
+						selected = nodes[i]
+						services.audio.ui_hover()
+	return false
+
+
+func cursor() -> StringName:
+	return UiCursors.Kind.SELECT if hover != null and _is_unlocked(hover) else UiCursors.Kind.DEFAULT
