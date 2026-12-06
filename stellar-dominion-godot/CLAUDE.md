@@ -9,7 +9,10 @@ Das JS-Projekt bleibt unverändert (Referenz, Bake-Quelle, Orakel für Golden Tr
 ```bash
 godot --headless --path . --import                 # nach Asset-Änderungen
 godot --headless --path . -s tests/run_tests.gd    # alle Tests (muss grün sein; --long für den vollen Soak)
-godot --path .                                     # spielen
+godot --path .                                     # spielen (Titel); --scene=<name> --mission=N startet direkt in eine Szene
+tools/smoke.sh                                     # Rauchtest: jede Szene einmal gerendert (xvfb) und live, Bilder in /tmp/sd_smoke
+xvfb-run -a godot --path . --rendering-driver opengl3 -- --shot=scene --scene=game --mission=1 --steps="ff:840,deploy,ff:240,build:power,ff:900" --out=/tmp/g.png
+node tools/compare/js_shots.mjs ../stellar-dominion/dist/index.html /tmp/js_shots   # JS-Referenzbilder (NODE_PATH=/opt/node-tools/node_modules)
 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 -- --shot=game --mission=1 --tick=600 --out=/tmp/s.png
 node tools/golden/make_traces.mjs                  # Golden Traces aus der JS-Sim → tests/golden/
 ```
@@ -80,6 +83,27 @@ app ──► ui ──► gfx ──► data
 - **Phase 8 (Teil)**: `export_presets.cfg` (Web ohne Threads, Linux, Windows; `include_filter="*.json"`), `tools/export_web.sh` (gzip+Base64-Shim, je Datei < 32 MiB;
   aktuell .pck ≈ 12 MB), `tools/web_smoke.mjs` (Web-Build im headless Chromium, scheitert bei Konsolenfehlern).
 
+- **Phase 7** (Oberfläche): fertig. `scripts/ui/widgets/` (UiWidget, UiButton, UiSlider, UiChoice, UiTextField, WidgetGroup mit Hover/Fokus/Klänge),
+  `scripts/ui/common/` (Frames, Backdrop, Logo mit Glanz-Shader, HelpContent wortgleich, OptionsPanel, CreditsBlock),
+  `scripts/ui/scenes/` (`UiScene` ► `MenuScene` ► Titel, Galaxie, Missionswahl mit Codes, Briefing, Debrief, Ende, Optionen, Hilfe, Credits;
+  `LandingScene` mit Planet im SubViewport, `GameScene`; `Services` bündelt Audio/Einstellungen/Fortschritt/Zeichenmittel, `SceneNavigator` ist die Wechsel-Schnittstelle),
+  `scripts/ui/game/` (`GameScreenModel` = Spielablauf ohne Zeichnen: Sitzung, Kamera, Auswahl, Controller, Seitenleiste, Pausenmenü, Tempo/Pause, Missionsende;
+  `Sidebar`/`SidebarView`, `BuildColumnView`, `HudView`, `PauseMenu`). Gezeichnet wird in `_draw()` über `DrawLayer`-Knoten (Z: Hintergrund 0, Planeten 1,
+  Vordergrund 5; Spiel: HUD 1, Seitenleiste 2, Menü 3) mit `UiPainter`/`PixelFont`, keine Godot-Theme-Widgets.
+  `scripts/app/`: `App` (Autoload, Composition Root: Settings, CampaignProgress, AudioService, `SceneManager` mit Überblendung, `CursorLayer` mit Pixel-Cursor,
+  Fokusverlust/Mausaustritt), `AudioServicePort` (UiAudioPort ► AudioService), `SceneFactory`, `Boot`. Schalter nach `--`: `--scene=<name>`, `--mission=N`, `--back=<szene>`,
+  `--fresh` (eigene Einstellungs-/Fortschrittsdateien), `--shot=scene|game|planet` (`ShotDirector`; Schritte `--steps=ff:N,deploy,build:<item>,select:<typ>`).
+  Tests: `test_playthrough` (echte `InputEvent`s über `InputMapper`: Titel → Galaxie → Briefing → Landung → Spiel → MBF entfalten → Kraftwerk bauen/platzieren →
+  alle Hotkeys und Mausaktionen der Hilfe; alle 8 Missionen; Missionsende → Debrief), `test_ui_scenes` (Widgets, Szenen, Codes, Manager), Hilfsaufbau `tests/ui_harness.gd`.
+  Wichtig: ein `SCRIPT ERROR` mitten in einem Test bricht nur diese Testfunktion ab und zählt NICHT als Fehlschlag – Protokoll immer auf „SCRIPT ERROR“ prüfen.
+  `SceneNames` und `GameLoop` liegen jetzt in `ui` (ui darf `app` nicht kennen).
+  Abweichungen vom JS: Titel-Logo/Credits-Techzeile „Godot 4 · GDScript · gebackene Pixel-Assets“; Pausenmenü/Seitenleiste ignorieren Tastatur-Aktivierung (im JS sprang
+  der Widget-Fokus der Leiste auf Leertaste/Enter an); der Landeplanet wird in einem 160-px-SubViewport gezeichnet und mit Nearest hochskaliert; Planeten-Shader multipliziert
+  `COLOR` (Abdunkeln gesperrter Galaxie-Planeten über `modulate`); Radar-Rauschen nutzt exakte 64-Bit-LCG (JS rechnet in Doubles, daher anderes Muster).
+
 ## Offene Punkte
 
-- Phase 7 (Szenen, Sidebar, App) und Rest von Phase 8 (Review, Abschluss-Doku) siehe Plan.
+- Rest von Phase 8 (Review, Abschluss-Doku) siehe Plan. Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), Web-Build der neuen Szenen
+  (`tools/web_smoke.mjs` neu laufen lassen), echte Sprachausgabe. Unter xvfb ohne Sprachdienst meldet Godot beim Landungsansager `tts_linux.cpp: "synth" is null`
+  (Audio-Schicht fragt `tts_get_voices` ohne Prüfung; `smoke.sh` filtert das). Beim Beenden melden OpenGL-Läufe Textur-Lecks (statische Caches), harmlos.
+- Credit-Zähler und Meldungsprotokoll zeigen im Screenshot-Modus andere Zwischenzustände als der Live-JS-Lauf (Rollzähler/Alterung hängen an Echtzeit).

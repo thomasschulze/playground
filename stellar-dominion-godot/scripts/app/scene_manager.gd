@@ -1,0 +1,95 @@
+class_name SceneManager
+extends SceneNavigator
+## Besitzt die aktive Szene und blendet beim Wechsel über Schwarz (Port von app/SceneManager.js). Szenen entstehen über die
+## `SceneFactory`; der Manager hängt sie unter `host` und verbindet sie mit dem Eingabeübersetzer.
+
+const FADE_TIME := 0.28
+
+var current: UiScene = null
+var current_name: StringName = &""
+## Abblendung 0 = klar, 1 = schwarz
+var fade: float = 0.0
+
+var _host: Node
+var _mapper: InputMapper
+var _services: Services
+var _pending_name: StringName = &""
+var _pending_params: Dictionary = {}
+var _has_pending: bool = false
+## +1 = blendet aus, -1 = blendet ein, 0 = ruhig
+var _fade_dir: int = 0
+
+
+func _init(host: Node, mapper: InputMapper, services: Services) -> void:
+	_host = host
+	_mapper = mapper
+	_services = services
+
+
+func go(scene_name: StringName, params: Dictionary = {}, instant: bool = false) -> void:
+	if not SceneNames.is_scene(scene_name):
+		push_error("Unbekannte Szene: %s" % scene_name)
+		return
+	_pending_name = scene_name
+	_pending_params = params
+	_has_pending = true
+	if instant or current == null:
+		_swap()
+		fade = 0.0 if instant else 1.0
+		_fade_dir = 0 if instant else -1
+	else:
+		_fade_dir = 1
+		_mapper.blocked = true
+
+
+## Läuft gerade ein Übergang?
+func is_transitioning() -> bool:
+	return _fade_dir != 0
+
+
+func update(dt: float) -> void:
+	if _fade_dir > 0:
+		fade = minf(1.0, fade + dt / FADE_TIME)
+		if fade >= 1.0:
+			_swap()
+			_fade_dir = -1
+	elif _fade_dir < 0:
+		fade = maxf(0.0, fade - dt / FADE_TIME)
+		if fade <= 0.0:
+			_fade_dir = 0
+	if current != null:
+		current.update(dt)
+
+
+## Stufen der Abblendung (Achtel), wirkt „pixeliger“ als eine glatte Rampe.
+func fade_alpha() -> float:
+	return roundf(fade * 8.0) / 8.0
+
+
+func cursor() -> StringName:
+	return current.cursor() if current != null else &"default"
+
+
+## Zeit der aktiven Szene (Cursor-Animation).
+func scene_time() -> float:
+	return current.time if current != null else 0.0
+
+
+func _swap() -> void:
+	if not _has_pending:
+		return
+	_has_pending = false
+	if current != null:
+		current.unbind_input(_mapper)
+		current.exit()
+		_host.remove_child(current)
+		current.queue_free()
+		current = null
+	var next := SceneFactory.create(_pending_name, _pending_params, _services)
+	if next == null:
+		return
+	current = next
+	current_name = _pending_name
+	_host.add_child(current)
+	current.bind_input(_mapper)
+	current.enter()

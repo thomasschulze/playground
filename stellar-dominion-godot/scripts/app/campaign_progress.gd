@@ -1,5 +1,5 @@
 class_name CampaignProgress
-extends RefCounted
+extends ProgressPort
 ## Kampagnenfortschritt: welche Planeten erobert und welche Missionen freigeschaltet sind (Port von
 ## app/CampaignProgress.js). Gespeichert als ConfigFile (Standard `user://progress.cfg`, Pfad überschreibbar).
 

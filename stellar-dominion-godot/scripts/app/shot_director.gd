@@ -1,9 +1,12 @@
 class_name ShotDirector
 extends Node
-## Entwicklungswerkzeug (Gegenstück zu window.__sd.shot): rendert eine Szene deterministisch in eine PNG-Datei.
-## `godot --path . --rendering-driver opengl3 -- --shot=game --mission=1 --tick=600 --out=/tmp/s.png`
-## Läuft die Sim mit KI für beide Seiten (wie das JS-Gegenstück tools/bake/js_world_shot.mjs) bis zum Tick und
-## zeichnet das Spielfeld (496×360) um die Basis des Spielers.
+## Entwicklungswerkzeug (Gegenstück zu window.__sd.shot): rendert deterministisch in eine PNG-Datei.
+## `--shot=game --mission=1 --tick=600 --out=/tmp/s.png`: Die Sim läuft mit KI für beide Seiten (wie das JS-Gegenstück
+## tools/bake/js_world_shot.mjs) bis zum Tick; gezeichnet wird nur das Spielfeld (496×360) um die Basis des Spielers.
+## `--shot=scene --scene=<name> [--mission=N] [--time=Sekunden] [--steps=ff:840,deploy,build:power,ff:240] --out=…`:
+## Eine komplette Oberflächenszene (640×360), `--time` Sekunden in 1/60-Schritten vorgerückt. Schritte (nur Spiel):
+## `ff:N` Ticks vorspulen, `deploy` MBF entfalten, `build:<item>` Bau einreihen, `select:<typ>` eigene Einheiten dieses Typs wählen.
+## Aufruf: `godot --path . --rendering-driver opengl3 -- --shot=…`
 
 var _args: Dictionary
 
@@ -18,6 +21,8 @@ func _ready() -> void:
 			await _shot_game()
 		"planet":
 			await _shot_planet()
+		"scene":
+			await _shot_scene()
 		_:
 			printerr("Unbekannte Shot-Szene: %s" % _args.get("shot", ""))
 	get_tree().quit()
@@ -85,3 +90,49 @@ func _shot_planet() -> void:
 				near += 1
 	print("Planet %s: %d/%d exakt, %d nahe (%.2f %% exakt)" % [biome, same, total, near, 100.0 * same / maxf(1.0, total)])
 	img.save_png(String(_args.get("out", "/tmp/planet_%s.png" % biome)))
+
+
+## Komplette Oberflächenszene als Bild (siehe Kopfkommentar).
+func _shot_scene() -> void:
+	App.set_process(false)
+	var scene_name := StringName(String(_args.get("scene", SceneNames.TITLE)))
+	App.start(scene_name, App.scene_params(_args, scene_name))
+	var scene := App.scenes.current
+	if scene == null:
+		printerr("Szene nicht startbar: %s" % scene_name)
+		return
+	if scene is GameScene:
+		_run_game_steps((scene as GameScene).model, String(_args.get("steps", "")))
+	var frames := int(float(_args.get("time", 1.0)) * 60.0)
+	for i in frames:
+		App.scenes.update(1.0 / 60.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var out := String(_args.get("out", "/tmp/scene_%s.png" % scene_name))
+	get_viewport().get_texture().get_image().save_png(out)
+	print("Shot gespeichert: %s" % out)
+
+
+## Spielschritte aus `--steps` auf das Modell anwenden.
+func _run_game_steps(model: GameScreenModel, steps: String) -> void:
+	for step in steps.split(",", false):
+		var parts := step.split(":")
+		match parts[0]:
+			"ff":
+				model.fast_forward(int(parts[1]))
+			"deploy":
+				for u in model.world.units:
+					if u.type == "mcv" and u.owner == GameScreenModel.PLAYER:
+						model.session.issue({ "type": Protocol.Command.DEPLOY, "id": u.id })
+						break
+			"build":
+				model.session.issue({ "type": Protocol.Command.BUILD, "item": parts[1] })
+			"select":
+				var ids: Array[int] = []
+				for u in model.world.units:
+					if u.type == parts[1] and u.owner == GameScreenModel.PLAYER:
+						ids.append(u.id)
+				model.selection.set_ids(ids)
+			_:
+				printerr("Unbekannter Schritt: %s" % step)

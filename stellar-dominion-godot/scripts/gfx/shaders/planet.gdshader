@@ -152,5 +152,6 @@ vec4 shade(vec2 uv) {
 }
 
 void fragment() {
-	COLOR = shade(UV);
+	// COLOR trägt hier die Farbe des Knotens (modulate) mal der weißen Textur: damit lässt sich der Planet abdunkeln/ausblenden.
+	COLOR = shade(UV) * COLOR;
 }

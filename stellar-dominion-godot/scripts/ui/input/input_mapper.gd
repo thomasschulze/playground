@@ -61,6 +61,8 @@ const KEY_CODES := {
 	KEY_SPACE: "Space",
 	KEY_ESCAPE: "Escape",
 	KEY_TAB: "Tab",
+	KEY_ENTER: "Enter",
+	KEY_KP_ENTER: "NumpadEnter",
 	KEY_BACKSPACE: "Backspace",
 }
 
@@ -72,8 +74,11 @@ var controller: GameController
 var pre_handler: Callable
 ## Zeitquelle in Sekunden (für Doppelklick); in Tests ersetzbar.
 var clock: Callable = _default_clock
-## Alles ignorieren (Pausenmenü offen, Missionsende).
+## Alles ignorieren (Missionsende).
 var blocked: bool = false
+## Szenenweite Tasten (Menü, Pause, Tempo, Hilfe) als `scene_key` melden. Menüs schalten das ab, damit Buchstaben
+## in Textfeldern ankommen.
+var scene_keys_enabled: bool = true
 ## Spiel pausiert: nur szenenweite Tasten wirken.
 var paused: bool = false
 var position_scale: Vector2 = Vector2.ONE
@@ -177,7 +182,7 @@ func _sync_shift(shift_pressed: bool) -> void:
 func _emit(ev: Dictionary) -> bool:
 	if blocked:
 		return false
-	if ev["kind"] == "keydown" and _scene_key(ev):
+	if ev["kind"] == "keydown" and scene_keys_enabled and _scene_key(ev):
 		return true
 	if paused:
 		return false

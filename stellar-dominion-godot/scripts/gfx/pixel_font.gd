@@ -10,6 +10,7 @@ var cell_h := 7
 var space_advance := 3
 var _glyphs: Dictionary = {}
 var _atlas: Texture2D
+var _atlas_image: Image
 
 
 func _init() -> void:
@@ -77,6 +78,27 @@ func _draw_line(canvas: CanvasItem, line: String, x: float, y: float, color: Col
 		var gw := int(g[1])
 		canvas.draw_texture_rect_region(_atlas, Rect2(cx, cy, gw * scale, cell_h * scale), Rect2(float(g[0]), 0.0, gw, cell_h), color)
 		cx += float((gw + 1) * scale)
+
+
+## Schwarz-Weiß-Maske des Textes (Glyphenpixel als weiße, deckende Pixel) in einem `width` × `height` großen Bild; die
+## linke obere Ecke des Textes liegt bei `offset`. Grundlage des Pixel-Logos.
+func render_mask(text: String, width: int, height: int, offset: Vector2i = Vector2i.ZERO) -> Image:
+	var mask := Image.create(width, height, false, Image.FORMAT_RGBA8)
+	if _atlas_image == null:
+		_atlas_image = _atlas.get_image()
+		if _atlas_image.is_compressed():
+			_atlas_image.decompress()
+		_atlas_image.convert(Image.FORMAT_RGBA8)
+	var cx := offset.x
+	for ch in text:
+		if ch == " ":
+			cx += space_advance
+			continue
+		var g := _glyph(ch)
+		var gw := int(g[1])
+		mask.blit_rect(_atlas_image, Rect2i(int(g[0]), 0, gw, cell_h), Vector2i(cx, offset.y))
+		cx += gw + 1
+	return mask
 
 
 ## Einfacher Zeilenumbruch auf `max_width` Pixel; respektiert `\n`.

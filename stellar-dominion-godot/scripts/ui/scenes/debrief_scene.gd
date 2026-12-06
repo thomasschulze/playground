@@ -1,0 +1,110 @@
+class_name DebriefScene
+extends MenuScene
+## Nachbesprechung nach einer Mission (Sieg oder Niederlage) mit Statistik und Bewertung (JS: `DebriefScene`).
+## Parameter: siehe `SceneNames` (`missionId`, `won`, `stats`, `rating`, `time`, `reason`).
+
+const COUNT_UP_TIME := 1.6
+
+var result: Dictionary
+var mission: Dictionary
+var is_final: bool
+
+var _planet: PlanetSprite
+
+
+func _init(scene_services: Services, params: Dictionary) -> void:
+	var won := bool(params["won"])
+	super._init(scene_services, 41 if won else 43, 2.0)
+	result = params
+	mission = services.mission(int(params["missionId"]))
+	var last: Dictionary = services.missions[services.missions.size() - 1]
+	is_final = won and int(mission["id"]) == int(last["id"])
+	_planet = add_planet(String(mission["biome"]), 110, { "seed": int(mission["id"]) * 13 })
+	place_planet(_planet, Vector2(54, 70), 0.0)
+	var scenes := services.scenes
+	if won:
+		add_button(Rect2i(482, 330, 150, 22), "Epilog" if is_final else "Zur Galaxiekarte",
+				func() -> void: scenes.go(SceneNames.ENDING if is_final else SceneNames.GALAXY))
+	else:
+		var id := int(mission["id"])
+		add_button(Rect2i(482, 330, 150, 22), "Erneut versuchen", func() -> void: scenes.go(SceneNames.BRIEFING, { "missionId": id }))
+		add_button(Rect2i(8, 334, 120, 18), "Galaxiekarte", func() -> void: scenes.go(SceneNames.GALAXY))
+	ui.focus = ui.widgets[0]
+
+
+func enter() -> void:
+	services.audio.play_music("victory" if bool(result["won"]) else "defeat")
+
+
+func update(dt: float) -> void:
+	super.update(dt)
+	place_planet(_planet, Vector2(54, 70), time * 0.06)
+
+
+func _paint_foreground(canvas: CanvasItem) -> void:
+	var painter := services.painter
+	var font := services.font
+	var won := bool(result["won"])
+	var stats: Dictionary = result["stats"]
+	var rating := int(result["rating"])
+	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", 320, 18, UiPainter.col("amber") if won else UiPainter.col("red"), "center", Frames.SHADOW, 3)
+	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], 320, 50, UiPainter.col("cyan"), "center")
+	if won:
+		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], 112, 200, Color("#a2cdfb"), "center")
+	else:
+		font.draw(canvas, "Ihre Streitkräfte wurden vernichtet.", 112, 200, UiPainter.col("red"), "center")
+	var r := Frames.draw_window(canvas, painter, 232, 70, 380, 236, "EINSATZBERICHT")
+	var k := minf(1.0, time / COUNT_UP_TIME)
+	var rows: Array[Array] = [
+		["Einsatzdauer", Frames.format_time(float(result["time"]))],
+		["Einheiten produziert", int(stats["unitsBuilt"])],
+		["Einheiten verloren", int(stats["unitsLost"])],
+		["Feindeinheiten vernichtet", int(stats["unitsKilled"])],
+		["Gebäude errichtet", int(stats["buildingsBuilt"])],
+		["Gebäude verloren", int(stats["buildingsLost"])],
+		["Feindgebäude zerstört", int(stats["buildingsKilled"])],
+		["Xenit geerntet", "%s CR" % Frames.format_number(float(stats["harvested"]) * k)],
+	]
+	for i in rows.size():
+		var y := r.position.y + 4 + i * 16
+		font.draw(canvas, String(rows[i][0]), r.position.x + 4, y, UiPainter.col("text"))
+		var value: Variant = rows[i][1]
+		var shown := str(GfxMath.js_round(float(value) * k)) if typeof(value) == TYPE_INT else String(value)
+		font.draw(canvas, shown, r.position.x + r.size.x - 4, y, UiPainter.col("amber"), "right")
+		canvas.draw_rect(Rect2(r.position.x, y + 12, r.size.x, 1), Color("#1b2129"))
+	var ry := r.position.y + 4 + rows.size() * 16 + 10
+	font.draw(canvas, "BEWERTUNG", r.position.x + 4, ry + 4, UiPainter.col("grey"))
+	for i in 3:
+		_draw_star(canvas, r.position.x + 90 + i * 22, ry, i < rating and time > COUNT_UP_TIME + i * 0.3)
+	font.draw(canvas, MissionRating.rank_title(rating).to_upper(), r.position.x + r.size.x - 4, ry + 4,
+			UiPainter.col("green") if won else UiPainter.col("red"), "right")
+	if won and not is_final:
+		var next := services.mission(int(mission["id"]) + 1)
+		if not next.is_empty():
+			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.progress.code_for(int(next["id"]))], 320, 316, UiPainter.col("cyanDim"), "center")
+	ui.draw(canvas, painter)
+
+
+## Pixelstern (14 × 11).
+func _draw_star(canvas: CanvasItem, x: float, y: float, lit: bool) -> void:
+	var color := Color("#f2dc4a") if lit else Color("#2c313b")
+	var edge := Color("#968018") if lit else Color("#161920")
+	var rows: Array[Array] = [[6, 2], [6, 2], [5, 4], [0, 14], [1, 12], [2, 10], [3, 8], [2, 10], [1, 12], [1, 4], [0, 3]]
+	for i in rows.size():
+		if i == 9:
+			canvas.draw_rect(Rect2(x + 1, y + i, 4, 1), color)
+			canvas.draw_rect(Rect2(x + 9, y + i, 4, 1), color)
+		elif i == 10:
+			canvas.draw_rect(Rect2(x, y + i, 3, 1), color)
+			canvas.draw_rect(Rect2(x + 11, y + i, 3, 1), color)
+		else:
+			canvas.draw_rect(Rect2(x + rows[i][0], y + i, rows[i][1], 1), edge if i == 3 else color)
+
+
+func on_event(ev: Dictionary) -> bool:
+	if ui.handle(ev):
+		return true
+	if String(ev.get("kind", "")) == "pointerdown" and time < COUNT_UP_TIME:
+		time = COUNT_UP_TIME + 1.0
+		return true
+	return false
