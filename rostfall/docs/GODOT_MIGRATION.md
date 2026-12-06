@@ -484,7 +484,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 | 5 Welt-Darstellung | **fertig** (2026-12-06) | `scripts/presentation/`: `main.gd`/`main.tscn` (Kompositionswurzel), `input_controller.gd`, `debug_hud.gd`, `overlay_state.gd`, `signal_scope.gd`; `world/`: `world_view`, `world_events`, `terrain_baker`, `art_atlas`, `entity_layer`, `actor_view`, `ghost_view`, `prop_view`, `ground_layer`, `overlay_layer`, `fx_layer`, `glow_layer`, `world_ui_layer`, `lighting_layer`, `fog_layer`, `weather_layer`, `camera_rig`, `effects`, `particles`; Shader in `assets/shaders/`; Werkzeug `tools/shot.gd`. **Screenshots** aller vier Biome gegen JS: mittlere Helligkeit ≤ 2 % Abweichung, mittlere Pixelabweichung 1,4–4,7 von 255 (`docs/screenshots/phase5/cmp_*.png`, links JS, rechts Godot). **Bake** (bester von zwei Läufen): Lager ≈ 95–130 ms, Ruinen 0 ≈ 170–210 ms, Fabrik/Kern ≈ 55–65 ms (< 300 ms). **Sprite-Lesbarkeit** auf allen vier Böden per Aufstellung (`lineup_*.png`), **Gefahrenfelder** sichtbar (`danger_ruinen0.png`, Test `test_danger_fields_always_visible`). **Bot** spielt 300 Züge Lager → Ruinen 0 im echten Szenenbaum ohne Log-Fehler. Tests: **47/47 grün** (neu: `test_presentation` mit 9 Tests). Siehe Phase-5-Notizen. |
 | 6 UI/Speichern/Audio | **fertig** (2026-12-06) | `scripts/presentation/ui/`: `ui_style`, `item_text` (BBCode-Ersatz für `format.js`), `hover_text` (Tooltip mit **Trefferchance** und Angriffswarnung), `tooltip_layer`, `game_window`, `window_manager` (genau ein Fenster), `ui_director` (Fensterrouting, Spielstart, Respawn, Sieg); `ui/hud/{hud,hotbar,minimap,stat_bar}`; `ui/windows/{inventory,character,quests,npc_dialog,title,menu,game_over,victory}_window`. `persistence/store.gd` (Spielstand-Datei atomar, Export-/Import-Code, Optionen; Autosave bei `autosave`/`save`, beim Fensterschließen). `audio/{audio_buses,audio_director,music_director}.gd` (gebackene WAVs, Busse Master/SFX/Music). `main.gd` verdrahtet alles explizit; `debug_hud.gd` entfällt. `SaveCodec.parse_json`, stille Fehlerpfade. **Screenshots** `docs/screenshots/phase6/` (`hud_lager`, `hud_ruinen`, `title`, `inventory`, `character`, `merchant_schorsch`, `merchant_brandt`, `menu`); `tools/shot.gd --window=title\|inventory\|character\|quests\|menu\|dialog:<npc>`. Tests: **58/58 grün** (neu: `test_presentation_ui` mit 12 Tests: Titel → Klassenwahl → Lager → Dialog Brandt → Quest annehmen → Ruinen → Speichern/Laden, Fenstertasten/Esc/Eingabemodi, Game Over, Store/Export-Code/Optionen, Autosave-Ereignisse, HUD, Tooltip-Trefferchance, Audio-Ereigniszuordnung, gebackene Audiodateien, Demo-Spiel überschreibt keinen Spielstand). `npm test` (JS) grün. Siehe Phase-6-Notizen. |
 | 7 Held/Feinschliff | **fertig** (2026-12-06) | `scripts/presentation/art/`: `pixel_color`, `pixel_mask`, `pixel_buffer`, `actor_sprite`, `glow_blur` (Port von `pixel.js`/`Sprite`) und `hero_art` (`humanoid`, Kopfbedeckungen, Feinarbeit, 17 Waffen, Nebenhand, `hero_spec`, `hero_key`), `hero_sprites` (Cache über 12 Aussehen); `ArtAtlas.actor_art(actor)` liefert den Helden mit aktueller Ausrüstung, `ActorView`/HUD benutzen es. **Golden-Bildvergleich:** 12 Kombinationen × 5 Posen stimmen mit der JS-Version überein (größte Kanalabweichung **1**, Toleranz ±2), dazu reproduziert der Generator die 5 gebackenen Mensch-NPCs (Test `test_npc_humans_match_baked_atlas`). Held-Frames (5 Posen) ≈ 140–190 ms pro Ausrüstungswechsel, danach gecacht. **Licht:** Umgebungsfarben von Ruinen/Fabrik/Kern angehoben (Messung `tools/light_stats.py`, Screenshots `docs/screenshots/phase7/light_*_vorher_nachher.png`). **Option „Weniger Effekte“** wirkt (kein Bloom, kein Regen, kein Wackeln, keine Blitze, halb so viele Partikel) und ist im Menü wieder sichtbar. Tests: **67/67 grün** (neu: `test_hero_art` mit 7 Tests, 2 Tests in `test_presentation_ui`). `npm test` (JS) grün. Siehe Phase-7-Notizen. |
-| 8 Export/Umstellung | offen | |
+| 8 Export/Umstellung | **in Arbeit** (2026-12-06) | **Teil 1 fertig:** `godot/export_presets.cfg` (Linux, Windows, Web ohne Threads), `godot/tools/export_web.sh` (aus CHRONOS-7, gzip+Base64-Shim). Exporte laufen: Linux 72 MB, Windows 99 MB, Web 14 MB (größte Einzeldatei 11,8 MB < 32 MiB). Web-Build per Playwright geprüft (Titel, Klassenwahl, Neues Spiel, Bewegung, Inventar; keine Konsolenfehler), Linux-Build startet unter xvfb. **Fund:** Im Web fehlen Systemschriften – 12 Symbolzeichen (✕ ▲ ▼ ▪ ⚠ ⚔ ◐ ◓ ▣ ▾ ○ ◇) erschienen als Hex-Kästchen. Behoben mit `assets/fonts/SymbolsSubset.ttf` (DejaVu-Ausschnitt, 16 KB) als Fallback in `assets/fonts/ui_font.tres` (Theme, `UiStyle.FONT`, `WorldUiLayer.FONT`); das Auto-Erkunden-Zeichen ⌖ (nicht in DejaVu) ist jetzt ◎. **Teil 2 (8b):** Paritäts-Checkliste §10 abgehakt (neuer `tests/test_parity.gd`, 12 Tests). Tests **79/79 grün**, `npm test` grün. **Offen (8c):** JS löschen, Projektwurzel hochziehen, CLAUDE.md neu, neues Artifact, altes löschen. |
 
 ### Phase-1-Notizen (Formate, Abweichungen)
 
@@ -622,20 +622,23 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 
 ## 10. Paritäts-Checkliste (vor der Umstellung)
 
-- [ ] 3 Klassen mit je 6 Fertigkeiten (Stufe 1–10), Zielauswahl `self/enemy/tile/line`, AoE-Vorschau
-- [ ] 3 Dungeons, 8 Ebenen, Lager. Treppen, Rückkehr setzt Dungeons zurück.
-- [ ] 12 Gegnertypen, 3 Bosse mit Mechaniken, Beschwörung, Barks, Rudel- und Alarmverhalten
-- [ ] Angekündigte Angriffe und Gefahrenfelder, Trefferchance im Tooltip
-- [ ] Statuseffekte (Blutung, Gift, Brennen, Virus, Betäubung, Verlangsamung, Buffs) mit Icons
-- [ ] Loot: Seltenheiten, Affixe, Relikt-Namen, Gold, Truhen, zerschlagbare Props
-- [ ] Inventar (32), Ausrüstung (7 Slots), Vergleich, Werfen, Schnellheilung, Fallenlassen
-- [ ] NPCs: Quests (6), Händler (Kauf/Verkauf), Schmied (+1 bis +5), Heiler, Gasthaus/Rast
-- [ ] Schwierigkeitsgrade, Respawn mit Goldverlust, Game Over, Sieg mit Statistik
-- [ ] Auto-Erkunden, Reisen per Klick, Abbruch beim Sichten von Gegnern, Warten
-- [ ] Speichern, Laden, Autosave, Export/Import-Code, Optionen
-- [ ] Licht je Biom, Regen und Blitz, Partikel, Floats, Bildschirmwackeln, Hurt-Flash, Minimap
-- [ ] SFX für alle Ereignisse, generative Musik je Biom
-- [ ] Tastenbelegung vollständig (WASD, 1–6, F, X, Leertaste, I/K/J, Esc), Maussteuerung
+Abgehakt am 2026-12-06. „Beleg“ nennt den Test bzw. das Werkzeug, das den Punkt prüft (`tests/test_parity.gd` zählt die Daten nach und
+probiert die Dienste durch; die übrigen Tests sind Ports bzw. Golden-Vergleiche aus den Phasen 2–7).
+
+- [x] 3 Klassen mit je 6 Fertigkeiten (Stufe 1–10), Zielauswahl `self/enemy/tile/line`, AoE-Vorschau – Beleg: `test_parity` (Daten, Zielmodus mit Flächenradius), `test_smoke` (alle Fertigkeiten im Zufallslauf)
+- [x] 3 Dungeons, 8 Ebenen, Lager. Treppen, Rückkehr setzt Dungeons zurück. – Beleg: `test_parity`, `test_golden_levels` (alle Ebenen bitgleich zu JS), `test_smoke`
+- [x] 12 Gegnertypen, 3 Bosse mit Mechaniken, Beschwörung, Barks, Rudel- und Alarmverhalten – Beleg: `test_parity` (Zählung + KI-Typen), `test_golden_playthrough` (Kampfskript bitgleich), Bot
+- [x] Angekündigte Angriffe und Gefahrenfelder, Trefferchance im Tooltip – Beleg: `test_danger_fields_always_visible`, `test_hover_text_shows_hit_chance_and_danger`
+- [x] Statuseffekte (Blutung, Gift, Brennen, Virus, Betäubung, Verlangsamung, Buffs) mit Icons – Beleg: `test_parity` (10 Effekte, Icons für Status und Fertigkeiten), `test_atlas_covers_all_content`
+- [x] Loot: Seltenheiten, Affixe, Relikt-Namen, Gold, Truhen, zerschlagbare Props – Beleg: `test_parity` (5 Seltenheiten, Relikte), Golden-Playthrough (Loot-Rolle), `test_smoke`
+- [x] Inventar (32), Ausrüstung (7 Slots), Vergleich, Werfen, Schnellheilung, Fallenlassen – Beleg: `test_parity`, UI-Tests (Inventarfenster, Vergleich im Tooltip)
+- [x] NPCs: Quests (6), Händler (Kauf/Verkauf), Schmied (+1 bis +5), Heiler, Gasthaus/Rast – Beleg: `test_parity` (Kauf, Verkauf, genau +5, Heilen, Rast, Quest annehmen), UI-Tests (Dialoge)
+- [x] Schwierigkeitsgrade, Respawn mit Goldverlust, Game Over, Sieg mit Statistik – Beleg: `test_parity` (alle drei Grade: Game Over, Respawn, Goldverlust, Sieg durch MAMA)
+- [x] Auto-Erkunden, Reisen per Klick, Abbruch beim Sichten von Gegnern, Warten – Beleg: `test_parity`, `test_bot_plays_lager_to_ruinen_in_scene`, Bot (Godot und JS liefern für Brecher/Seed 7 dasselbe Ergebnis: Zug 2997, Stufe 4, 65 Kills)
+- [x] Speichern, Laden, Autosave, Export/Import-Code, Optionen – Beleg: `test_saveload` (inkl. JS-Codes), `test_presentation_ui` (Store, Optionen, Demo überschreibt nichts)
+- [x] Licht je Biom, Regen und Blitz, Partikel, Floats, Bildschirmwackeln, Hurt-Flash, Minimap – Beleg: Screenshots `docs/screenshots/phase5`–`phase7`, `test_events_create_effects`, `test_reduced_effects_option_takes_effect`
+- [x] SFX für alle Ereignisse, generative Musik je Biom – Beleg: `test_presentation_ui` (alle SFX vorhanden, Audio-Director), `test_parity` (Pads/Arps für 4 Biome)
+- [x] Tastenbelegung vollständig (WASD, 1–6, F, X, Leertaste, I/K/J, Esc), Maussteuerung – Beleg: `test_parity` (alle Eingabeaktionen), `test_presentation_ui` (Tasten, Klicks)
 
 ---
 

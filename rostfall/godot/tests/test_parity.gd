@@ -218,3 +218,27 @@ func test_audio_assets_cover_all_biomes() -> void:
 		for i in 5:
 			check(ResourceLoader.exists("res://assets/generated/audio/music/pad_%s_%d.wav" % [biome, i]), "Pad %s %d" % [biome, i])
 			check(ResourceLoader.exists("res://assets/generated/audio/music/arp_%s_%d.wav" % [biome, i]), "Arp %s %d" % [biome, i])
+
+
+## Zielmodus: Fertigkeit mit Zielfeld zeigt die gültigen Felder und hat einen Flächenradius für die Vorschau; Esc bricht ab.
+func test_targeting_mode_shows_valid_tiles_and_aoe_radius() -> void:
+	var main: Node = (load("res://scripts/presentation/main.tscn") as PackedScene).instantiate()
+	main.start_args = {"class": "spaeher", "seed": "42", "save_path": "user://test_parity_save.json", "options_path": "user://test_parity_options.json"}
+	tree.root.add_child(main)
+	var g: Game = main.game
+	g.player.level = 10
+	g.enter_level("ruinen:0", "stairs", "lager")
+	var state: OverlayState = main.overlay_state
+	main.input.begin_skill("sperrfeuer")
+	check(main.input.is_targeting(), "Zielmodus aktiv")
+	check(state.valid.size() > 0, "Gültige Zielfelder werden markiert (%d)" % state.valid.size())
+	var area := GridOps.area_tiles(g.player.x, g.player.y, int(SkillTable.SKILLS["sperrfeuer"]["aoe"]))
+	check_equal(area.size(), 9, "3×3-Fläche für Sperrfeuer")
+	main.input.cancel_targeting()
+	check(not main.input.is_targeting(), "Abbrechen beendet den Zielmodus")
+	main.queue_free()
+	tree.root.remove_child(main)
+	main.free()
+	for p in ["user://test_parity_save.json", "user://test_parity_options.json"]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
