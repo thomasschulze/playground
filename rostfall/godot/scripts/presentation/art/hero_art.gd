@@ -3,6 +3,8 @@ extends RefCounted
 ## Prozeduraler Humanoid (humanoid/humanDetail/drawWeapon/drawOffhand/heroSpec in src/render/art/actors.js): zeichnet Helden mit sichtbarer
 ## Ausrüstung, außerdem die menschlichen NPCs. Ausgabe sind Bilder (Farbe + Leuchtebene) je Pose; gecacht wird über `hero_key`.
 ## Reine Bildberechnung, keine Nodes. Die Zahlen sind 1:1 aus JS übernommen und per Golden-Bild (tests/golden/hero) geprüft.
+## `NPC_LOOK` ist nur das Prüfmuster dafür: Die Mensch-NPCs im Spiel kommen weiter aus dem gebackenen Atlas, der Generator muss sie aber
+## reproduzieren können (Test `test_npc_humans_match_baked_atlas`).
 
 const POSES := {
 	"idle0": {"bob": 0}, "idle1": {"bob": 1}, "walk0": {"bob": 0, "step": -1}, "walk1": {"bob": 1, "step": 1}, "attack": {"bob": 0, "lunge": 3},
@@ -75,9 +77,9 @@ static func hero_spec(look: Dictionary, equipment: Dictionary) -> Dictionary:
 	return s
 
 
-## Cache-Schlüssel: Aussehen plus die Icons der fünf sichtbaren Ausrüstungsslots.
+## Cache-Schlüssel: Aussehen (Stil und Farben) plus die Icons der fünf sichtbaren Ausrüstungsslots.
 static func hero_key(look: Dictionary, equipment: Dictionary) -> String:
-	var parts: Array[String] = [String(look["style"])]
+	var parts: Array[String] = [String(look["style"]), String(look["skin"]), String(look["hair"]), String(look["cloth"]), String(look["trim"])]
 	for slot in EQUIP_SLOTS:
 		var it: Variant = equipment.get(slot)
 		parts.append(String(it.get("icon", "-")) if it != null else "-")
@@ -92,23 +94,21 @@ static func build_frames(spec: Dictionary) -> Dictionary:
 	var glow := {}
 	for pose_name: String in POSES:
 		var sp := humanoid(spec, POSES[pose_name])
-		frames[pose_name] = sp.b.to_image()
-		glow[pose_name] = glow_image(sp.g)
+		frames[pose_name] = sp.color.to_image()
+		glow[pose_name] = GlowBlur.compose(sp.glow_layer)
 	return {"frames": frames, "glow": glow}
 
-
-## Weichgezeichnete Leuchtebene (glowCanvas in JS: Blur 3 px und 1 px mit 0,9 Deckkraft, darüber das scharfe Bild).
-static func glow_image(g: PixelBuffer) -> Image:
-	return GlowBlur.compose(g)
 
 
 # ------------------------------------------------------------------------------------------- Humanoid
 
 static func humanoid(spec: Dictionary, pose: Dictionary = {}) -> ActorSprite:
+	for key: String in spec:
+		assert(DEFAULTS.has(key), "HeroArt.humanoid: unbekannter Spezifikationsschlüssel „%s“" % key)
 	var o := DEFAULTS.duplicate(true)
 	o.merge(spec, true)
 	var sp := ActorSprite.new(SIZE, SIZE)
-	var b := sp.b
+	var b := sp.color
 	var bob: int = pose.get("bob", 0)
 	var step: int = pose.get("step", 0)
 	var lunge: int = pose.get("lunge", 0)
@@ -136,12 +136,12 @@ static func humanoid(spec: Dictionary, pose: Dictionary = {}) -> ActorSprite:
 	var t_adj := 1 if int(o["build"]) > 1 else 0
 	var long_coat := 8 if o["coat"] else 0
 	var torso := PixelMask.poly(w, SIZE, [[11 - t_adj, 13 + bob], [21 + t_adj, 13 + bob], [20 + t_adj, 22 + bob + long_coat], [12 - t_adj, 22 + bob + long_coat]])
-	b.shade(torso, cloth, 3)
+	b.shade_mask(torso, cloth, 3)
 	if o["apron"] != null:
 		b.shade_rect(13, 15 + bob, 6, 8, _rp(o["apron"]), 2)
 	# Gürtel / Besatz
 	b.hline(12 - t_adj, 21 + bob, 8 + 2 * t_adj, trim[1])
-	b.set_pixel(16, 21 + bob, trim[3])
+	b.plot(16, 21 + bob, trim[3])
 	# Schulterplatten
 	if o["plates"] != null:
 		var plates := _rp(o["plates"])
@@ -160,7 +160,7 @@ static func humanoid(spec: Dictionary, pose: Dictionary = {}) -> ActorSprite:
 	b.shade_rect(rx, ry + 7, 3, 2, skin, 1)
 	# --- Kopf
 	var hy := 8 + bob
-	b.shade(PixelMask.ellipse(w, SIZE, 16, hy, 3.8, 4.3), skin, 3)
+	b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy, 3.8, 4.3), skin, 3)
 	b.rect(15, 12 + bob, 2, 2, skin[1])
 	# Gesichtsdetails
 	var eyes: String = o["eyes"]
@@ -175,33 +175,33 @@ static func humanoid(spec: Dictionary, pose: Dictionary = {}) -> ActorSprite:
 		sp.glow(14, hy, "#7fff6a")
 		sp.glow(18, hy, "#7fff6a")
 	else:
-		b.set_pixel(14, hy, "#1a1418")
-		b.set_pixel(18, hy, "#1a1418")
-		b.set_pixel(14, hy - 1, skin[0], 150)
-		b.set_pixel(18, hy - 1, skin[0], 150)
-		b.set_pixel(16, hy + 2, skin[0], 200)
+		b.plot(14, hy, "#1a1418")
+		b.plot(18, hy, "#1a1418")
+		b.plot(14, hy - 1, skin[0], 150)
+		b.plot(18, hy - 1, skin[0], 150)
+		b.plot(16, hy + 2, skin[0], 200)
 	if o["mask"] != null:
 		var mk := _rp(o["mask"])
 		b.shade_rect(13, hy + 1, 7, 4, mk, 1)
 		b.hline(13, hy + 1, 7, mk[0])
-		b.set_pixel(14, hy, "#1a1418")
-		b.set_pixel(18, hy, "#1a1418")
+		b.plot(14, hy, "#1a1418")
+		b.plot(18, hy, "#1a1418")
 	# Haare
 	if not o["bald"]:
 		var hs: String = o["hairStyle"]
 		var cut := PixelMask.rect(w, SIZE, 0, hy + 1, 32, 20)
 		if hs == "short":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 4.2, 3.2).subtract(cut), hair, 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 4.2, 3.2).subtract(cut), hair, 2)
 		elif hs == "long":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 4.4, 3.4).subtract(cut), hair, 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 4.4, 3.4).subtract(cut), hair, 2)
 			b.shade_rect(12, hy, 2, 7, hair, 1)
 			b.shade_rect(19, hy, 2, 7, hair, 1)
 		elif hs == "mohawk":
 			b.shade_rect(15, hy - 6, 3, 5, hair, 1)
 		elif hs == "hood":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 0.5, 5, 5).subtract(PixelMask.ellipse(w, SIZE, 16, hy + 2, 3, 3.2)), cloth, 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 0.5, 5, 5).subtract(PixelMask.ellipse(w, SIZE, 16, hy + 2, 3, 3.2)), cloth, 2)
 		elif hs == "cap":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.3, 2.8).subtract(cut), hair, 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.3, 2.8).subtract(cut), hair, 2)
 	_head_gear(sp, o, hy)
 	_human_detail(sp, o, skin, cloth, pants, boots, trim, hair, {"bob": bob, "ly_l": ly_l, "ly_r": ly_r, "lx_l": lx_l, "lx_r": lx_r, "hy": hy, "t_adj": t_adj, "rx": rx, "ry": ry})
 	# --- Waffe / Nebenhand
@@ -212,7 +212,7 @@ static func humanoid(spec: Dictionary, pose: Dictionary = {}) -> ActorSprite:
 
 ## Kopfbedeckung (o.head).
 static func _head_gear(sp: ActorSprite, o: Dictionary, hy: int) -> void:
-	var b := sp.b
+	var b := sp.color
 	var w := SIZE
 	var hg: Variant = o["head"]
 	if hg == null:
@@ -220,20 +220,20 @@ static func _head_gear(sp: ActorSprite, o: Dictionary, hy: int) -> void:
 	var cut1 := PixelMask.rect(w, SIZE, 0, hy + 1, 32, 20)
 	match String(hg):
 		"cap":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.6, 3).subtract(cut1), _rp("#8a3a30"), 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.6, 3).subtract(cut1), _rp("#8a3a30"), 2)
 			b.rect(16, hy, 6, 1, "#6a2a22")
 			b.rect(17, hy + 1, 5, 1, "#4a1a16")
 		"hardhat":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 5, 3.6).subtract(cut1), _rp("#e8c030"), 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 1.5, 5, 3.6).subtract(cut1), _rp("#e8c030"), 2)
 			b.hline(11, hy + 1, 11, "#b8901a")
 			b.vline(16, hy - 5, 3, "#fff0a0")
 		"moto":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 0.5, 5, 4.6), _rp("#4a5060"), 3)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 0.5, 5, 4.6), _rp("#4a5060"), 3)
 			b.rect(12, hy, 9, 3, "#0a0e16")
 			b.hline(12, hy, 9, "#6a7a90")
-			b.set_pixel(13, hy + 1, "#9fc8ff", 160)
+			b.plot(13, hy + 1, "#9fc8ff", 160)
 		"combat":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 1, 5, 4.2).subtract(PixelMask.rect(w, SIZE, 0, hy + 2, 32, 20)), _rp("#4a5a40"), 3)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 1, 5, 4.2).subtract(PixelMask.rect(w, SIZE, 0, hy + 2, 32, 20)), _rp("#4a5a40"), 3)
 			b.hline(11, hy + 2, 11, "#2a3226")
 		"goggles":
 			b.rect(12, hy - 1, 9, 3, "#10161e")
@@ -248,7 +248,7 @@ static func _head_gear(sp: ActorSprite, o: Dictionary, hy: int) -> void:
 			sp.glow(14, hy - 1, "#a8ff6a")
 			sp.glow(18, hy - 1, "#a8ff6a")
 		"officer":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 2, 5, 2.8).subtract(PixelMask.rect(w, SIZE, 0, hy, 32, 20)), _rp("#3a4036"), 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 2, 5, 2.8).subtract(PixelMask.rect(w, SIZE, 0, hy, 32, 20)), _rp("#3a4036"), 2)
 			b.hline(11, hy, 11, "#1a1e18")
 			b.rect(15, hy - 3, 3, 1, "#d8b040")
 		"bandana":
@@ -256,13 +256,13 @@ static func _head_gear(sp: ActorSprite, o: Dictionary, hy: int) -> void:
 			b.rect(12, hy - 1, 9, 1, "#701818")
 			b.rect(20, hy - 2, 3, 1, "#a02a2a")
 		"bowler":
-			b.shade(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.2, 3.2).subtract(cut1), _rp("#5a4a3a"), 2)
+			b.shade_mask(PixelMask.ellipse(w, SIZE, 16, hy - 2, 4.2, 3.2).subtract(cut1), _rp("#5a4a3a"), 2)
 			b.hline(10, hy + 1, 13, "#3a2a1c")
 
 
 ## Feinarbeit: Gesicht, Stoffdetails, Hände, Gürtel, Stiefel. Nur Pixel-Akzente, die Silhouette bleibt.
 static func _human_detail(sp: ActorSprite, o: Dictionary, skin: Array[Vector3], cloth: Array[Vector3], pants: Array[Vector3], boots: Array[Vector3], trim: Array[Vector3], hair: Array[Vector3], g: Dictionary) -> void:
-	var b := sp.b
+	var b := sp.color
 	var bob: int = g["bob"]
 	var hy: int = g["hy"]
 	var t_adj: int = g["t_adj"]
@@ -271,46 +271,46 @@ static func _human_detail(sp: ActorSprite, o: Dictionary, skin: Array[Vector3], 
 	var head: Variant = o["head"]
 	var plain: bool = o["eyes"] == "normal" and o["mask"] == null and not (head != null and ["moto", "goggles", "weld", "combat"].has(String(head)))
 	if plain:
-		b.set_pixel(13, hy, "#e8e2d8")
-		b.set_pixel(19, hy, "#e8e2d8")  # Augenweiß
+		b.plot(13, hy, "#e8e2d8")
+		b.plot(19, hy, "#e8e2d8")  # Augenweiß
 		b.hline(13, hy - 1, 2, hair[1], 210)
 		b.hline(18, hy - 1, 2, hair[1], 210)  # Brauen
-		b.set_pixel(16, hy + 1, skin[0], 170)
-		b.set_pixel(16, hy + 2, skin[2], 255)  # Nase
+		b.plot(16, hy + 1, skin[0], 170)
+		b.plot(16, hy + 2, skin[2], 255)  # Nase
 		b.hline(15, hy + 3, 3, "#7a3a34", 190)  # Mund
-		b.set_pixel(11, hy, skin[0])
-		b.set_pixel(21, hy, skin[0])  # Ohren
+		b.plot(11, hy, skin[0])
+		b.plot(21, hy, skin[0])  # Ohren
 	b.hline(14, hy + 5, 4, skin[0], 200)  # Hals im Schatten
 	if not o["bald"] and ["short", "long", "cap"].has(String(o["hairStyle"])) and head == null:
 		b.hline(14, hy - 4, 4, hair[3], 190)
-		b.set_pixel(13, hy - 3, hair[3], 150)
+		b.plot(13, hy - 3, hair[3], 150)
 	# Kragen, Naht, Taschen, Knöpfe
 	b.hline(14, 13 + bob, 4, cloth[3], 200)
-	b.set_pixel(16, 14 + bob, skin[1])
-	b.set_pixel(15, 14 + bob, cloth[2])
-	b.set_pixel(17, 14 + bob, cloth[2])
+	b.plot(16, 14 + bob, skin[1])
+	b.plot(15, 14 + bob, cloth[2])
+	b.plot(17, 14 + bob, cloth[2])
 	b.vline(16, 15 + bob, 6, cloth[0], 130)
 	b.rect(13, 16 + bob, 3, 2, cloth[0], 150)
 	b.hline(13, 16 + bob, 3, cloth[3], 140)
-	b.set_pixel(12, 18 + bob, cloth[0], 150)
-	b.set_pixel(13, 19 + bob, cloth[0], 120)
-	b.set_pixel(19, 17 + bob, cloth[0], 130)
-	b.set_pixel(18, 18 + bob, cloth[0], 120)
+	b.plot(12, 18 + bob, cloth[0], 150)
+	b.plot(13, 19 + bob, cloth[0], 120)
+	b.plot(19, 17 + bob, cloth[0], 130)
+	b.plot(18, 18 + bob, cloth[0], 120)
 	for yy in [16, 18, 20]:
-		b.set_pixel(16, yy + bob, trim[3], 200)
+		b.plot(16, yy + bob, trim[3], 200)
 	b.hline(11, 13 + bob, 3, cloth[3], 160)  # Schulterlicht
 	# Gürtel: Schnalle & Tasche
 	b.rect(15, 21 + bob, 3, 2, trim[3])
-	b.set_pixel(16, 21 + bob, "#fff0b0")
-	b.set_pixel(16, 22 + bob, trim[1])
+	b.plot(16, 21 + bob, "#fff0b0")
+	b.plot(16, 22 + bob, trim[1])
 	b.rect(19 + t_adj, 21 + bob, 2, 2, boots[1])
 	b.hline(19 + t_adj, 21 + bob, 2, boots[3], 180)
 	# Ärmel: Bündchen, Hände mit Fingerschatten
 	b.hline(9 - t_adj, 20 + bob, 3, trim[1], 230)
 	b.hline(rx, ry + 6, 3, trim[1], 230)
-	b.set_pixel(9 - t_adj, 22 + bob, skin[0])
-	b.set_pixel(10 - t_adj, 23 + bob, skin[0], 200)
-	b.set_pixel(rx + 2, ry + 8, skin[0])
+	b.plot(9 - t_adj, 22 + bob, skin[0])
+	b.plot(10 - t_adj, 23 + bob, skin[0], 200)
+	b.plot(rx + 2, ry + 8, skin[0])
 	b.vline(9 - t_adj, 14 + bob, 6, cloth[3], 120)
 	# Hose: Mittelspalt, Kniefalten, Naht
 	b.vline(16, 23 + bob, 4, "#0c0e14", 150)
@@ -325,10 +325,10 @@ static func _human_detail(sp: ActorSprite, o: Dictionary, skin: Array[Vector3], 
 		var lx: int = boot[0]
 		var ly: int = boot[1]
 		b.hline(lx, 29 + ly, int(boot[2]), boots[0])
-		b.set_pixel(lx, 27 + ly, boots[3])
+		b.plot(lx, 27 + ly, boots[3])
 		b.hline(lx + 1, 27 + ly, 4, boots[2], 160)
-		b.set_pixel(lx + 2, 28 + ly, "#c8c0b0", 150)
-		b.set_pixel(lx + 3, 28 + ly, "#c8c0b0", 110)
+		b.plot(lx + 2, 28 + ly, "#c8c0b0", 150)
+		b.plot(lx + 3, 28 + ly, "#c8c0b0", 110)
 
 
 # ------------------------------------------------------------------------------------------- Waffen
@@ -336,7 +336,7 @@ static func _human_detail(sp: ActorSprite, o: Dictionary, skin: Array[Vector3], 
 static func _draw_weapon(sp: ActorSprite, wp: Variant, hx: int, hy: int, lunge: int) -> void:
 	if wp == null:
 		return
-	var b := sp.b
+	var b := sp.color
 	var steel := _steel
 	var lg := lunge * 1.5
 	match String(wp["type"]):
@@ -344,7 +344,7 @@ static func _draw_weapon(sp: ActorSprite, wp: Variant, hx: int, hy: int, lunge: 
 			b.line(hx, hy, hx + 3 + lg, hy - 11, steel[2], 2)
 			b.line(hx, hy, hx + 3 + lg, hy - 11, steel[3], 1)
 			b.line(hx + 3 + lg, hy - 11, hx + 6 + lg, hy - 12, "#c8602a", 1)
-			b.set_pixel(hx - 0, hy + 1, "#3a2a22")
+			b.plot(hx - 0, hy + 1, "#3a2a22")
 		"knife":
 			b.line(hx, hy, hx + 2 + lg, hy - 6, "#d0d8e4", 1)
 			b.line(hx, hy, hx, hy + 1, "#3a2a22", 2)
@@ -360,7 +360,7 @@ static func _draw_weapon(sp: ActorSprite, wp: Variant, hx: int, hy: int, lunge: 
 			b.poly([[hx + 3 + lg, hy - 19], [hx + 5 + lg, hy - 15], [hx + 2 + lg, hy - 15]], "#d8e0ec")
 		"shockblade":
 			b.line(hx, hy - 1, hx + 4 + lg, hy - 12, "#9ae8ff", 2)
-			sp.g.line(hx, hy - 1, hx + 4 + lg, hy - 12, "#3fe0ff", 1)
+			sp.glow_layer.line(hx, hy - 1, hx + 4 + lg, hy - 12, "#3fe0ff", 1)
 			b.line(hx, hy, hx, hy + 2, "#2a2a32", 2)
 		"pistol":
 			b.shade_rect(hx - 1, hy - 4, 6, 3, _rp("#4a4e58"), 1)
@@ -401,17 +401,17 @@ static func _draw_weapon(sp: ActorSprite, wp: Variant, hx: int, hy: int, lunge: 
 		"wrench":
 			b.line(hx, hy, hx + 3 + lg, hy - 11, "#c0623a", 2)
 			b.ellipse(hx + 3 + lg, hy - 12, 2.5, 2, "#d0d4de")
-			b.set_pixel(hx + 3 + lg, hy - 12, "#101018")
+			b.plot(hx + 3 + lg, hy - 12, "#101018")
 		"pipe":
 			b.line(hx, hy, hx + 3 + lg, hy - 10, "#7a6a5a", 2)
 			b.line(hx, hy, hx + 3 + lg, hy - 10, "#a09080", 1)
 		"mug":
 			b.shade_rect(hx - 1, hy - 4, 4, 4, _rp("#d0d0d8"), 1)
-			b.set_pixel(hx + 3, hy - 2, "#d0d0d8")
+			b.plot(hx + 3, hy - 2, "#d0d0d8")
 			b.hline(hx - 1, hy - 4, 4, "#c88a3a")
 		"tape":
 			b.disc(hx, hy - 2, 2.2, "#c8c8d0")
-			b.set_pixel(hx, hy - 2, "#2a2a30")
+			b.plot(hx, hy - 2, "#2a2a30")
 		"clipboard":
 			b.shade_rect(hx - 2, hy - 6, 5, 7, _rp("#8a6a3a"), 1)
 			b.rect(hx - 1, hy - 5, 3, 5, "#e8e4d8")
@@ -420,15 +420,15 @@ static func _draw_weapon(sp: ActorSprite, wp: Variant, hx: int, hy: int, lunge: 
 static func _draw_offhand(sp: ActorSprite, oh: Variant, x: int, y: int) -> void:
 	if oh == null:
 		return
-	var b := sp.b
+	var b := sp.color
 	match String(oh["type"]):
 		"shield":
-			b.shade(PixelMask.ellipse(SIZE, SIZE, x - 1, y, 4.5, 6), _rp(oh.get("color", "#7a8494")), 3)
+			b.shade_mask(PixelMask.ellipse(SIZE, SIZE, x - 1, y, 4.5, 6), _rp(oh.get("color", "#7a8494")), 3)
 			b.vline(x - 1, y - 5, 10, "#2a2e3a")
 			b.hline(x - 5, y, 9, "#2a2e3a")
-			b.set_pixel(x - 2, y - 2, "#e8e8f0")
+			b.plot(x - 2, y - 2, "#e8e8f0")
 		"sign":
-			b.shade(PixelMask.poly(SIZE, SIZE, [[x - 5, y - 4], [x, y - 6], [x + 1, y + 1], [x - 1, y + 6], [x - 6, y + 4]]), _rp("#b02a2a"), 2)
+			b.shade_mask(PixelMask.poly(SIZE, SIZE, [[x - 5, y - 4], [x, y - 6], [x + 1, y + 1], [x - 1, y + 6], [x - 6, y + 4]]), _rp("#b02a2a"), 2)
 			b.rect(x - 4, y - 1, 4, 2, "#f0f0f0")
 		"riot":
 			b.shade_rect(x - 5, y - 6, 6, 13, _rp("#3a4a6a"), 2)

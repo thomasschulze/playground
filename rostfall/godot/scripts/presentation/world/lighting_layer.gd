@@ -5,11 +5,13 @@ extends SubViewport
 
 const TILE := Const.TILE
 const LIGHT_SHADER := preload("res://assets/shaders/light_sprite.gdshader")
+## Umgebungsfarben je Biom. Gegenüber JS (ruinen #6c7ca8, fabrik #6a5a58, kern #38486e) in Phase 7 angehoben: Die Ruinen waren zu dunkel,
+## der Kern war am Rand kaum lesbar (Messung: tools/light_stats.py).
 const AMBIENT := {
 	"lager": Color("#8088b0"),
-	"ruinen": Color("#6c7ca8"),
-	"fabrik": Color("#6a5a58"),
-	"kern": Color("#38486e"),
+	"ruinen": Color("#7886b2"),
+	"fabrik": Color("#726260"),
+	"kern": Color("#46587e"),
 }
 
 var _ambient := ColorRect.new()

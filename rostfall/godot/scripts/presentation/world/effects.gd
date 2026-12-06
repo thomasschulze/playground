@@ -28,7 +28,13 @@ var hurt_flash := 0.0
 var lightning := 0.0
 var screen_flash := 0.0
 var time := 0.0
+## Gebiet mit Regen (vom WorldView gesetzt). Zeichnen und Auslösen fragen `raining()`, das die Option „Weniger Effekte“ einrechnet.
 var rain_enabled := false
+## „Weniger Effekte“: kein Wackeln, keine Blitze, kein Regen, halb so viele Partikel (Treffer-Rot bleibt als Rückmeldung).
+var reduced := false:
+	set(value):
+		reduced = value
+		particles.reduced = value
 
 var _rng := RandomNumberGenerator.new()
 var _timers: Array = []  # [{t, fn}]
@@ -90,6 +96,11 @@ func flash_light(px: float, py: float, color: Color, r: float, intensity: float,
 	flash_lights.append({"px": px, "py": py, "color": color, "r": r, "intensity": intensity, "t": 0.0, "life": life})
 
 
+## Regnet es sichtbar? (Gebiet mit Regen und Effekte nicht reduziert.)
+func raining() -> bool:
+	return rain_enabled and not reduced
+
+
 func add_shake(amount: float) -> void:
 	shake = maxf(shake, amount)
 
@@ -118,7 +129,11 @@ func update(dt: float) -> void:
 	if screen_flash > 0.0:
 		screen_flash = maxf(0.0, screen_flash - dt * 1.5)
 	lightning = maxf(0.0, lightning - dt * 2.5)
-	if rain_enabled and _rng.randf() < dt * 0.04:
+	if reduced:
+		shake = 0.0
+		screen_flash = 0.0
+		lightning = 0.0
+	if raining() and _rng.randf() < dt * 0.04:
 		lightning = 1.0
 		if _rng.randf() < 0.5:
 			after(0.14, func() -> void: lightning = 0.8)
@@ -166,7 +181,7 @@ func ambient(level: Level, cam: Vector2, vw: int, vh: int, dt: float) -> void:
 		var y := cam.y + rnd.randf() * vh
 		if level.is_visible_at(floori(x / TILE), floori(y / TILE)):
 			particles.add({"x": x, "y": y, "vx": (rnd.randf() - 0.5) * 6, "vy": -3 - rnd.randf() * 4, "life": 2.5, "color": Color("#c8d0e0"), "glow": true, "g": 0.0, "drag": 0.1, "size": 1})
-	if rain_enabled and rnd.randf() < dt * 20.0:
+	if raining() and rnd.randf() < dt * 20.0:
 		var x2 := cam.x + rnd.randf() * vw
 		var y2 := cam.y + rnd.randf() * vh
 		var tx := floori(x2 / TILE)

@@ -55,7 +55,7 @@ func refresh() -> void:
 	body.add_child(_slider("Effekte", "sfx"))
 	body.add_child(_slider("Musik", "music"))
 	body.add_child(_check("Ton aus", "mute"))
-	# „Weniger Effekte“ (Option "reduced") folgt in Phase 7 zusammen mit der Wirkung; bis dahin kein wirkungsloser Schalter.
+	body.add_child(_check("Weniger Effekte (Blitze, Wackeln)", "reduced"))
 	var title := UiStyle.button("Zum Titelbildschirm")
 	title.pressed.connect(func() -> void: title_requested.emit())
 	body.add_child(title)

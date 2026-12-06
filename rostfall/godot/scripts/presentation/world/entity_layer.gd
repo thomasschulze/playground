@@ -59,7 +59,7 @@ func start_ghost(actor: Actor) -> void:
 	var v := find_view(actor)
 	if v == null:
 		return
-	var art := _atlas.actor(_atlas.actor_key(actor))
+	var art := _atlas.actor_art(actor)
 	var g := GhostView.new(art["frames"]["attack"], Vector2(v.px + 16 - art["w"] / 2.0, v.py + 33 - art["h"]), Vector2(art["w"], art["h"]), v.facing)
 	_ghosts.append(g)
 	add_child(g)

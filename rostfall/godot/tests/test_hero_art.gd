@@ -111,13 +111,34 @@ func test_equipment_change_is_visible_in_scene() -> void:
 	g.player.equipment["body"] = {"icon": "exo", "name": "Exo"}
 	main.world._process(0.05)
 	check(view._body.texture != before, "Neue Ausrüstung ändert die Heldentextur")
-	var builds: int = main.atlas._heroes.builds
+	var builds: int = main.atlas.hero_build_count()
 	main.world._process(0.05)
 	main.world._process(0.05)
-	check_equal(main.atlas._heroes.builds, builds, "Gleiche Ausrüstung wird nicht neu gezeichnet (Cache)")
+	check_equal(main.atlas.hero_build_count(), builds, "Gleiche Ausrüstung wird nicht neu gezeichnet (Cache)")
 	main.queue_free()
 	tree.root.remove_child(main)
 	main.free()
 	for p in ["user://test_hero_save.json", "user://test_hero_options.json"]:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
+
+
+func test_hero_key_distinguishes_looks_and_colors() -> void:
+	var a: Dictionary = ClassTable.CLASSES["brecher"]["look"]
+	var b: Dictionary = ClassTable.CLASSES["spaeher"]["look"]
+	check(HeroArt.hero_key(a, {}) != HeroArt.hero_key(b, {}), "Verschiedene Klassen → verschiedene Schlüssel")
+	var tinted := a.duplicate()
+	tinted["cloth"] = "#123456"
+	check(HeroArt.hero_key(a, {}) != HeroArt.hero_key(tinted, {}), "Stofffarbe gehört zum Schlüssel")
+
+
+func test_pixel_color_parsing() -> void:
+	check_equal(PixelColor.hex("#fff"), Vector3(255, 255, 255), "Kurzform")
+	check_equal(PixelColor.hex("#c8902a"), Vector3(200, 144, 42), "Langform")
+	check_equal(PixelColor.hex(Color(1, 0, 0)), Vector3(255, 0, 0), "Godot-Farbe wird auf 0–255 skaliert")
+	check_equal(PixelColor.hex(Vector3(1, 2, 3)), Vector3(1, 2, 3), "Vector3 bleibt unverändert")
+	check_equal(PixelBuffer.round_to_byte(0.5), 0, "Halbe runden zur geraden Zahl (0,5 → 0)")
+	check_equal(PixelBuffer.round_to_byte(1.5), 2, "1,5 → 2")
+	check_equal(PixelBuffer.round_to_byte(2.5), 2, "2,5 → 2")
+	check_equal(PixelBuffer.round_to_byte(300.0), 255, "Obergrenze")
+	check_equal(PixelBuffer.round_to_byte(-4.0), 0, "Untergrenze")

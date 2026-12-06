@@ -79,6 +79,6 @@ static func compose(g: PixelBuffer) -> Image:
 		if a <= 0.0:
 			continue
 		for c in 3:
-			bytes[i * 4 + c] = PixelBuffer.clamp8(acc[i * 4 + c] / a * 255.0)
-		bytes[i * 4 + 3] = PixelBuffer.clamp8(a * 255.0)
+			bytes[i * 4 + c] = PixelBuffer.round_to_byte(acc[i * 4 + c] / a * 255.0)
+		bytes[i * 4 + 3] = PixelBuffer.round_to_byte(a * 255.0)
 	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)

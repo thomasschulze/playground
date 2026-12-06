@@ -4,8 +4,12 @@ extends RefCounted
 ## Der Zufall ist rein optisch und kommt aus einem eigenen RandomNumberGenerator – nie aus dem Spiel-Rng.
 
 const MAX_PARTICLES := 1800
+const MAX_PARTICLES_REDUCED := 500
 
 var list: Array = []
+## „Weniger Effekte“: nur jedes zweite neue Partikel entsteht (`add` darf also verwerfen), die Obergrenze sinkt. Gehört `Effects.reduced`.
+var reduced := false
+var _added := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -27,6 +31,9 @@ func count() -> int:
 
 ## Fügt ein Partikel hinzu; fehlende Felder bekommen Standardwerte. Pflicht: x, y.
 func add(p: Dictionary) -> void:
+	_added += 1
+	if reduced and _added % 2 == 0:
+		return
 	var q := {"vx": 0.0, "vy": 0.0, "g": 0.0, "life": 0.6, "size": 1, "color": Color.WHITE, "glow": false, "drag": 0.0, "shrink": true, "delay": 0.0}
 	q.merge(p, true)
 	q["max"] = q["life"]
@@ -80,8 +87,9 @@ func update(dt: float) -> void:
 		p["y"] += p["vy"] * dt
 		out.append(p)
 	list = out
-	if list.size() > MAX_PARTICLES:
-		list = list.slice(list.size() - MAX_PARTICLES)
+	var limit := MAX_PARTICLES_REDUCED if reduced else MAX_PARTICLES
+	if list.size() > limit:
+		list = list.slice(list.size() - limit)
 
 
 func pixel_size(p: Dictionary) -> int:

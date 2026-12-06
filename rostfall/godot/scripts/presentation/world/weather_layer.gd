@@ -23,10 +23,10 @@ func configure(vw: int, vh: int) -> void:
 		_drops.append({"x": _rng.randf() * vw, "y": _rng.randf() * vh, "s": 0.6 + _rng.randf() * 0.8})
 
 
-## Regen ein-/ausschalten kommt aus `Effects.rain_enabled` (eine Quelle der Wahrheit); zeichnet bei Bedarf neu.
-func advance(dt: float, rain_enabled: bool) -> void:
+## Regen ein-/ausschalten kommt aus `Effects.raining()` (Gebiet mit Regen und Option „Weniger Effekte“ aus); zeichnet bei Bedarf neu.
+func advance(dt: float, raining: bool) -> void:
 	_dt = dt
-	_enabled = rain_enabled
+	_enabled = raining
 	if _enabled:
 		queue_redraw()
 

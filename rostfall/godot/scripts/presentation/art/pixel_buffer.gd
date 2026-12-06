@@ -16,7 +16,7 @@ func _init(p_w: int, p_h: int) -> void:
 
 
 ## ToUint8Clamp: auf 0–255 begrenzen, Halbe zur geraden Zahl runden.
-static func clamp8(v: float) -> int:
+static func round_to_byte(v: float) -> int:
 	if not (v > 0.0):
 		return 0
 	if v >= 255.0:
@@ -30,22 +30,22 @@ static func clamp8(v: float) -> int:
 	return int(f) if int(f) % 2 == 0 else int(f) + 1
 
 
-func inb(x: int, y: int) -> bool:
+func in_bounds(x: int, y: int) -> bool:
 	return x >= 0 and y >= 0 and x < w and y < h
 
 
 ## Setzt einen Pixel; Koordinaten werden wie `x |= 0` abgeschnitten, `a` < 255 mischt über den vorhandenen Pixel.
-func set_pixel(x: float, y: float, c: Variant, a: int = 255) -> void:
+func plot(x: float, y: float, c: Variant, a: int = 255) -> void:
 	var xi := int(x)
 	var yi := int(y)
-	if not inb(xi, yi):
+	if not in_bounds(xi, yi):
 		return
 	var col := PixelColor.hex(c)
 	var i := (yi * w + xi) * 4
 	if a >= 255:
-		d[i] = clamp8(col.x)
-		d[i + 1] = clamp8(col.y)
-		d[i + 2] = clamp8(col.z)
+		d[i] = round_to_byte(col.x)
+		d[i + 1] = round_to_byte(col.y)
+		d[i + 2] = round_to_byte(col.z)
 		d[i + 3] = 255
 		return
 	var a0 := d[i + 3] / 255.0
@@ -53,20 +53,20 @@ func set_pixel(x: float, y: float, c: Variant, a: int = 255) -> void:
 	var ao := a1 + a0 * (1.0 - a1)
 	if ao <= 0.0:
 		return
-	d[i] = clamp8((col.x * a1 + d[i] * a0 * (1.0 - a1)) / ao)
-	d[i + 1] = clamp8((col.y * a1 + d[i + 1] * a0 * (1.0 - a1)) / ao)
-	d[i + 2] = clamp8((col.z * a1 + d[i + 2] * a0 * (1.0 - a1)) / ao)
-	d[i + 3] = clamp8(ao * 255.0)
+	d[i] = round_to_byte((col.x * a1 + d[i] * a0 * (1.0 - a1)) / ao)
+	d[i + 1] = round_to_byte((col.y * a1 + d[i + 1] * a0 * (1.0 - a1)) / ao)
+	d[i + 2] = round_to_byte((col.z * a1 + d[i + 2] * a0 * (1.0 - a1)) / ao)
+	d[i + 3] = round_to_byte(ao * 255.0)
 
 
 func alpha_at(x: int, y: int) -> int:
-	return d[(y * w + x) * 4 + 3] if inb(x, y) else 0
+	return d[(y * w + x) * 4 + 3] if in_bounds(x, y) else 0
 
 
 func rect(x: int, y: int, rw: int, rh: int, c: Variant, a: int = 255) -> void:
 	for j in rh:
 		for i in rw:
-			set_pixel(x + i, y + j, c, a)
+			plot(x + i, y + j, c, a)
 
 
 func hline(x: int, y: int, len: int, c: Variant, a: int = 255) -> void:
@@ -90,7 +90,7 @@ func line(x0f: float, y0f: float, x1f: float, y1f: float, c: Variant, th: int = 
 	var err := dx - dy
 	while true:
 		if th <= 1:
-			set_pixel(x0, y0, c, a)
+			plot(x0, y0, c, a)
 		else:
 			rect(x0 - ((th - 1) >> 1), y0 - ((th - 1) >> 1), th, th, c, a)
 		if x0 == x1 and y0 == y1:
@@ -108,7 +108,7 @@ func fill_mask(m: PixelMask, c: Variant, a: int = 255) -> void:
 	for y in m.h:
 		for x in m.w:
 			if m.d[y * m.w + x] != 0:
-				set_pixel(x, y, c, a)
+				plot(x, y, c, a)
 
 
 func disc(cx: float, cy: float, r: float, c: Variant, a: int = 255) -> void:
@@ -125,7 +125,7 @@ func poly(pts: Array, c: Variant, a: int = 255) -> void:
 
 ## Formschattierung mit Licht von links oben: Pixel nahe der Lichtkante werden hell, nahe der Schattenkante dunkel.
 ## `ramp` = 3–5 Farben dunkel → hell.
-func shade(m: PixelMask, ramp: Array[Vector3], depth: int = 3, dither: bool = false) -> void:
+func shade_mask(m: PixelMask, ramp: Array[Vector3], depth: int = 3, dither: bool = false) -> void:
 	var n := ramp.size()
 	for y in m.h:
 		for x in m.w:
@@ -142,19 +142,19 @@ func shade(m: PixelMask, ramp: Array[Vector3], depth: int = 3, dither: bool = fa
 				t += 0.12
 			elif dither:
 				t -= 0.04
-			set_pixel(x, y, ramp[maxi(0, mini(n - 1, floori(t * n)))])
+			plot(x, y, ramp[maxi(0, mini(n - 1, floori(t * n)))])
 
 
 func shade_rect(x: int, y: int, rw: int, rh: int, ramp: Array[Vector3], depth: int = 3, dither: bool = false) -> void:
-	shade(PixelMask.rect(w, h, x, y, rw, rh), ramp, depth, dither)
+	shade_mask(PixelMask.rect(w, h, x, y, rw, rh), ramp, depth, dither)
 
 
 func shade_ellipse(cx: float, cy: float, rx: float, ry: float, ramp: Array[Vector3], depth: int = 3) -> void:
-	shade(PixelMask.ellipse(w, h, cx, cy, rx, ry), ramp, depth)
+	shade_mask(PixelMask.ellipse(w, h, cx, cy, rx, ry), ramp, depth)
 
 
 func shade_poly(pts: Array, ramp: Array[Vector3], depth: int = 3) -> void:
-	shade(PixelMask.poly(w, h, pts), ramp, depth)
+	shade_mask(PixelMask.poly(w, h, pts), ramp, depth)
 
 
 ## Outline in einer dunklen Version der Nachbarfarbe (`color` erzwingt eine feste Farbe).
@@ -183,18 +183,18 @@ func outline(strength: float = 0.32, color: Variant = null, diagonal: bool = fal
 			var i := (y * w + x) * 4
 			if color != null:
 				var c := PixelColor.hex(color)
-				d[i] = clamp8(c.x)
-				d[i + 1] = clamp8(c.y)
-				d[i + 2] = clamp8(c.z)
+				d[i] = round_to_byte(c.x)
+				d[i + 1] = round_to_byte(c.y)
+				d[i + 2] = round_to_byte(c.z)
 			else:
-				d[i] = clamp8((r / n) * strength + 6.0)
-				d[i + 1] = clamp8((g / n) * strength + 5.0)
-				d[i + 2] = clamp8((b / n) * strength + 12.0)
+				d[i] = round_to_byte((r / n) * strength + 6.0)
+				d[i + 1] = round_to_byte((g / n) * strength + 5.0)
+				d[i + 2] = round_to_byte((b / n) * strength + 12.0)
 			d[i + 3] = 255
 
 
 func _a(src: PackedByteArray, x: int, y: int) -> int:
-	return src[(y * w + x) * 4 + 3] if inb(x, y) else 0
+	return src[(y * w + x) * 4 + 3] if in_bounds(x, y) else 0
 
 
 ## Als Godot-Bild (RGBA8, nicht vormultipliziert – wie `putImageData`).

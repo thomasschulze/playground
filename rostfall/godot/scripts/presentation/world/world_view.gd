@@ -11,6 +11,7 @@ const TILE := Const.TILE
 const TERRAIN_SHADER := preload("res://assets/shaders/terrain.gdshader")
 const COMPOSITE_SHADER := preload("res://assets/shaders/light_composite.gdshader")
 const POST_SHADER := preload("res://assets/shaders/post.gdshader")
+const DEFAULT_BLOOM := 0.1
 const RAIN_BIOMES: Array[String] = ["lager", "ruinen"]
 
 signal level_baked(level: Level, millis: int)
@@ -144,6 +145,12 @@ func _on_level_changed(p: Dictionary) -> void:
 	load_level(p["level"])
 
 
+## Option „Weniger Effekte“: kein Bloom, kein Regen, kein Wackeln, keine Blitze, halb so viele Partikel.
+func set_reduced_effects(on: bool) -> void:
+	effects.reduced = on
+	_composite_mat.set_shader_parameter("bloom", 0.0 if on else DEFAULT_BLOOM)
+
+
 ## Baut Ansicht und Gelände eines Levels neu auf (Renderer.loadLevel). Misst die Bake-Zeit in `last_bake_ms`.
 func load_level(lv: Level) -> void:
 	level = lv
@@ -192,7 +199,7 @@ func _process(dt: float) -> void:
 	_glow.view_rect = Rect2(camera_px, Vector2(vw, vh))
 	fog.update(dt, camera_px)
 	lighting.update(camera_px, pv)
-	_weather.advance(dt, effects.rain_enabled)
+	_weather.advance(dt, effects.raining())
 	var pl := game.player
 	_post_mat.set_shader_parameter("hurt", effects.hurt_flash)
 	var low := 0.0

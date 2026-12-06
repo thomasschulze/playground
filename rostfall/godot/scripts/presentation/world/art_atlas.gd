@@ -12,13 +12,11 @@ var _images := {}  # Atlasname → Image
 var _regions := {}  # "atlas:x,y,w,h" → AtlasTexture
 var _props := {}  # "type:sv" → Dictionary
 var _actors := {}  # Sprite-Schlüssel → Dictionary
+var _heroes := HeroSprites.new()
 
 
 static func load_default() -> ArtAtlas:
 	return ArtAtlas.new()
-
-
-var _heroes := HeroSprites.new()
 
 
 func _init() -> void:
@@ -109,7 +107,8 @@ func prop(type: String, seed_id: int = 0) -> Dictionary:
 
 # --------------------------------------------------------------------------------- Akteure
 
-## {w, h, frames: {pose: AtlasTexture}, glow: {pose: AtlasTexture oder null}}; Pose: idle0, idle1, walk0, walk1, attack.
+## Gebackene Bilddaten zu einem Sprite-Schlüssel: {w, h, frames: {pose: Texture2D}, glow: {pose: Texture2D oder null}};
+## Pose: idle0, idle1, walk0, walk1, attack. Für lebende Akteure `actor_art` benutzen (berücksichtigt die Heldenausrüstung).
 func actor(sprite_key: String) -> Dictionary:
 	if not _actors.has(sprite_key):
 		var src: Dictionary = manifest["actors"].get(sprite_key, manifest["actors"]["raider"])
@@ -122,18 +121,22 @@ func actor(sprite_key: String) -> Dictionary:
 	return _actors[sprite_key]
 
 
-## Sprite-Schlüssel eines gebackenen Akteurs (Helden: Standardaussehen der Klasse).
-func actor_key(a: Actor) -> String:
-	if a.kind == "player":
-		return "hero:%s" % (a as Player).class_id
-	return a.sprite
+## Gebackener Standardheld einer Klasse (Titelbild, Klassenwahl) – ohne Ausrüstung.
+func baked_hero(class_id: String) -> Dictionary:
+	return actor("hero:%s" % class_id)
 
 
-## Bilddaten eines Akteurs: der Held wird mit seiner aktuellen Ausrüstung gezeichnet, alle anderen kommen aus dem Atlas.
+## Bilddaten eines Akteurs, gleiche Form wie `actor`: der Held wird mit seiner aktuellen Ausrüstung gezeichnet (gecacht),
+## alle anderen kommen aus dem Atlas.
 func actor_art(a: Actor) -> Dictionary:
-	if a.kind == "player":
-		return _heroes.art_for(a as Player)
+	if a is Player:
+		return _heroes.art_for(a)
 	return actor(a.sprite)
+
+
+## Wie oft ein Heldenaussehen tatsächlich gezeichnet wurde (Tests).
+func hero_build_count() -> int:
+	return _heroes.build_count
 
 
 # --------------------------------------------------------------------------------- Icons

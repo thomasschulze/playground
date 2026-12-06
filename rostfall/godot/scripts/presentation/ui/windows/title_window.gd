@@ -82,7 +82,7 @@ func _class_card(id: String) -> Control:
 	card.custom_minimum_size = Vector2(260, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
-	var art := _atlas.actor("hero:%s" % id)
+	var art := _atlas.baked_hero(id)
 	var pic := UiStyle.icon(art["frames"]["idle0"], 96)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(pic)

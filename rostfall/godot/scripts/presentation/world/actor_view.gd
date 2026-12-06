@@ -173,8 +173,7 @@ func _pose_and_layout(time: float) -> void:
 	var flying := a.flying or a.sprite == "drone"
 	if flying:
 		oy -= 6.0 + sin(time * 4.0 + phase) * 2.0
-	if actor.kind == "player":
-		_art = _atlas.actor_art(actor)  # Ausrüstungswechsel ändert das Aussehen (gecacht über den Aussehensschlüssel)
+	_art = _atlas.actor_art(actor)  # Ausrüstungswechsel ändert das Aussehen des Helden (gecacht, siehe HeroSprites)
 	var dw: int = _art["w"]
 	var dh: int = _art["h"]
 	var sx := roundf(px + 16 - dw / 2.0 + ox)

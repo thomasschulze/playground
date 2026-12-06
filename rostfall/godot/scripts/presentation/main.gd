@@ -48,7 +48,7 @@ func _ready() -> void:
 	_wire()
 	get_window().size_changed.connect(_on_resize)
 	_on_resize()
-	audio.apply_options(store.options())
+	_on_options_changed(store.options())
 	var skip_title := args.has("skip-title") or args.has("level") or args.has("class")
 	game.new_game({"classId": args.get("class", "brecher"), "name": "Rostfall", "seed": int(args.get("seed", DEMO_SEED)), "difficulty": args.get("difficulty", "normal")})
 	if args.has("level"):
@@ -86,6 +86,7 @@ func _on_hover_tip(bbcode: String, screen_pos: Vector2) -> void:
 
 func _on_options_changed(options: Dictionary) -> void:
 	audio.apply_options(options)
+	world.set_reduced_effects(bool(options.get("reduced", false)))
 
 
 func _on_resize() -> void:

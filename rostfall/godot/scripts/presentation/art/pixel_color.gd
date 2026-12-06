@@ -4,11 +4,20 @@ extends RefCounted
 ## Farben sind `Vector3` (r, g, b in 0–255, unquantisiert), damit die Rechnung wie in JS (Doubles) läuft.
 
 
-## "#rgb"/"#rrggbb" → Vector3. Ein Vector3 wird unverändert durchgereicht (JS: `hex` ließ Arrays durch).
+## "#rgb"/"#rrggbb" → Vector3 (0–255). Ein Vector3 wird unverändert durchgereicht (JS: `hex` ließ Arrays durch), ein Godot-`Color`
+## (0–1) wird auf 0–255 skaliert. Alles andere ist ein Programmierfehler und wird gemeldet.
 static func hex(c: Variant) -> Vector3:
 	if c is Vector3:
 		return c
+	if c is Color:
+		return Vector3(c.r * 255.0, c.g * 255.0, c.b * 255.0)
+	if not c is String:
+		push_error("PixelColor.hex: unbekannter Farbwert %s" % str(c))
+		return Vector3.ZERO
 	var v: String = String(c).replace("#", "")
+	if v.length() != 3 and v.length() != 6:
+		push_error("PixelColor.hex: ungültige Farbe „%s“" % c)
+		return Vector3.ZERO
 	if v.length() == 3:
 		v = v[0] + v[0] + v[1] + v[1] + v[2] + v[2]
 	return Vector3(v.substr(0, 2).hex_to_int(), v.substr(2, 2).hex_to_int(), v.substr(4, 2).hex_to_int())
@@ -58,12 +67,12 @@ static func _hsl2rgb(hsl: Vector3) -> Vector3:
 	return Vector3(_hue(p, q, h + 1.0 / 3.0) * 255.0, _hue(p, q, h) * 255.0, _hue(p, q, h - 1.0 / 3.0) * 255.0)
 
 
-## Farbtonverschobene Rampe (Schatten kühler und gesättigter, Licht wärmer), dunkel → hell.
-static func make_ramp(base: Variant, n: int = 4) -> Array[Vector3]:
+## Farbtonverschobene Rampe (Schatten kühler und gesättigter, Licht wärmer) mit `steps` Farben, Reihenfolge dunkel → hell.
+static func make_ramp(base: Variant, steps: int = 4) -> Array[Vector3]:
 	var hsl := _rgb2hsl(hex(base))
 	var out: Array[Vector3] = []
-	for i in n:
-		var t := 0.5 if n == 1 else float(i) / float(n - 1)
+	for i in steps:
+		var t := 0.5 if steps == 1 else float(i) / float(steps - 1)
 		var shift := (0.5 - t) * 0.045
 		var hh := fmod(hsl.x + (1.0 if t < 0.5 else -1.0) * absf(shift) * (-1.0 if t < 0.5 else 1.0) + 1.0, 1.0)
 		var ll := minf(0.95, maxf(0.04, hsl.z + (t - 0.45) * 0.42))

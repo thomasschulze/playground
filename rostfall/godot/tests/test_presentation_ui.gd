@@ -319,3 +319,76 @@ func test_baked_audio_files_exist() -> void:
 	for biome in ["lager", "ruinen", "fabrik", "kern"]:
 		for i in 5:
 			check(ResourceLoader.exists("res://assets/generated/audio/music/pad_%s_%d.wav" % [biome, i]), "Pad %s_%d" % [biome, i])
+
+
+# ------------------------------------------------------------------------------- Weniger Effekte
+
+func test_reduced_effects_option_takes_effect() -> void:
+	var main := _boot({"class": "brecher", "level": "ruinen:0"})
+	var w: WorldView = main.world
+	var fx := w.effects
+	# Normalbetrieb: Wackeln, Blitz und Regen sind möglich
+	fx.rain_enabled = true
+	fx.add_shake(8.0)
+	fx.update(0.016)
+	check(fx.shake > 0.0, "Ohne Option wackelt der Bildschirm")
+	check(fx.raining(), "Ohne Option regnet es im Regengebiet")
+	var before := 0
+	for i in 200:
+		fx.particles.add({"x": 0.0, "y": 0.0})
+	before = fx.particles.count()
+	# Menü-Schalter betätigen: Optionen werden gespeichert und angewandt
+	main.director.toggle("menu")
+	var menu: GameWindow = main.windows.current()
+	var chk := _find_check(menu, "Weniger Effekte (Blitze, Wackeln)")
+	check(chk != null, "Schalter „Weniger Effekte“ im Menü")
+	if chk != null:
+		chk.button_pressed = true
+	check_equal(main.store.options()["reduced"], true, "Option wird gespeichert")
+	check(fx.reduced, "Option erreicht die Effekte")
+	fx.add_shake(8.0)
+	fx.screen_flash = 1.0
+	fx.lightning = 1.0
+	fx.update(0.016)
+	check_equal(fx.shake, 0.0, "Kein Wackeln")
+	check_equal(fx.screen_flash, 0.0, "Kein Bildschirmblitz")
+	check_equal(fx.lightning, 0.0, "Kein Gewitter")
+	check(not fx.raining(), "Kein Regen")
+	var added := 0
+	var start := fx.particles.count()
+	for i in 200:
+		fx.particles.add({"x": 0.0, "y": 0.0})
+	added = fx.particles.count() - start
+	check(added <= 100 and added < before, "Nur jedes zweite Partikel entsteht (%d von 200)" % added)
+	var mat: ShaderMaterial = w._composite_mat
+	check_equal(mat.get_shader_parameter("bloom"), 0.0, "Kein Bloom")
+	# Ausschalten stellt alles wieder her
+	if chk != null:
+		chk.button_pressed = false
+	check(not fx.reduced and fx.raining(), "Normalzustand zurück")
+	check_equal(mat.get_shader_parameter("bloom"), WorldView.DEFAULT_BLOOM, "Bloom wieder an")
+	_free(main)
+
+
+func test_saved_reduced_option_is_applied_at_start() -> void:
+	for p in [TMP_SAVE, TMP_OPTIONS]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	var f := FileAccess.open(TMP_OPTIONS, FileAccess.WRITE)
+	f.store_string('{"sfx": 0.6, "music": 0.35, "mute": false, "reduced": true}')
+	f.close()
+	var main: Node = (load(MAIN_SCENE) as PackedScene).instantiate()
+	main.start_args = {"seed": "42", "class": "brecher", "save_path": TMP_SAVE, "options_path": TMP_OPTIONS}
+	tree.root.add_child(main)
+	check(main.world.effects.reduced, "Gespeicherte Option gilt schon beim Start")
+	_free(main)
+
+
+func _find_check(root: Node, text: String) -> CheckBox:
+	if root is CheckBox and (root as CheckBox).text == text:
+		return root
+	for c in root.get_children():
+		var r := _find_check(c, text)
+		if r != null:
+			return r
+	return null
