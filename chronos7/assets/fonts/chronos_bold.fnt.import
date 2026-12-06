@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://c8naw3cfe74qo"
+path="res://.godot/imported/chronos_bold.fnt-1be8ea73ce08ea87871d5c86f283fd1a.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/chronos_bold.fnt"
+dest_files=["res://.godot/imported/chronos_bold.fnt-1be8ea73ce08ea87871d5c86f283fd1a.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

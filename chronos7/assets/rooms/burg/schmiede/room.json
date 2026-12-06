@@ -1,0 +1,628 @@
+{
+ "format": 1,
+ "scene_id": "burg.schmiede",
+ "size": [
+  480,
+  270
+ ],
+ "source": "gothicvania",
+ "ambient": "#56567e",
+ "layers": [
+  {
+   "name": "wand",
+   "image": "wand.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -20,
+   "normal": "wand_n.png"
+  },
+  {
+   "name": "balken",
+   "image": "balken.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -19,
+   "normal": "balken_n.png"
+  },
+  {
+   "name": "draussen",
+   "image": "draussen.png",
+   "pos": [
+    9,
+    96
+   ],
+   "z": -19,
+   "unshaded": true
+  },
+  {
+   "name": "tuerbogen",
+   "image": "tuerbogen.png",
+   "pos": [
+    4,
+    91
+   ],
+   "z": -18,
+   "normal": "tuerbogen_n.png"
+  },
+  {
+   "name": "boden",
+   "image": "boden.png",
+   "pos": [
+    0,
+    213
+   ],
+   "z": -8,
+   "normal": "boden_n.png"
+  },
+  {
+   "name": "esse",
+   "image": "esse.png",
+   "pos": [
+    94,
+    0
+   ],
+   "z": -6,
+   "normal": "esse_n.png"
+  },
+  {
+   "name": "esse_glut",
+   "image": "esse_glut.png",
+   "pos": [
+    161,
+    160
+   ],
+   "z": -5,
+   "unshaded": true
+  },
+  {
+   "name": "draht",
+   "image": "draht.png",
+   "pos": [
+    195,
+    180
+   ],
+   "z": -4,
+   "unshaded": true,
+   "when": {
+    "flag": "burg.draht",
+    "invert": true
+   }
+  },
+  {
+   "name": "flammen",
+   "image": "flammen.png",
+   "pos": [
+    179,
+    162
+   ],
+   "z": -3,
+   "unshaded": true
+  },
+  {
+   "name": "amboss",
+   "image": "amboss.png",
+   "pos": [
+    286,
+    192
+   ],
+   "z": -3,
+   "normal": "amboss_n.png"
+  },
+  {
+   "name": "fass",
+   "image": "fass.png",
+   "pos": [
+    92,
+    195
+   ],
+   "z": -3,
+   "normal": "fass_n.png"
+  },
+  {
+   "name": "kisten",
+   "image": "kisten.png",
+   "pos": [
+    403,
+    149
+   ],
+   "z": -4,
+   "normal": "kisten_n.png"
+  },
+  {
+   "name": "haemmer",
+   "image": "haemmer.png",
+   "pos": [
+    299,
+    104
+   ],
+   "z": -15,
+   "normal": "haemmer_n.png"
+  },
+  {
+   "name": "nagel",
+   "image": "nagel.png",
+   "pos": [
+    272,
+    111
+   ],
+   "z": -15,
+   "normal": "nagel_n.png"
+  },
+  {
+   "name": "zange",
+   "image": "zange.png",
+   "pos": [
+    267,
+    111
+   ],
+   "z": -14,
+   "when": {
+    "flag": "picked-up:zange",
+    "invert": true
+   },
+   "normal": "zange_n.png"
+  },
+  {
+   "name": "haken",
+   "image": "haken.png",
+   "pos": [
+    431,
+    103
+   ],
+   "z": -15,
+   "normal": "haken_n.png"
+  },
+  {
+   "name": "wachplan",
+   "image": "wachplan.png",
+   "pos": [
+    423,
+    103
+   ],
+   "z": -14,
+   "when": {
+    "flag": "picked-up:wachplan",
+    "invert": true
+   },
+   "normal": "wachplan_n.png"
+  },
+  {
+   "name": "waffen",
+   "image": "waffen.png",
+   "pos": [
+    351,
+    140
+   ],
+   "z": -15,
+   "normal": "waffen_n.png"
+  },
+  {
+   "name": "wandlampe",
+   "image": "wandlampe.png",
+   "pos": [
+    403,
+    92
+   ],
+   "z": -15,
+   "normal": "wandlampe_n.png"
+  },
+  {
+   "name": "wandlampe_licht",
+   "image": "wandlampe_licht.png",
+   "pos": [
+    407,
+    99
+   ],
+   "z": -14,
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "Esse",
+   "pos": [
+    202,
+    166
+   ],
+   "color": "#ff7a2a",
+   "energy": 1.6,
+   "scale": 2.1,
+   "height": 40,
+   "flicker": "fire",
+   "shadow": false
+  },
+  {
+   "name": "Glut",
+   "pos": [
+    202,
+    190
+   ],
+   "color": "#ff4a1a",
+   "energy": 1.0,
+   "scale": 1.1,
+   "height": 20,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "Fenster",
+   "pos": [
+    400,
+    92
+   ],
+   "color": "#b8c8ff",
+   "energy": 0.0,
+   "scale": 2.2,
+   "height": 60,
+   "flicker": "storm",
+   "shadow": false
+  },
+  {
+   "name": "Nacht",
+   "pos": [
+    30,
+    168
+   ],
+   "color": "#6a80c0",
+   "energy": 0.8,
+   "scale": 1.4,
+   "height": 40,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "Wandlampe",
+   "pos": [
+    410,
+    104
+   ],
+   "color": "#ffa850",
+   "energy": 0.9,
+   "scale": 1.2,
+   "height": 30,
+   "flicker": "fire_soft",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "Funken",
+   "preset": "embers",
+   "rect": [
+    172,
+    166,
+    60,
+    12
+   ],
+   "color": "#ffb040",
+   "amount": 28,
+   "z": 5
+  },
+  {
+   "name": "Staub",
+   "preset": "dust",
+   "rect": [
+    110,
+    60,
+    220,
+    150
+   ],
+   "color": "#ffc890",
+   "amount": 14,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "hitze",
+   "shader": "heat_haze",
+   "rect": [
+    168,
+    110,
+    76,
+    64
+   ],
+   "params": {
+    "strength": 0.004
+   },
+   "z": 4
+  },
+  {
+   "name": "regen_tuer",
+   "shader": "rain_sheet",
+   "rect": [
+    10,
+    97,
+    42,
+    117
+   ],
+   "polygon": [
+    [
+     10.0,
+     112.0
+    ],
+    [
+     14.0,
+     102.0
+    ],
+    [
+     24.0,
+     97.0
+    ],
+    [
+     38.0,
+     97.0
+    ],
+    [
+     48.0,
+     102.0
+    ],
+    [
+     52.0,
+     112.0
+    ],
+    [
+     52.0,
+     214.0
+    ],
+    [
+     10.0,
+     214.0
+    ]
+   ],
+   "params": {
+    "tint": "#8090c0",
+    "strength": 0.22,
+    "speed": 9.0
+   },
+   "z": -17
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "links",
+   "polygon": [
+    [
+     6.0,
+     214.0
+    ],
+    [
+     6.0,
+     108.0
+    ],
+    [
+     14.0,
+     96.0
+    ],
+    [
+     30.0,
+     91.0
+    ],
+    [
+     46.0,
+     96.0
+    ],
+    [
+     56.0,
+     108.0
+    ],
+    [
+     56.0,
+     214.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "esse",
+   "polygon": [
+    [
+     176.0,
+     0.0
+    ],
+    [
+     228.0,
+     0.0
+    ],
+    [
+     228.0,
+     60.0
+    ],
+    [
+     268.0,
+     154.0
+    ],
+    [
+     256.0,
+     158.0
+    ],
+    [
+     256.0,
+     228.0
+    ],
+    [
+     110.0,
+     228.0
+    ],
+    [
+     110.0,
+     194.0
+    ],
+    [
+     148.0,
+     184.0
+    ],
+    [
+     148.0,
+     158.0
+    ],
+    [
+     136.0,
+     154.0
+    ],
+    [
+     176.0,
+     60.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "amboss",
+   "polygon": [
+    [
+     286.0,
+     194.0
+    ],
+    [
+     332.0,
+     194.0
+    ],
+    [
+     332.0,
+     206.0
+    ],
+    [
+     320.0,
+     211.0
+    ],
+    [
+     320.0,
+     228.0
+    ],
+    [
+     298.0,
+     228.0
+    ],
+    [
+     298.0,
+     211.0
+    ],
+    [
+     288.0,
+     202.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "hammer",
+   "polygon": [
+    [
+     298.0,
+     104.0
+    ],
+    [
+     348.0,
+     104.0
+    ],
+    [
+     348.0,
+     152.0
+    ],
+    [
+     298.0,
+     152.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "trog",
+   "polygon": [
+    [
+     91.0,
+     194.0
+    ],
+    [
+     119.0,
+     194.0
+    ],
+    [
+     119.0,
+     228.0
+    ],
+    [
+     91.0,
+     228.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "waffen",
+   "polygon": [
+    [
+     352.0,
+     140.0
+    ],
+    [
+     396.0,
+     140.0
+    ],
+    [
+     396.0,
+     214.0
+    ],
+    [
+     352.0,
+     214.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "zange",
+   "polygon": [
+    [
+     264.0,
+     110.0
+    ],
+    [
+     284.0,
+     110.0
+    ],
+    [
+     284.0,
+     164.0
+    ],
+    [
+     264.0,
+     164.0
+    ]
+   ],
+   "art": [
+    "zange"
+   ]
+  },
+  {
+   "id": "wachplan",
+   "polygon": [
+    [
+     422.0,
+     102.0
+    ],
+    [
+     444.0,
+     102.0
+    ],
+    [
+     444.0,
+     128.0
+    ],
+    [
+     422.0,
+     128.0
+    ]
+   ],
+   "art": [
+    "wachplan"
+   ]
+  }
+ ]
+}

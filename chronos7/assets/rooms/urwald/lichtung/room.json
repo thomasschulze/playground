@@ -1,0 +1,614 @@
+{
+ "format": 1,
+ "scene_id": "urwald.lichtung",
+ "size": [
+  480,
+  270
+ ],
+ "source": "assets (knik1985, ansimuz) via tools/art/importers/urwald.py",
+ "ambient": "#8c88a8",
+ "layers": [
+  {
+   "name": "sky",
+   "image": "sky.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -30,
+   "unshaded": true
+  },
+  {
+   "name": "smoke",
+   "image": "smoke.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -28,
+   "normal": "smoke_n.png"
+  },
+  {
+   "name": "volcano",
+   "image": "volcano.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -27,
+   "height_map": "volcano_height.png",
+   "normal": "volcano_n.png"
+  },
+  {
+   "name": "volcano_glow",
+   "image": "volcano_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -26,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "pterosaurs",
+   "image": "pterosaurs.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -25,
+   "normal": "pterosaurs_n.png"
+  },
+  {
+   "name": "far_trees",
+   "image": "far_trees.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -24,
+   "normal": "far_trees_n.png"
+  },
+  {
+   "name": "mid_trees",
+   "image": "mid_trees.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -22,
+   "height_map": "mid_trees_height.png",
+   "normal": "mid_trees_n.png"
+  },
+  {
+   "name": "bank",
+   "image": "bank.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -20,
+   "height_map": "bank_height.png",
+   "normal": "bank_n.png"
+  },
+  {
+   "name": "river",
+   "image": "river.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -18,
+   "height_map": "river_height.png",
+   "normal": "river_n.png"
+  },
+  {
+   "name": "fish",
+   "image": "fish.png",
+   "pos": [
+    87,
+    209
+   ],
+   "z": -17,
+   "when": {
+    "flag": "urwald.fisch",
+    "invert": true
+   },
+   "height_map": "fish_height.png",
+   "normal": "fish_n.png"
+  },
+  {
+   "name": "fish_ripples",
+   "image": "fish_ripples.png",
+   "pos": [
+    83,
+    208
+   ],
+   "z": -16,
+   "when": {
+    "flag": "urwald.fisch",
+    "invert": true
+   },
+   "normal": "fish_ripples_n.png"
+  },
+  {
+   "name": "shore",
+   "image": "shore.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -15,
+   "height_map": "shore_height.png",
+   "normal": "shore_n.png"
+  },
+  {
+   "name": "ferns_small",
+   "image": "ferns_small.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -14,
+   "height_map": "ferns_small_height.png",
+   "normal": "ferns_small_n.png"
+  },
+  {
+   "name": "feuerstein",
+   "image": "feuerstein.png",
+   "pos": [
+    125,
+    253
+   ],
+   "z": -12,
+   "when": {
+    "flag": "picked-up:feuerstein",
+    "invert": true
+   },
+   "height_map": "feuerstein_height.png",
+   "normal": "feuerstein_n.png"
+  },
+  {
+   "name": "saurier",
+   "image": "saurier.png",
+   "pos": [
+    251,
+    238
+   ],
+   "z": -11,
+   "height_map": "saurier_height.png",
+   "normal": "saurier_n.png"
+  },
+  {
+   "name": "portal_glow",
+   "image": "portal_glow.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": 2,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "fern",
+   "image": "fern.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": 1,
+   "when": {
+    "flag": "urwald.farn",
+    "invert": true
+   },
+   "height_map": "fern_height.png",
+   "normal": "fern_n.png"
+  },
+  {
+   "name": "fern_cut",
+   "image": "fern_cut.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": 1,
+   "when": {
+    "flag": "urwald.farn",
+    "invert": false
+   },
+   "height_map": "fern_cut_height.png",
+   "normal": "fern_cut_n.png"
+  },
+  {
+   "name": "fg_trunk",
+   "image": "fg_trunk.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": 8,
+   "height_map": "fg_trunk_height.png",
+   "normal": "fg_trunk_n.png"
+  }
+ ],
+ "lights": [
+  {
+   "name": "abendsonne",
+   "pos": [
+    470,
+    24
+   ],
+   "color": "#ffb070",
+   "energy": 0.95,
+   "scale": 3.8,
+   "height": 70,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "vulkanglut",
+   "pos": [
+    128,
+    56
+   ],
+   "color": "#ff5a20",
+   "energy": 0.7,
+   "scale": 1.0,
+   "height": 40,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "portal",
+   "pos": [
+    223,
+    204
+   ],
+   "color": "#5ae6ff",
+   "energy": 1.1,
+   "scale": 1.8,
+   "height": 30,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "abendlicht",
+   "pos": [
+    380,
+    236
+   ],
+   "color": "#ff9060",
+   "energy": 0.8,
+   "scale": 2.6,
+   "height": 40,
+   "flicker": "steady",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "gluehwuermchen",
+   "preset": "dust",
+   "rect": [
+    20,
+    140,
+    440,
+    110
+   ],
+   "color": "#d8ff70",
+   "amount": 22,
+   "z": 6
+  },
+  {
+   "name": "pollen",
+   "preset": "dust",
+   "rect": [
+    200,
+    20,
+    280,
+    160
+   ],
+   "color": "#ffd8a0",
+   "amount": 12,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "portal",
+   "shader": "portal",
+   "rect": [
+    196,
+    156,
+    54,
+    96
+   ],
+   "params": {
+    "tint": "#5ae6ff",
+    "intensity": 1.3
+   },
+   "z": 3
+  },
+  {
+   "name": "lichtstrahl",
+   "shader": "light_shaft",
+   "rect": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "polygon": [
+    [
+     372.0,
+     -70.0
+    ],
+    [
+     470.0,
+     -70.0
+    ],
+    [
+     310.0,
+     240.0
+    ],
+    [
+     226.0,
+     240.0
+    ]
+   ],
+   "params": {
+    "tint": "#ffc890",
+    "strength": 0.12,
+    "angle": 0.5
+   },
+   "z": 4
+  },
+  {
+   "name": "flussnebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    186,
+    480,
+    50
+   ],
+   "params": {
+    "tint": "#8a9ab8",
+    "strength": 0.14,
+    "speed": 0.04
+   },
+   "z": 0
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "himmel",
+   "polygon": [
+    [
+     40.0,
+     0.0
+    ],
+    [
+     480.0,
+     0.0
+    ],
+    [
+     480.0,
+     92.0
+    ],
+    [
+     330.0,
+     100.0
+    ],
+    [
+     230.0,
+     84.0
+    ],
+    [
+     190.0,
+     50.0
+    ],
+    [
+     150.0,
+     30.0
+    ],
+    [
+     100.0,
+     30.0
+    ],
+    [
+     40.0,
+     22.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "vulkan",
+   "polygon": [
+    [
+     112.0,
+     52.0
+    ],
+    [
+     168.0,
+     52.0
+    ],
+    [
+     200.0,
+     76.0
+    ],
+    [
+     236.0,
+     108.0
+    ],
+    [
+     54.0,
+     108.0
+    ],
+    [
+     90.0,
+     74.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "bach",
+   "polygon": [
+    [
+     28.0,
+     202.0
+    ],
+    [
+     452.0,
+     202.0
+    ],
+    [
+     452.0,
+     236.0
+    ],
+    [
+     28.0,
+     238.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "maschine",
+   "polygon": [
+    [
+     198.0,
+     158.0
+    ],
+    [
+     248.0,
+     158.0
+    ],
+    [
+     250.0,
+     250.0
+    ],
+    [
+     196.0,
+     250.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "saurier",
+   "polygon": [
+    [
+     250.0,
+     238.0
+    ],
+    [
+     290.0,
+     238.0
+    ],
+    [
+     290.0,
+     262.0
+    ],
+    [
+     250.0,
+     262.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "feuerstein",
+   "polygon": [
+    [
+     124.0,
+     251.0
+    ],
+    [
+     150.0,
+     251.0
+    ],
+    [
+     150.0,
+     267.0
+    ],
+    [
+     124.0,
+     267.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "farn",
+   "polygon": [
+    [
+     330.0,
+     150.0
+    ],
+    [
+     446.0,
+     150.0
+    ],
+    [
+     452.0,
+     270.0
+    ],
+    [
+     320.0,
+     270.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "links",
+   "polygon": [
+    [
+     0.0,
+     120.0
+    ],
+    [
+     28.0,
+     120.0
+    ],
+    [
+     28.0,
+     270.0
+    ],
+    [
+     0.0,
+     270.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "rechts",
+   "polygon": [
+    [
+     452.0,
+     150.0
+    ],
+    [
+     480.0,
+     150.0
+    ],
+    [
+     480.0,
+     270.0
+    ],
+    [
+     452.0,
+     270.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}

@@ -1,0 +1,582 @@
+{
+ "format": 1,
+ "scene_id": "cockpit",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#363c62",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "view_lab",
+   "image": "view_lab.png",
+   "pos": [
+    170,
+    5
+   ],
+   "z": -8,
+   "unshaded": true
+  },
+  {
+   "name": "view_urwald",
+   "image": "view_urwald.png",
+   "pos": [
+    170,
+    5
+   ],
+   "z": -8,
+   "unshaded": true
+  },
+  {
+   "name": "view_burg",
+   "image": "view_burg.png",
+   "pos": [
+    170,
+    5
+   ],
+   "z": -8,
+   "unshaded": true
+  },
+  {
+   "name": "view_station",
+   "image": "view_station.png",
+   "pos": [
+    170,
+    5
+   ],
+   "z": -8,
+   "unshaded": true
+  },
+  {
+   "name": "screen_glare",
+   "image": "screen_glare.png",
+   "pos": [
+    173,
+    8
+   ],
+   "z": -7,
+   "blend": "add",
+   "unshaded": true
+  },
+  {
+   "name": "holo",
+   "image": "holo.png",
+   "pos": [
+    5,
+    30
+   ],
+   "z": 4,
+   "unshaded": true
+  },
+  {
+   "name": "lamp_urwald",
+   "image": "lamp_urwald.png",
+   "pos": [
+    175,
+    128
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "lamp_burg",
+   "image": "lamp_burg.png",
+   "pos": [
+    214,
+    128
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "lamp_station",
+   "image": "lamp_station.png",
+   "pos": [
+    253,
+    128
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "lamp_home",
+   "image": "lamp_home.png",
+   "pos": [
+    292,
+    128
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "slot_1",
+   "image": "slot_1.png",
+   "pos": [
+    329,
+    74
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "slot_2",
+   "image": "slot_2.png",
+   "pos": [
+    375,
+    71
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "slot_3",
+   "image": "slot_3.png",
+   "pos": [
+    427,
+    69
+   ],
+   "z": 5,
+   "unshaded": true
+  },
+  {
+   "name": "core_glow",
+   "image": "core_glow.png",
+   "pos": [
+    324,
+    62
+   ],
+   "z": 4,
+   "blend": "add",
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "window",
+   "pos": [
+    190,
+    22
+   ],
+   "color": "#7088e0",
+   "energy": 1.3,
+   "scale": 1.6,
+   "height": 40,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "core",
+   "pos": [
+    384,
+    82
+   ],
+   "color": "#40d8ff",
+   "energy": 1.5,
+   "scale": 2.2,
+   "height": 40,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "zeitwahl",
+   "pos": [
+    238,
+    146
+   ],
+   "color": "#ffb860",
+   "energy": 0.6,
+   "scale": 1.6,
+   "height": 30,
+   "flicker": "fire_soft",
+   "shadow": false
+  },
+  {
+   "name": "scopes_l",
+   "pos": [
+    110,
+    92
+   ],
+   "color": "#40e0a0",
+   "energy": 0.6,
+   "scale": 1.4,
+   "height": 25,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "scopes_r",
+   "pos": [
+    240,
+    90
+   ],
+   "color": "#40d0e0",
+   "energy": 0.6,
+   "scale": 1.4,
+   "height": 25,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "jahr",
+   "pos": [
+    193,
+    48
+   ],
+   "color": "#ffa040",
+   "energy": 0.5,
+   "scale": 0.7,
+   "height": 15,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "hebel",
+   "pos": [
+    452,
+    130
+   ],
+   "color": "#ffb040",
+   "energy": 0.6,
+   "scale": 0.6,
+   "height": 20,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "warnung",
+   "pos": [
+    22,
+    40
+   ],
+   "color": "#ff8020",
+   "energy": 0.7,
+   "scale": 1.0,
+   "height": 30,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "luke",
+   "pos": [
+    14,
+    206
+   ],
+   "color": "#ffa040",
+   "energy": 0.4,
+   "scale": 0.5,
+   "height": 15,
+   "flicker": "pulse",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    0,
+    0,
+    480,
+    230
+   ],
+   "color": "#a0d0ff",
+   "amount": 26,
+   "z": 6
+  }
+ ],
+ "effects": [
+  {
+   "name": "bodennebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    190,
+    480,
+    80
+   ],
+   "params": {
+    "tint": "#283a70",
+    "strength": 0.18,
+    "speed": 0.03
+   },
+   "z": 3
+  },
+  {
+   "name": "monitorlicht",
+   "shader": "light_shaft",
+   "rect": [
+    140,
+    34,
+    110,
+    91
+   ],
+   "polygon": [
+    [
+     170.0,
+     34.0
+    ],
+    [
+     212.0,
+     34.0
+    ],
+    [
+     250.0,
+     125.0
+    ],
+    [
+     140.0,
+     125.0
+    ]
+   ],
+   "params": {
+    "tint": "#60a0d0",
+    "strength": 0.07,
+    "angle": 0.0,
+    "speed": 0.2
+   },
+   "z": 3
+  }
+ ],
+ "markers": {
+  "year_display": [
+   193,
+   48
+  ]
+ },
+ "params": {
+  "window_light": {
+   "lab": "#7088e0",
+   "urwald": "#ffa860",
+   "burg": "#8070e0",
+   "station": "#60b0ff"
+  }
+ },
+ "hotspots": [
+  {
+   "id": "fenster",
+   "polygon": [
+    [
+     167.0,
+     2.0
+    ],
+    [
+     215.0,
+     2.0
+    ],
+    [
+     215.0,
+     38.0
+    ],
+    [
+     167.0,
+     38.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "anzeigen",
+   "polygon": [
+    [
+     150.0,
+     38.0
+    ],
+    [
+     236.0,
+     38.0
+    ],
+    [
+     236.0,
+     66.0
+    ],
+    [
+     304.0,
+     70.0
+    ],
+    [
+     304.0,
+     122.0
+    ],
+    [
+     70.0,
+     122.0
+    ],
+    [
+     70.0,
+     70.0
+    ],
+    [
+     150.0,
+     66.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "kern",
+   "polygon": [
+    [
+     322.0,
+     64.0
+    ],
+    [
+     452.0,
+     62.0
+    ],
+    [
+     452.0,
+     100.0
+    ],
+    [
+     322.0,
+     100.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "hebel",
+   "polygon": [
+    [
+     440.0,
+     120.0
+    ],
+    [
+     462.0,
+     120.0
+    ],
+    [
+     472.0,
+     196.0
+    ],
+    [
+     438.0,
+     196.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "luke",
+   "polygon": [
+    [
+     0.0,
+     150.0
+    ],
+    [
+     40.0,
+     150.0
+    ],
+    [
+     50.0,
+     252.0
+    ],
+    [
+     0.0,
+     252.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziel-urwald",
+   "polygon": [
+    [
+     161.0,
+     127.0
+    ],
+    [
+     198.0,
+     127.0
+    ],
+    [
+     198.0,
+     163.0
+    ],
+    [
+     161.0,
+     163.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziel-burg",
+   "polygon": [
+    [
+     200.0,
+     127.0
+    ],
+    [
+     237.0,
+     127.0
+    ],
+    [
+     237.0,
+     163.0
+    ],
+    [
+     200.0,
+     163.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziel-station",
+   "polygon": [
+    [
+     239.0,
+     127.0
+    ],
+    [
+     276.0,
+     127.0
+    ],
+    [
+     276.0,
+     163.0
+    ],
+    [
+     239.0,
+     163.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "ziel-home",
+   "polygon": [
+    [
+     278.0,
+     127.0
+    ],
+    [
+     315.0,
+     127.0
+    ],
+    [
+     315.0,
+     163.0
+    ],
+    [
+     278.0,
+     163.0
+    ]
+   ],
+   "art": []
+  }
+ ],
+ "script": "res://scripts/presentation/rooms/cockpit_room.gd"
+}

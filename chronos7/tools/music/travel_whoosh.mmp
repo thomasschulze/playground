@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!DOCTYPE lmms-project>
+<lmms-project type="song" version="1.0" creator="LMMS" creatorversion="1.2.2">
+  <head bpm="120" timesig_numerator="4" timesig_denominator="4" mastervol="100" masterpitch="0"/>
+  <song>
+    <trackcontainer type="song" visible="1" width="600" height="300" x="5" y="5" maximized="0" minimized="0">
+    <track type="0" muted="0" solo="0" name="Tunnel-Rauschen">
+      <instrumenttrack vol="70" pan="0" fxch="0" pitch="0" basenote="57" pitchrange="1">
+        <instrument name="tripleoscillator">
+          <tripleoscillator modalgo1="2" modalgo2="2" wavetype0="6" vol0="40" coarse0="0" finel0="0" finer0="0" pan0="0" phoffset0="0" stphdetun0="0" userwavefile0="" wavetype1="6" vol1="30" coarse1="0" finel1="0" finer1="0" pan1="30" phoffset1="0" stphdetun1="0" userwavefile1="" wavetype2="2" vol2="0" coarse2="0" finel2="0" finer2="0" pan2="-30" phoffset2="0" stphdetun2="0" userwavefile2=""/>
+        </instrument>
+        <eldata fres="1.4" ftype="0" fcut="300" fwet="1">
+          <elvol lpdel="0" amt="1.0" rel="1.2" latt="0" sus="0.0" lspd="0.1" att="1.4" pdel="0" lamt="0" dec="1.0" x100="0" lshp="0" hold="0.0"/>
+          <elcut lpdel="0" amt="0.9" rel="1.0" latt="0" sus="0.6" lspd="0.1" att="1.6" pdel="0" lamt="0" dec="1.0" x100="0" lshp="0" hold="0.0"/>
+          <elres lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+          <elpitch lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+          <elpan lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+        </eldata>
+        <chordcreator chord-enabled="0" chord="0" chordrange="1"/>
+        <arpeggiator arp-enabled="0" arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0"/>
+        <midiport inputcontroller="0" outputcontroller="0" inputchannel="0" outputchannel="1" fixedinputvelocity="-1" fixedoutputvelocity="-1" outputprogram="1" basevelocity="63" readable="0" writable="0"/>
+        <fxchain numofeffects="0" enabled="0"/>
+      </instrumenttrack>
+      <pattern pos="0" len="384" type="1" name="Tunnel-Rauschen" muted="0" steps="16">
+          <note pos="0" len="240" key="45" vol="100" pan="0"/>
+      </pattern>
+    </track>
+    <track type="0" muted="0" solo="0" name="Sprung-Anstieg">
+      <instrumenttrack vol="48" pan="0" fxch="0" pitch="0" basenote="57" pitchrange="1">
+        <instrument name="tripleoscillator">
+          <tripleoscillator modalgo1="2" modalgo2="2" wavetype0="2" vol0="30" coarse0="0" finel0="0" finer0="0" pan0="0" phoffset0="0" stphdetun0="0" userwavefile0="" wavetype1="2" vol1="30" coarse1="0" finel1="12" finer1="-12" pan1="30" phoffset1="0" stphdetun1="0" userwavefile1="" wavetype2="0" vol2="0" coarse2="0" finel2="0" finer2="0" pan2="-30" phoffset2="0" stphdetun2="0" userwavefile2=""/>
+        </instrument>
+        <eldata fres="0.8" ftype="0" fcut="1800" fwet="1">
+          <elvol lpdel="0" amt="1.0" rel="0.8" latt="0" sus="0.0" lspd="0.1" att="1.5" pdel="0" lamt="0" dec="0.6" x100="0" lshp="0" hold="0.0"/>
+          <elcut lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+          <elres lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+          <elpitch lpdel="0" amt="1.0" rel="0.6" latt="0" sus="0.0" lspd="0.1" att="1.8" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+          <elpan lpdel="0" amt="0" rel="0.1" latt="0" sus="0.5" lspd="0.1" att="0.0" pdel="0" lamt="0" dec="0.5" x100="0" lshp="0" hold="0.0"/>
+        </eldata>
+        <chordcreator chord-enabled="0" chord="0" chordrange="1"/>
+        <arpeggiator arp-enabled="0" arp="0" arprange="1" arptime="100" arpgate="100" arpdir="0" arpmode="0"/>
+        <midiport inputcontroller="0" outputcontroller="0" inputchannel="0" outputchannel="1" fixedinputvelocity="-1" fixedoutputvelocity="-1" outputprogram="1" basevelocity="63" readable="0" writable="0"/>
+        <fxchain numofeffects="0" enabled="0"/>
+      </instrumenttrack>
+      <pattern pos="0" len="384" type="1" name="Sprung-Anstieg" muted="0" steps="16">
+          <note pos="0" len="240" key="33" vol="80" pan="0"/>
+          <note pos="0" len="240" key="40" vol="80" pan="0"/>
+          <note pos="0" len="240" key="45" vol="80" pan="0"/>
+      </pattern>
+    </track>
+    </trackcontainer>
+    <fxmixer visible="0" width="561" height="332" x="5" y="310" maximized="0" minimized="0">
+      <fxchannel num="0" name="Master" muted="0" soloed="0" volume="1">
+        <fxchain numofeffects="1" enabled="1">
+          <effect name="reverbsc" on="1" wet="0.5" gate="0" autoquit="1" autoquit_numerator="4" autoquit_denominator="4" syncmode="0">
+            <reverbsc input_gain="0" size="0.8" color="10000" output_gain="0"/>
+            <key/>
+          </effect>
+        </fxchain>
+      </fxchannel>
+    </fxmixer>
+    <timeline lp0pos="0" lp1pos="384" lpstate="0"/>
+    <controllers/>
+    <projectnotes visible="0" width="640" height="400" x="1" y="1" maximized="0" minimized="0"><![CDATA[CHRONOS-7 – generated by tools/music/compose.py]]></projectnotes>
+  </song>
+</lmms-project>

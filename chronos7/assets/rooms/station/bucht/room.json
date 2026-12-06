@@ -1,0 +1,512 @@
+{
+ "format": 1,
+ "scene_id": "station.bucht",
+ "size": [
+  480,
+  270
+ ],
+ "source": "technopeasant-backdrops",
+ "ambient": "#3c4270",
+ "layers": [
+  {
+   "name": "bg",
+   "image": "bg.png",
+   "pos": [
+    0,
+    0
+   ],
+   "z": -10,
+   "normal": "bg_n.png"
+  },
+  {
+   "name": "chest_open",
+   "image": "chest_open.png",
+   "pos": [
+    374,
+    177
+   ],
+   "z": -8,
+   "when": {
+    "flag": "station.schrank",
+    "invert": false
+   },
+   "normal": "chest_open_n.png"
+  },
+  {
+   "name": "drohne",
+   "image": "drohne.png",
+   "pos": [
+    135,
+    205
+   ],
+   "z": -6,
+   "when": {
+    "flag": "picked-up:drohne",
+    "invert": true
+   },
+   "normal": "drohne_n.png"
+  },
+  {
+   "name": "beacons",
+   "image": "beacons.png",
+   "pos": [
+    21,
+    20
+   ],
+   "z": -5,
+   "unshaded": true
+  }
+ ],
+ "lights": [
+  {
+   "name": "portal",
+   "pos": [
+    50,
+    82
+   ],
+   "color": "#5ae6ff",
+   "energy": 1.6,
+   "scale": 2.4,
+   "height": 40,
+   "flicker": "pulse",
+   "shadow": false
+  },
+  {
+   "name": "planet",
+   "pos": [
+    140,
+    20
+   ],
+   "color": "#5a90ff",
+   "energy": 0.8,
+   "scale": 1.5,
+   "height": 60,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "spot_0",
+   "pos": [
+    74,
+    43
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "spot_1",
+   "pos": [
+    148,
+    75
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "spot_2",
+   "pos": [
+    400,
+    27
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "spot_3",
+   "pos": [
+    349,
+    65
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "spot_4",
+   "pos": [
+    160,
+    181
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "neon",
+   "shadow": false
+  },
+  {
+   "name": "spot_5",
+   "pos": [
+    377,
+    181
+   ],
+   "color": "#b8d8ff",
+   "energy": 0.55,
+   "scale": 0.8,
+   "height": 30,
+   "flicker": "steady",
+   "shadow": false
+  },
+  {
+   "name": "warn_1",
+   "pos": [
+    30,
+    60
+   ],
+   "color": "#ffa020",
+   "energy": 0.9,
+   "scale": 0.9,
+   "height": 20,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "warn_2",
+   "pos": [
+    95,
+    160
+   ],
+   "color": "#ffa020",
+   "energy": 0.7,
+   "scale": 0.8,
+   "height": 20,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "warn_3",
+   "pos": [
+    420,
+    150
+   ],
+   "color": "#ffa020",
+   "energy": 0.7,
+   "scale": 0.8,
+   "height": 20,
+   "flicker": "blink",
+   "shadow": false
+  },
+  {
+   "name": "triebwerk",
+   "pos": [
+    260,
+    140
+   ],
+   "color": "#7a60ff",
+   "energy": 0.5,
+   "scale": 2.6,
+   "height": 60,
+   "flicker": "fire_soft",
+   "shadow": false
+  }
+ ],
+ "particles": [
+  {
+   "name": "portal_funken",
+   "preset": "dust",
+   "rect": [
+    14,
+    30,
+    70,
+    110
+   ],
+   "color": "#a0f4ff",
+   "amount": 20,
+   "z": 4
+  },
+  {
+   "name": "staub",
+   "preset": "dust",
+   "rect": [
+    90,
+    0,
+    340,
+    230
+   ],
+   "color": "#b0c8ff",
+   "amount": 26,
+   "z": 5
+  }
+ ],
+ "effects": [
+  {
+   "name": "portal",
+   "shader": "portal",
+   "rect": [
+    14,
+    22,
+    70,
+    120
+   ],
+   "params": {
+    "tint": "#5ae6ff",
+    "intensity": 1.0,
+    "speed": 0.8
+   },
+   "z": 3
+  },
+  {
+   "name": "bodennebel",
+   "shader": "fog",
+   "rect": [
+    0,
+    200,
+    480,
+    70
+   ],
+   "params": {
+    "tint": "#30408a",
+    "strength": 0.18,
+    "speed": 0.04
+   },
+   "z": 4
+  },
+  {
+   "name": "fensterlicht",
+   "shader": "light_shaft",
+   "rect": [
+    100,
+    2,
+    160,
+    228
+   ],
+   "polygon": [
+    [
+     100.0,
+     2.0
+    ],
+    [
+     150.0,
+     2.0
+    ],
+    [
+     260.0,
+     230.0
+    ],
+    [
+     170.0,
+     230.0
+    ]
+   ],
+   "params": {
+    "tint": "#6090ff",
+    "strength": 0.08,
+    "angle": -0.4,
+    "speed": 0.12
+   },
+   "z": 4
+  }
+ ],
+ "markers": {},
+ "hotspots": [
+  {
+   "id": "fenster",
+   "polygon": [
+    [
+     97.0,
+     0.0
+    ],
+    [
+     186.0,
+     0.0
+    ],
+    [
+     186.0,
+     28.0
+    ],
+    [
+     150.0,
+     32.0
+    ],
+    [
+     150.0,
+     44.0
+    ],
+    [
+     104.0,
+     46.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "maschine",
+   "polygon": [
+    [
+     85.0,
+     82.0
+    ],
+    [
+     82.3,
+     105.0
+    ],
+    [
+     74.5,
+     124.4
+    ],
+    [
+     62.8,
+     137.4
+    ],
+    [
+     49.0,
+     142.0
+    ],
+    [
+     35.2,
+     137.4
+    ],
+    [
+     23.5,
+     124.4
+    ],
+    [
+     15.7,
+     105.0
+    ],
+    [
+     13.0,
+     82.0
+    ],
+    [
+     15.7,
+     59.0
+    ],
+    [
+     23.5,
+     39.6
+    ],
+    [
+     35.2,
+     26.6
+    ],
+    [
+     49.0,
+     22.0
+    ],
+    [
+     62.8,
+     26.6
+    ],
+    [
+     74.5,
+     39.6
+    ],
+    [
+     82.3,
+     59.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "tafel",
+   "polygon": [
+    [
+     440.0,
+     194.0
+    ],
+    [
+     477.0,
+     194.0
+    ],
+    [
+     477.0,
+     218.0
+    ],
+    [
+     440.0,
+     218.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "schrank",
+   "polygon": [
+    [
+     372.0,
+     176.0
+    ],
+    [
+     416.0,
+     176.0
+    ],
+    [
+     418.0,
+     230.0
+    ],
+    [
+     370.0,
+     230.0
+    ]
+   ],
+   "art": []
+  },
+  {
+   "id": "drohne",
+   "polygon": [
+    [
+     132.0,
+     202.0
+    ],
+    [
+     168.0,
+     202.0
+    ],
+    [
+     168.0,
+     226.0
+    ],
+    [
+     132.0,
+     226.0
+    ]
+   ],
+   "art": [
+    "drohne"
+   ]
+  },
+  {
+   "id": "rechts",
+   "polygon": [
+    [
+     424.0,
+     30.0
+    ],
+    [
+     480.0,
+     30.0
+    ],
+    [
+     480.0,
+     190.0
+    ],
+    [
+     438.0,
+     190.0
+    ],
+    [
+     424.0,
+     178.0
+    ]
+   ],
+   "art": []
+  }
+ ]
+}
