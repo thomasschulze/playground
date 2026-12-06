@@ -43,6 +43,11 @@ Auch `scripts/sim` hat eine azyklische Ordnung seiner Unterordner (`SIM_PACKAGES
 (Aggregatwurzel: hält Karte, Entities und Systeme, die ihrerseits die Welt bekommen; `SIM_HUB_CLASSES`) – nur `systems`, `ai`, `commands`, `setup` dürfen sie nennen (Positivliste `SIM_HUB_USERS`; die Blätter `core`, `entities`, `map`, `path` nie);
 `Sim`/`SimView`/`SimulationApi` darf kein Unterordner nennen.
 
+Auch `scripts/gfx` ist zweigeteilt (`GFX_PACKAGES` im Architekturtest, samt Vollständigkeits-/Zyklentest und Gegenprobe des Detektors): `gfx/kit` ist das Zeichenwerkzeug
+(`UiPainter`, `UiCursors`, `PixelFont`, `TextStyle`, `SpriteAtlas`/`AtlasFrame`/`SpriteBank`, `GfxPalette`, `GfxMath`, `PlanetSprite`/`PlanetOptions` samt Planeten-Shader, `DrawLayerNode`)
+und kennt weder `gfx/world` noch irgendeine Sim-Klasse (nur `data`); `gfx/world` (`WorldView`, `*Renderer`, `RenderContext`, `EffectsSystem`/`EventEffects`/`AmbientEmitters`, `Minimap`, `FogLayer`, `DecalLayer`,
+`TerrainAssets`, `UnitVisuals`, Nebel-/Flüssigkeits-Shader) zeichnet das Read-Model mit dem Werkzeug aus `kit`. Direkt in `scripts/gfx` liegen keine Skripte.
+
 `app/dev/` (ShotDirector, Beispieldaten der Nachbesprechung) ist per `exclude_filter` aus allen Exporten ausgeschlossen; `Boot` lädt es nur dynamisch über den Pfad, wenn es existiert (`--shot`, `--scene=debrief`). Kein anderes Skript benennt `ShotDirector` (Test).
 
 `gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
@@ -136,7 +141,7 @@ Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `script
   gezeichnet wird von Zeichnern mit gemeinsamer Schnittstelle `EntityRenderer.draw(canvas, entity, origin)` (`BuildingRenderer`, `UnitRenderer` mit
   Zuordnung `drawer`-Name → `VehicleRenderer`/`InfantryRenderer`/`BeastRenderer`, `AirUnitRenderer`, `OverlayRenderer`) plus `CrystalFieldRenderer`/`ProjectileRenderer`;
   gemeinsamer lesender Zustand `RenderContext`. `DrawLayerNode` (gfx) ersetzt `WorldView.Layer` und `ui/scenes/draw_layer.gd`. Fabriken statt Zweiphasen-Init:
-  `WorldView.create(...)`, `PlanetSprite.create(biome, size, opts)` (+ `place_at`, `quantize_rotation`, `diameter` nur lesbar). `draw_brackets`/`draw_health_bar` → `UiPainter`.
+  `WorldView.create(...)`, `PlanetSprite.create(biome, size, opts)` (+ `place_at`, `quantize_rotation`, `diameter` nur lesbar). `draw_brackets` (seit Paket 8 `draw_selection_brackets(canvas, Rect2, color)`)/`draw_health_bar` → `UiPainter`.
   Enums statt Strings: `PixelFont` nutzt `HorizontalAlignment`, Schatten `Color` (`PixelFont.NO_SHADOW`), `UiPainter.PanelStyle`/`ButtonState`, `SpriteBank.SmokeTone`
   (Atlas-Schlüssel unverändert), `UiCursors.Kind.*` (`StringName`); `UiPainter.col` → `color_named`. `team` → `team_color`. `SpriteAtlas.frame` liefert für unbekannte
   Schlüssel einen magentafarbenen 8×8-Platzhalter und warnt einmal je Schlüssel (`missing_keys()` zum Prüfen).
@@ -186,15 +191,14 @@ Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `script
   *Typ-Klassifikation (OO-004)*: `EntityClass` (`scripts/data`, statisch, arbeitet auf der Definition statt auf Instanzen: `is_air/is_infantry/is_vehicle/is_beast/is_harvester/is_deployer/is_capturer/is_dropship/is_scripted/is_untargetable`
   für Einheiten, `is_wall/is_walkable/has_dock/is_repair_pad/is_radar/is_base_anchor` für Gebäude, `move_class`, `MOVE_*`) ersetzt alle `def["move"] == …`/`def.get("wall")`/`def.get("special") == …`-Abfragen in sim, gfx und audio;
   `Unit._init`/`Building._init` leiten ihre Flags daraus ab (ein Test prüft Gleichheit für alle Typen).
-  *Sichtbarkeit (OO-003)*: `SimView.can_see(player, entity)` ist die einzige Nebelregel (eigene/verbündete immer; Gebäude ab erkundeter MITTE; Einheiten auf sichtbarem Feld, Position auf die Karte geklemmt; Spieler ohne Nebelzustand sieht alles),
+  *Sichtbarkeit (OO-003)*: `SimView.can_see(player, entity)` (seit Paket 8 reicht es nur an `FogSystem.can_see` durch) ist die einzige Nebelregel (eigene/verbündete immer; Gebäude ab erkundeter MITTE; Einheiten auf sichtbarem Feld, Position auf die Karte geklemmt; Spieler ohne Nebelzustand sieht alles),
   `SimView.is_marked_on_radar` zusätzlich ohne getauchte feindliche Einheiten. `WorldView._collect_visible`, `Minimap.refresh` (Pixelschleife auf dem Rohlayer bleibt) und `GameController._visible_target` rufen sie.
   Bewusst vereinheitlichte Randunterschiede (in allen Bildern ohne Pixelwirkung): Minimap prüfte Gebäude an der Ecke statt Mitte, `GameController` behandelte Verbündete wie Gegner, Minimap blendete bei fehlendem Nebelzustand Gegner aus.
   *Pakete (CA-004)*: `OWNER_ANY` liegt in `Const`; `MapGenerator` wanderte von `sim/map` nach `sim/setup` (löst den Zyklus map↔path); `SimOptions` (Optionsschlüssel, `Sim.OPT_*` bleibt als Alias) löst setup↔Fassade; `SIM_PACKAGES`-Matrix siehe oben.
   *CA-005*: `SceneManager._go` prüft nicht mehr `SceneFactory.has_scene`; der Builder meldet unbekannte Szenen (`SceneFactory.create`: `push_error` + `null`); `_swap` baut zuerst und räumt die alte Szene erst bei Erfolg ab (sonst bleibt sie stehen).
   *CA-003*: `TextMetricsPort` (ui/ports: `text_width`, `wrap_text`; Null-Objekt ohne Umbruch), Adapter `PixelFontMetrics` (ui/scenes, gebaut in `GameScene._ports_for`); `GameScreenPorts.text` ersetzt `painter.font.wrap_text` im `MessageLog`.
   `GameScreenPorts.painter` bleibt nur fürs Zeichnen (Pausenmenü).
-  *OO-007*: `AiProfile.make` liefert eine `AiProfile`-Instanz mit benannten Feldern (`apply_overrides` für die camelCase-Schlüssel des Stellvertreter-Profils), `PlayerStats` (sim/entities; `record_loss/record_kill`, `to_dict()` mit den JS-Schlüsseln für
-  Szenenparameter/Bewertung) ersetzt die 7-Schlüssel-Dictionaries von `SimView.stats` (der Trace-Hash nutzt Statistik nicht).
+  *OO-007*: `AiProfile.make` liefert eine `AiProfile`-Instanz mit benannten Feldern (`apply_overrides` für die camelCase-Schlüssel des Stellvertreter-Profils), `PlayerStats` (sim/entities; `record_loss/record_kill`; seit Paket 8 ohne `to_dict()`: `snapshot()` und die Felder selbst) ersetzt die 7-Schlüssel-Dictionaries von `SimView.stats` (der Trace-Hash nutzt Statistik nicht).
   *OO-011/012*: `WorldView._add_layer` statt `_layers[1]/[3]`; tote Kamerahelfer (`Camera.altitude_px`, `tile_to_screen_elevated`, `screen_to_world_px`, `world_px_to_screen`, `ALTITUDE_DRAW_FACTOR`) entfernt, `Camera` rundet über `GfxMath.js_round`;
   `AlliancePalette` (ui/common) benennt die Rohfarben des Allianzblaus (Galaxie, Missionswahl, Nachbesprechung, Abspann).
 
@@ -226,6 +230,19 @@ Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `script
   *Struktur*: `GameSession.world` privat, Leser über `GameSession.view`; `ModeContext` mit Pflichtparametern und `issue_command`; `SceneFactory.create` liefert für das Spiel ohne Geländedateien `null` (alte Szene bleibt); `Sim.category_of` entfernt;
   `UnitVisuals` ohne `flying` (WorldView nutzt `u.is_air`); `DrawLayerNode.attach(parent, painter, z)` statt fünf Kopien; `WarnOnce` (scripts/data) statt sechs Kopien „einmal je Schlüssel melden“.
 
+  **Nacharbeit Paket 8** (Rest der 3. Review-Runde, hash-neutral: Sim-Regeln, Golden Traces und Soak `--long` unverändert grün; bildgleich: alle 11 Szenen und 30 Zusatzbilder pixelgleich zu `git archive HEAD`, `tools/check_planets.sh` 7/7; 293 Tests):
+  *OO-016*: `MissionState.objectives` ist `Array[MissionObjective]` (`text`, `done`), `.progress` ein `MissionProgress` (`harvested`, `goal`, `fraction()`) oder `null` ohne Erntenziel; `MissionState.open_objective()` (erstes unerfülltes Ziel oder `null`)
+  ersetzt die Schleifen in `HudView`; Leser: `HudView`, `PauseMenu`, `GameEventRouter`, `MissionSetup`, `MissionSystem` (gleiche Zeilen, nur Datenform). `MissionInfo` (scripts/data: `id`, `planet`, `title`, `biome`, `biome_name`, `galaxy_pos`, `map_size`, `briefing`,
+  `objective_texts`, `has_survive_objective`, `enemy_names`, und die rohe Definition als `def` für `Sim.create_world`) baut `MissionInfo.build_all()` einmal in `Services` (`missions: Array[MissionInfo]`, `mission(id)` meldet unbekannte Ids und liefert die erste Mission,
+  `find_mission(id)` liefert `null` ohne Meldung); alle Szenen, `GameSession` (`GameSession.new(MissionInfo, …)`), `GameScreenModel.mission` und `MissionEndTracker` lesen Felder statt Dictionary-Schlüssel. `MissionDefs` bleibt unverändert.
+  *OO-017*: `DebriefParams.stats` ist ein `PlayerStats` (Momentaufnahme `PlayerStats.snapshot()` im `MissionEndTracker`), `MissionRating.rate_mission(stats: PlayerStats, won)`; `PlayerStats.to_dict()`/`KEYS`/`DebriefParams.STAT_KEYS` entfernt (kein Test, kein JS-Vergleich brauchte sie);
+  `DebriefScene` liest Felder. *OO-021*: die Sichtbarkeitsregel liegt im `FogSystem` (`can_see`, `is_marked_on_radar`, `is_visible_at`, `is_explored_at`); `SimView` und `SimWorld.is_visible/is_explored` reichen nur durch, `SimWorld._fog_at` entfällt
+  (die Ebenen halten nur 0/1, daher `!= 0` überall gleich).
+  *S3*: `scripts/gfx/kit` und `scripts/gfx/world` (siehe Schichten; `git mv` samt `.uid`, Shader nach `kit/shaders` (Planet) bzw. `world/shaders` (Nebel, Flüssigkeit), `tools/golden/gen_palette.mjs` schreibt nach `gfx/kit/palette.gd`). Kein Zyklus kit ↔ world:
+  `kit` nennt nie eine `world`-Klasse (`SpriteBank` blieb ein reiner Atlas-Zugriff in `kit`, `DecalLayer`/`EffectsSystem` liegen in `world`).
+  *API-021/-022/-024 (nur Triviales)*: `UiPainter.draw_selection_brackets(canvas, Rect2, color)` (vorher `draw_brackets` mit vier Zahlen), `Frames.draw_corner_marks(canvas, Rect2, color, length)` (vorher `draw_corner_brackets`, andere Zeichnung: ohne Schatten, gerundet),
+  `Frames.draw_outline(canvas, Rect2, color)` (vorher `BuildColumnView.outline`). `Commands`-Koordinaten bleiben `x, y` als `float` (Hash); `GfxPalette.team_color_of` (generiert) und `MusicPlayer._step_track(t, …)` unverändert.
+
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
   `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
@@ -240,7 +257,7 @@ Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `script
   *Parameterlisten*: `GameController(view_camera, sel, ports: GameScreenPorts, issue_command)`, `Sidebar(game_controller, ports)`, `PauseMenu(ports, world)` meldet über Signale
   (`resume_requested`, `restart_requested`, `abandon_requested`) statt Callables; `ServicePorts` ist die gemeinsame Basis von `Services` und `GameScreenPorts` (`Services.create(ports, …)`);
   `UiPainter.panel/button/bar/vbar/caption` nehmen `Rect2`/`Vector2`.
-  *Typlücken*: `select(Array[Entity])`, `Services.missions: Array[Dictionary]`, `wrap_text` ↔ `MessageLog` mit `PackedStringArray`, `_down_at` → `bool` + `Vector2`, `ending_status` nutzt `Protocol.MissionStatus.RUNNING`.
+  *Typlücken*: `select(Array[Entity])`, `Services.missions` (seit Paket 8 `Array[MissionInfo]`), `wrap_text` ↔ `MessageLog` mit `PackedStringArray`, `_down_at` → `bool` + `Vector2`, `ending_status` nutzt `Protocol.MissionStatus.RUNNING`.
   Neue/erweiterte Tests: `test_ui_interaction` (Modus-Virtuale, Kamera-Scroller, Vorschau/Ansichtsoptionen, Tooltip/Ping, Widget-Zustand, Pausenmenü-Signale), `test_input_mapper`, `test_game_controller`, `test_playthrough`.
 
 ## Offene Punkte
@@ -267,10 +284,8 @@ Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
 - *API*: `x, y` neben `Vector2` an einigen Stellen (`note_alert`/`Sidebar.ping` seit Paket 7 mit `Vector2`; `Commands` bewusst `x, y` als Doppelwert); `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
   `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
 
-**3. Review-Runde, Rest nach Paket 7** (bewusst offen, jeweils ohne Regeländerung möglich):
-- *OO-016* `MissionState` typisieren (Missionsdaten laufen weiter als Dictionary durch `Services.missions`/Szenenparameter; ein typisiertes `MissionInfo` fehlt); *OO-017* `PlayerStats` an die Szenen durchreichen (heute `to_dict()` in `DebriefParams`);
-  *OO-021* `SimView` → `FogSystem` verlagern (Sichtbarkeitsregel liegt in `SimView.can_see`).
-- *S3* gfx-Unterordner (Zeichner, Planet, Minimap …) – gfx bleibt flach. *API-021*: nicht umgesetzt (kein eindeutiger, trivialer Umbau). *API-022*: `Commands`-Koordinaten bleiben `x, y` (Vector2 = float32, siehe Paket 7).
+**3. Review-Runde, Rest nach Paket 8** (bewusst offen, jeweils ohne Regeländerung möglich; erledigt in Paket 8: OO-016, OO-017, OO-021, S3, API-021):
+- *API-022*: `Commands`-Koordinaten bleiben `x, y` (Vector2 = float32, siehe Paket 7). Szenenparameter laufen weiter als Dictionary durch `SceneNavigator` (`DebriefParams` trägt nun aber ein `PlayerStats`-Objekt statt Zahlenschlüssel).
 - *API-024* nur teilweise: neue `push_error`-Meldungen für Audio-Manifest und Landungs-Himmel; `GfxPalette.team_color_of` (generierte Datei) fällt weiter still auf Blau zurück. `MusicPlayer._step_track(t, …)` heißt noch `t` (Spurobjekt, nicht Zeit).
 
 Betrieb:

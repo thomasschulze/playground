@@ -15,7 +15,7 @@ var players: Array[PlayerState] = []
 var units: Array[Unit] = []
 var buildings: Array[Building] = []
 var projectiles: Array[Projectile] = []
-## Pro Spieler `{unitsBuilt, unitsLost, unitsKilled, buildingsBuilt, buildingsLost, buildingsKilled, harvested}`
+## Pro Spieler die Zähler (`PlayerStats`)
 var stats: Array[PlayerStats] = []
 var mission: MissionState = null
 var next_id := 1
@@ -360,16 +360,8 @@ func can_enter(unit_id: int, target_id: int) -> bool:
 
 
 func is_visible(player: int, x: float, y: float) -> bool:
-	return _fog_at(players[player].fog.visible, x, y)
+	return fog.is_visible_at(player, x, y)
 
 
 func is_explored(player: int, x: float, y: float) -> bool:
-	return _fog_at(players[player].fog.explored, x, y)
-
-
-func _fog_at(layer: PackedByteArray, x: float, y: float) -> bool:
-	var tx := floori(x)
-	var ty := floori(y)
-	if not map.in_bounds(tx, ty):
-		return false
-	return layer[map.idx(tx, ty)] == 1
+	return fog.is_explored_at(player, x, y)

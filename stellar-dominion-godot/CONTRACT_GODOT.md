@@ -19,7 +19,7 @@ Die Sim hat zwei Gesichter (beide RefCounted, beide in `scripts/sim/`):
 * `SimView` – **lesende** Basis: Read-Model-Getter (`tick`, `time`, `map`, `players`, `units`, `buildings`, `projectiles`,
   `mission`, `stats`) und alle Abfragen (`get_entity`, `pick`, `units_in_rect`, `can_*`, `build_options`, `are_enemies`,
   `base_center`, `is_visible`, `is_explored`, `can_see`, `is_marked_on_radar`). `stats` ist ein `Array[PlayerStats]`
-  (benannte Zähler, `to_dict()` in der JS-Form). gfx und alle UI-Lesekomponenten (Auswahl, Hover, Seitenleiste, Befehlsauflösung)
+  (benannte Zähler; `snapshot()` friert den Stand ein). gfx und alle UI-Lesekomponenten (Auswahl, Hover, Seitenleiste, Befehlsauflösung)
   tippen auf diesen Typ; er hat weder `step` noch `issue` noch `drain_events`.
 * `SimulationApi extends SimView` – ergänzt `step`, `issue`, `drain_events`. Nur wer die Sim antreibt (`GameSession` – privat, Leser
   sehen `GameSession.view: SimView` –, `ShotDirector`, Tests) hält sie; `Sim.create_world` liefert sie. Die UI gibt Befehle ausschließlich über
@@ -68,7 +68,8 @@ ganzzahlige Tile-Indizes; Pixel kennt die Sim nicht. Je Methode steht der Einhei
 | `map.zones` `map.decor` | `Array[Dictionary]` (`x`, `y`, `radius` / `kind`, `x`, `y`, `variant`) |
 | `fog.explored` `fog.visible` `fog.version` | `PackedByteArray`, `PackedByteArray`, `int` |
 | `mission.timer` (`null` = kein Timer) | `mission.timer` (`-1.0` = kein Timer) |
-| `mission.progress` (`null`) | `mission.progress` (`{}` = keine Anzeige) |
+| `mission.progress` (`null`) | `mission.progress`: `MissionProgress` (`harvested`, `goal`) oder `null` = keine Anzeige |
+| `mission.objectives` (`[{text, done}]`) | `Array[MissionObjective]` (`text`, `done`); `mission.open_objective()` = erstes unerfülltes oder `null` |
 | `mission.status` | `StringName` aus `Protocol.MissionStatus` |
 | `buildOptions[i]` (Dictionary) | `BuildOption` (`sim/entities/build_option.gd`, typisierte Felder, s. u.) |
 | `buildOptions[i].blockedBy` | `BuildOption.blocked_by`: `StringName` aus `Protocol.BlockedBy`, `&""` = nicht blockiert |

@@ -2,6 +2,18 @@ extends TestCase
 ## Oberflächenszenen, Widgets und Szenenmanager mit echten Eingaben (ohne Fenster).
 
 
+static func _stats(units_built: int, units_lost: int, units_killed: int, buildings_built: int, buildings_lost: int, buildings_killed: int, harvested: float) -> PlayerStats:
+	var s := PlayerStats.new()
+	s.units_built = units_built
+	s.units_lost = units_lost
+	s.units_killed = units_killed
+	s.buildings_built = buildings_built
+	s.buildings_lost = buildings_lost
+	s.buildings_killed = buildings_killed
+	s.harvested = harvested
+	return s
+
+
 func test_format_helpers() -> void:
 	check_equal(Frames.format_time(754.0), "12:34", "Minuten:Sekunden")
 	check_equal(Frames.format_time(3725.0), "1:02:05", "Stunden")
@@ -138,8 +150,7 @@ func test_every_scene_builds_and_updates() -> void:
 		SceneNames.BRIEFING: MissionParams.to_params(3), SceneNames.LANDING: MissionParams.to_params(2), SceneNames.GAME: MissionParams.to_params(2),
 		SceneNames.OPTIONS: BackParams.to_params(SceneNames.TITLE), SceneNames.HELP: BackParams.to_params(SceneNames.TITLE),
 		SceneNames.CREDITS: BackParams.to_params(SceneNames.TITLE),
-		SceneNames.DEBRIEF: { "missionId": 2, "won": true, "rating": 3, "time": 600.0, "reason": "", "stats": {
-			"unitsBuilt": 1, "unitsLost": 2, "unitsKilled": 3, "buildingsBuilt": 4, "buildingsLost": 5, "buildingsKilled": 6, "harvested": 7.0 } },
+		SceneNames.DEBRIEF: DebriefParams.new(2, true, _stats(1, 2, 3, 4, 5, 6, 7.0), 3, 600.0).to_dict(),
 	}
 	for scene_name in SceneFactory.scene_names():
 		var s := h.start(scene_name, params.get(scene_name, {}))
@@ -256,21 +267,19 @@ func test_galaxy_selection_and_difficulty() -> void:
 
 func test_debrief_lost_offers_retry() -> void:
 	var h := UiHarness.new(tree)
-	var scene := h.start(SceneNames.DEBRIEF, { "missionId": 2, "won": false, "rating": 1, "time": 99.0, "reason": "Basis zerstört", "stats": {
-		"unitsBuilt": 0, "unitsLost": 0, "unitsKilled": 0, "buildingsBuilt": 0, "buildingsLost": 0, "buildingsKilled": 0, "harvested": 0.0 } }) as DebriefScene
+	var scene := h.start(SceneNames.DEBRIEF, DebriefParams.new(2, false, PlayerStats.new(), 1, 99.0, "Basis zerstört").to_dict()) as DebriefScene
 	h.frames(5)
 	h.click_widget(UiHarness.find_button(scene.ui, "Erneut versuchen"))
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.BRIEFING, "Erneut versuchen führt in die Einsatzbesprechung")
-	check_equal(int((h.scene() as BriefingScene).mission["id"]), 2, "dieselbe Mission")
+	check_equal((h.scene() as BriefingScene).mission.id, 2, "dieselbe Mission")
 	h.dispose()
 
 
 func test_debrief_final_victory_leads_to_ending() -> void:
 	var h := UiHarness.new(tree)
-	var last: Dictionary = MissionDefs.MISSIONS[MissionDefs.MISSIONS.size() - 1]
-	var scene := h.start(SceneNames.DEBRIEF, { "missionId": int(last["id"]), "won": true, "rating": 3, "time": 99.0, "reason": "", "stats": {
-		"unitsBuilt": 0, "unitsLost": 0, "unitsKilled": 0, "buildingsBuilt": 0, "buildingsLost": 0, "buildingsKilled": 0, "harvested": 0.0 } }) as DebriefScene
+	var last := h.services.missions[h.services.missions.size() - 1]
+	var scene := h.start(SceneNames.DEBRIEF, DebriefParams.new(last.id, true, PlayerStats.new(), 3, 99.0).to_dict()) as DebriefScene
 	h.click_widget(UiHarness.find_button(scene.ui, "Epilog"))
 	h.settle()
 	check_equal(h.scene_name(), SceneNames.ENDING, "nach der letzten Mission folgt der Epilog")

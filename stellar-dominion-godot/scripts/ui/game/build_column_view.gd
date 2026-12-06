@@ -47,7 +47,7 @@ func draw(canvas: CanvasItem, column: BuildColumn, color_name: String, time: flo
 		canvas.draw_rect(Rect2(x + BuildColumn.ICON_W - 25, y + BuildColumn.ICON_H - 10, 24, 9), Color(4.0 / 255.0, 6.0 / 255.0, 10.0 / 255.0, 0.7))
 		font.draw(canvas, str(o.cost), Vector2(x + BuildColumn.ICON_W - 2, y + BuildColumn.ICON_H - 9), (UiPainter.plain("amber") if met else UiPainter.plain("grey")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 		if hover != null and hover.item == o.item:
-			outline(canvas, x, y, BuildColumn.ICON_W, BuildColumn.ICON_H, UiPainter.color_named("amber") if met else UiPainter.color_named("red"))
+			Frames.draw_outline(canvas, Rect2(x, y, BuildColumn.ICON_W, BuildColumn.ICON_H), UiPainter.color_named("amber") if met else UiPainter.color_named("red"))
 
 
 ## Gesperrt: abgedunkelt mit roter Schraffur.
@@ -68,11 +68,3 @@ static func _offset(poly: PackedVector2Array, by: Vector2) -> PackedVector2Array
 	for p in poly:
 		out.append(p + by)
 	return out
-
-
-## 1-Pixel-Rahmen (innen) um ein Rechteck.
-static func outline(canvas: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
-	canvas.draw_rect(Rect2(x, y, w, 1), color)
-	canvas.draw_rect(Rect2(x, y + h - 1, w, 1), color)
-	canvas.draw_rect(Rect2(x, y, 1, h), color)
-	canvas.draw_rect(Rect2(x + w - 1, y, 1, h), color)

@@ -156,8 +156,8 @@ func _draw_objectives(canvas: CanvasItem, r: Rect2i) -> void:
 	_painter.font.draw(canvas, mission.title.to_upper(), Vector2(r.position.x, r.position.y), UiPainter.plain("amber"))
 	var y := r.position.y + 18
 	for o in mission.objectives:
-		var done := bool(o["done"])
+		var done := o.done
 		canvas.draw_rect(Rect2(r.position.x, y + 1, 6, 6), UiPainter.color_named("green") if done else UiPainter.color_named("amberDim"))
 		if done:
 			canvas.draw_rect(Rect2(r.position.x + 1, y + 3, 4, 2), Frames.SHADOW)
-		y += 11 * _painter.font.draw_wrapped(canvas, String(o["text"]), Vector2(r.position.x + 12, y), r.size.x - 12, UiPainter.plain("green") if done else UiPainter.plain("text")) + 4
+		y += 11 * _painter.font.draw_wrapped(canvas, o.text, Vector2(r.position.x + 12, y), r.size.x - 12, UiPainter.plain("green") if done else UiPainter.plain("text")) + 4

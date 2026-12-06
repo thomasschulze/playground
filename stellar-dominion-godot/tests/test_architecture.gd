@@ -33,6 +33,15 @@ const UI_PACKAGES := {
 	"game": ["ports", "common", "widgets", "input"],
 	"scenes": ["ports", "common", "widgets", "input", "game"],
 }
+## Unterordner von `gfx`: `kit` ist das Zeichenwerkzeug (Maler, Pixel-Font, Atlanten, Paletten, Planeten, Zeichenebene) und kennt weder
+## `world` noch irgendeine Sim-Klasse (nur `data`); `world` (Weltansicht, Zeichner, Effekte, Minikarte, Nebel) zeichnet das Read-Model
+## der Sim mit dem Werkzeug aus `kit`. Skripte direkt in `scripts/gfx` gibt es nicht.
+const GFX_PACKAGES := {
+	"kit": [],
+	"world": ["kit"],
+}
+## gfx-Unterordner, die gar keine Sim-Klassen (Schicht `sim`) nennen dürfen.
+const GFX_SIM_FREE_PACKAGES := ["kit"]
 ## Unterordner von `scripts/sim` und welche anderen Unterordner sie kennen dürfen (azyklisch, kleinste Ordnung, die zum Code passt):
 ## `core` (Bits, RNG, Geometrie, Rauschen, stabile Sortierung) und `entities` (Read-Model-Datentypen) sind Blätter;
 ## `map` baut auf `core`, `path` (Wegfindung) auf `map`; `systems` (Regeln je Tick) nutzt `core`, `entities` und über `world.map`/`world.pathfinder`
@@ -313,6 +322,66 @@ func test_ui_subpackage_matrix_is_acyclic_and_complete() -> void:
 				continue
 			visited[next] = true
 			stack.append_array(UI_PACKAGES.get(next, []))
+
+
+## Verstöße einer gfx-Quelle (ohne Kommentare/Zeichenketten) im Paket `sub` gegen `GFX_PACKAGES` und `GFX_SIM_FREE_PACKAGES`.
+func _gfx_violations(code: String, sub: String, index: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var allowed: Array = GFX_PACKAGES[sub]
+	for cls: String in index:
+		var info: Array = index[cls]
+		var forbidden := false
+		if info[0] == "gfx":
+			forbidden = info[1] != sub and not allowed.has(info[1])
+		elif info[0] == "sim":
+			forbidden = GFX_SIM_FREE_PACKAGES.has(sub)
+		if forbidden and _uses(code, cls):
+			out.append("%s aus %s/%s" % [cls, info[0], info[1]])
+	return out
+
+
+func test_gfx_subpackages_follow_the_matrix() -> void:
+	var index := _class_index()
+	for sub: String in GFX_PACKAGES:
+		var seen := 0
+		for path in _scripts(ROOT.path_join("gfx").path_join(sub)):
+			seen += 1
+			for violation in _gfx_violations(_code(path), sub, index):
+				check(false, "%s (gfx/%s) benutzt %s (erlaubt: %s, Sim-frei: %s)" % [path, sub, violation, GFX_PACKAGES[sub], GFX_SIM_FREE_PACKAGES.has(sub)])
+		check(seen > 5, "gfx/%s enthält Skripte (%d)" % [sub, seen])
+
+
+func test_gfx_matrix_detector_finds_violations() -> void:
+	var index := _class_index()
+	check(index.has("WorldView") and index["WorldView"] == ["gfx", "world"], "WorldView liegt in gfx/world")
+	check(index.has("UiPainter") and index["UiPainter"] == ["gfx", "kit"], "UiPainter liegt in gfx/kit")
+	check_equal(_gfx_violations("var v: WorldView", "kit", index).size(), 1, "kit kennt world nicht")
+	check_equal(_gfx_violations("var v: SimView", "kit", index).size(), 1, "kit kennt keine Sim-Klasse (SimView)")
+	check_equal(_gfx_violations("var u: Unit", "kit", index).size(), 1, "kit kennt keine Sim-Klasse (Unit)")
+	check_equal(_gfx_violations("var c := Const.TILE + UiPainter.col", "kit", index).size(), 0, "kit darf data und sich selbst nennen")
+	check_equal(_gfx_violations("var p: UiPainter\nvar v: SimView\nvar u: Unit", "world", index).size(), 0, "world darf kit und die Sim lesen")
+	check_equal(_gfx_violations("# WorldView im Kommentar", "kit", index).size(), 1, "Detektor selbst liest rohen Text; Kommentare filtert der Aufrufer")
+	check_equal(_gfx_violations(_strip_source("# WorldView im Kommentar\nvar s := \"SimView\""), "kit", index).size(), 0, "Kommentare und Zeichenketten zählen nicht")
+
+
+func test_gfx_subpackage_matrix_is_acyclic_and_complete() -> void:
+	for d in DirAccess.get_directories_at(ROOT.path_join("gfx")):
+		check(GFX_PACKAGES.has(d), "scripts/gfx/%s hat keine Regel in GFX_PACKAGES" % d)
+	check(DirAccess.get_files_at(ROOT.path_join("gfx")).is_empty(), "scripts/gfx hat keine losen Dateien (alles liegt in kit oder world)")
+	for sub: String in GFX_PACKAGES:
+		check(DirAccess.dir_exists_absolute(ROOT.path_join("gfx").path_join(sub)), "GFX_PACKAGES: gfx/%s existiert nicht" % sub)
+		var stack: Array = (GFX_PACKAGES[sub] as Array).duplicate()
+		var visited := {}
+		while not stack.is_empty():
+			var next: String = stack.pop_back()
+			check(GFX_PACKAGES.has(next), "GFX_PACKAGES: gfx/%s verweist auf unbekanntes Paket %s" % [sub, next])
+			check(next != sub, "Zyklus in GFX_PACKAGES über gfx/%s" % sub)
+			if visited.has(next):
+				continue
+			visited[next] = true
+			stack.append_array(GFX_PACKAGES.get(next, []))
+	for sub: String in GFX_SIM_FREE_PACKAGES:
+		check(GFX_PACKAGES.has(sub), "GFX_SIM_FREE_PACKAGES: gfx/%s ist kein Paket" % sub)
 
 
 func test_sim_subpackages_follow_the_matrix() -> void:

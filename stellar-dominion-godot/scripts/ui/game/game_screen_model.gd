@@ -11,7 +11,7 @@ const PLAYER := 0
 const END_DELAY := MissionEndTracker.END_DELAY
 
 var mission_id: int
-var mission: Dictionary
+var mission: MissionInfo
 var session: GameSession
 var world: SimView
 var camera: Camera
@@ -46,7 +46,7 @@ func _init(game_ports: GameScreenPorts, game_session: GameSession) -> void:
 	settings = game_ports.settings
 	session = game_session
 	mission = session.mission
-	mission_id = int(mission["id"])
+	mission_id = mission.id
 	world = session.view
 	camera = session.create_camera()
 	selection = session.create_selection()
@@ -74,7 +74,7 @@ func start() -> void:
 	session.event_dispatched.connect(_router.dispatch)
 	_ports.mission_audio.line_spoken.connect(message_log.add_subtitle)
 	_ports.mission_audio.begin_mission(PLAYER, camera.view_tiles)
-	_ports.music.play(String(mission["biome"]))
+	_ports.music.play(mission.biome)
 
 
 ## Beendet den Einsatz: löst alle Verbindungen und den Einsatzklang (mehrfach aufrufbar). Die Musik läuft bewusst weiter:

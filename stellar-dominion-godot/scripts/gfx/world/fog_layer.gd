@@ -18,7 +18,7 @@ func _init(map: GameMap) -> void:
 	_image = Image.create(_w + 1, _h + 1, false, Image.FORMAT_R8)
 	_texture = ImageTexture.create_from_image(_image)
 	material = ShaderMaterial.new()
-	material.shader = load("res://scripts/gfx/shaders/fog.gdshader") as Shader
+	material.shader = load("res://scripts/gfx/world/shaders/fog.gdshader") as Shader
 	material.set_shader_parameter("corners", _texture)
 	material.set_shader_parameter("map_tiles", Vector2i(_w, _h))
 

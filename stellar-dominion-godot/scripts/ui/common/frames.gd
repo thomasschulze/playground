@@ -83,12 +83,12 @@ static func draw_dashed_line(canvas: CanvasItem, from: Vector2, to: Vector2, sty
 		canvas.draw_rect(Rect2(GfxMath.js_round(from.x + (to.x - from.x) * t), GfxMath.js_round(from.y + (to.y - from.y) * t), 1, 1), style.color)
 
 
-## Eckmarken um ein Rechteck (Auswahl- und Zielmarkierung).
-static func draw_corner_brackets(canvas: CanvasItem, px: float, py: float, pw: float, ph: float, color: Color, length: int = 5) -> void:
-	var x := roundf(px)
-	var y := roundf(py)
-	var w := roundf(pw)
-	var h := roundf(ph)
+## Eckmarken (1 Pixel stark, ohne Schatten, auf ganze Pixel gerundet) um `rect`, Armlänge `length` (Zielmarkierung in Galaxie/Briefing).
+static func draw_corner_marks(canvas: CanvasItem, rect: Rect2, color: Color, length: int = 5) -> void:
+	var x := roundf(rect.position.x)
+	var y := roundf(rect.position.y)
+	var w := roundf(rect.size.x)
+	var h := roundf(rect.size.y)
 	var l := float(length)
 	canvas.draw_rect(Rect2(x, y, l, 1), color)
 	canvas.draw_rect(Rect2(x, y, 1, l), color)
@@ -98,3 +98,11 @@ static func draw_corner_brackets(canvas: CanvasItem, px: float, py: float, pw: f
 	canvas.draw_rect(Rect2(x, y + h - l, 1, l), color)
 	canvas.draw_rect(Rect2(x + w - l, y + h - 1, l, 1), color)
 	canvas.draw_rect(Rect2(x + w - 1, y + h - l, 1, l), color)
+
+
+## 1-Pixel-Rahmen (innen) um ein Rechteck.
+static func draw_outline(canvas: CanvasItem, rect: Rect2, color: Color) -> void:
+	canvas.draw_rect(Rect2(rect.position.x, rect.position.y, rect.size.x, 1), color)
+	canvas.draw_rect(Rect2(rect.position.x, rect.position.y + rect.size.y - 1, rect.size.x, 1), color)
+	canvas.draw_rect(Rect2(rect.position.x, rect.position.y, 1, rect.size.y), color)
+	canvas.draw_rect(Rect2(rect.position.x + rect.size.x - 1, rect.position.y, 1, rect.size.y), color)

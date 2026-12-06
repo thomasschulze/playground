@@ -30,10 +30,10 @@ func _init(w: SimWorld, mission_def: Dictionary) -> void:
 	m.id = int(def["id"])
 	m.title = def["title"]
 	for o: Dictionary in objective_defs:
-		m.objectives.append({ "text": o["text"], "done": false })
+		m.objectives.append(MissionObjective.new(o["text"]))
 	m.timer = float(survive["seconds"]) if not survive.is_empty() else -1.0
 	if not harvest.is_empty():
-		m.progress = { "harvested": 0, "goal": harvest["goal"] }
+		m.progress = MissionProgress.new(float(harvest["goal"]))
 	world.mission = m
 	for o: Dictionary in objective_defs:
 		if o["type"] == "destroy":
@@ -66,8 +66,8 @@ func update(dt: float) -> void:
 	var survive := _find_objective("survive")
 	if not survive.is_empty():
 		m.timer = maxf(0.0, float(survive["seconds"]) - world.time)
-	if not m.progress.is_empty():
-		m.progress["harvested"] = floori(world.stats[0].harvested)
+	if m.progress != null:
+		m.progress.harvested = floori(world.stats[0].harvested)
 	_schedule_arrivals()
 	check_timer -= dt
 	if check_timer > 0.0:
@@ -180,15 +180,15 @@ func _evaluate() -> void:
 		world.emit(Protocol.Event.MISSION_LOST, { "reason": Protocol.LossReason.DEFEAT })
 		return
 	for i in objective_defs.size():
-		var state: Dictionary = m.objectives[i]
-		if state["done"]:
+		var state := m.objectives[i]
+		if state.done:
 			continue
 		if _is_objective_met(objective_defs[i]):
-			state["done"] = true
+			state.done = true
 			world.emit(Protocol.Event.OBJECTIVE_COMPLETED, { "index": i })
 	var all_done := true
-	for o: Dictionary in m.objectives:
-		if not o["done"]:
+	for o in m.objectives:
+		if not o.done:
 			all_done = false
 			break
 	if all_done:

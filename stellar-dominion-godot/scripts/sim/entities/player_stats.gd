@@ -1,10 +1,7 @@
 class_name PlayerStats
 extends RefCounted
 ## Zähler eines Spielers für Nachbesprechung und Bewertung (Read-Model; die Sim zählt, die Oberfläche liest).
-## `to_dict()` liefert die Form des JS-Originals (Schlüssel `KEYS`) für Szenenparameter und die Missionsbewertung.
-
-## Schlüssel von `to_dict()` (wertgleich zum JS-Original).
-const KEYS: Array[String] = ["unitsBuilt", "unitsLost", "unitsKilled", "buildingsBuilt", "buildingsLost", "buildingsKilled", "harvested"]
+## Szenenparameter (`DebriefParams`) und Missionsbewertung (`MissionRating`) führen das Objekt selbst; `snapshot()` friert den Stand ein.
 
 var units_built: int = 0
 var units_lost: int = 0
@@ -32,8 +29,14 @@ func record_kill(is_building: bool) -> void:
 		units_killed += 1
 
 
-func to_dict() -> Dictionary:
-	return {
-		"unitsBuilt": units_built, "unitsLost": units_lost, "unitsKilled": units_killed, "buildingsBuilt": buildings_built,
-		"buildingsLost": buildings_lost, "buildingsKilled": buildings_killed, "harvested": harvested,
-	}
+## Unabhängige Kopie des aktuellen Stands (die Sim zählt am Original weiter).
+func snapshot() -> PlayerStats:
+	var copy := PlayerStats.new()
+	copy.units_built = units_built
+	copy.units_lost = units_lost
+	copy.units_killed = units_killed
+	copy.buildings_built = buildings_built
+	copy.buildings_lost = buildings_lost
+	copy.buildings_killed = buildings_killed
+	copy.harvested = harvested
+	return copy

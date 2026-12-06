@@ -268,7 +268,7 @@ func test_placement_expires_when_structure_no_longer_ready() -> void:
 
 
 func test_game_session() -> void:
-	var s := GameSession.new(MissionDefs.mission_by_id(1), "normal")
+	var s := GameSession.new(MissionInfo.from_def(MissionDefs.mission_by_id(1)), "normal")
 	check_equal(s.player, 0, "Spieler 0")
 	check_equal(s.difficulty, "normal", "Schwierigkeit")
 	check_equal(s.status(), Protocol.MissionStatus.RUNNING, "läuft")
@@ -297,13 +297,23 @@ func test_game_session() -> void:
 	check(not s.issue({ "type": Protocol.Command.STOP, "ids": [99999] }), "Befehl ohne eigene Einheit wird abgelehnt")
 
 
+static func _stats(units_built: int, units_lost: int, units_killed: int, buildings_lost: int, buildings_killed: int) -> PlayerStats:
+	var s := PlayerStats.new()
+	s.units_built = units_built
+	s.units_lost = units_lost
+	s.units_killed = units_killed
+	s.buildings_lost = buildings_lost
+	s.buildings_killed = buildings_killed
+	return s
+
+
 func test_mission_rating() -> void:
-	var good := { "unitsBuilt": 10, "unitsLost": 2, "unitsKilled": 10, "buildingsLost": 0, "buildingsKilled": 2, "harvested": 0 }
+	var good := _stats(10, 2, 10, 0, 2)
 	check_equal(MissionRating.rate_mission(good, false), 0, "Niederlage")
 	check_equal(MissionRating.rate_mission(good, true), 3, "drei Sterne")
-	var mid := { "unitsBuilt": 4, "unitsLost": 9, "unitsKilled": 3, "buildingsLost": 1, "buildingsKilled": 0 }
+	var mid := _stats(4, 9, 3, 1, 0)
 	check_equal(MissionRating.rate_mission(mid, true), 1, "ein Stern")
-	var two := { "unitsBuilt": 4, "unitsLost": 2, "unitsKilled": 1, "buildingsLost": 0, "buildingsKilled": 0 }
+	var two := _stats(4, 2, 1, 0, 0)
 	check_equal(MissionRating.rate_mission(two, true), 2, "zwei Sterne (wenig Verluste)")
 	check_equal(MissionRating.rank_title(0), "Gescheitert", "Rang 0")
 	check_equal(MissionRating.rank_title(3), "Legendär", "Rang 3")

@@ -59,7 +59,7 @@ func _draw_unit(canvas: CanvasItem, u: Unit, origin: Vector2i, selected: bool) -
 	var x0 := cx - float(bw >> 1)
 	var y0 := cy - float(int(box["top"])) + 2.0
 	if selected:
-		UiPainter.draw_brackets(canvas, x0, y0, bw, bh, BRACKET_COLOR)
+		UiPainter.draw_selection_brackets(canvas, Rect2(x0, y0, bw, bh), BRACKET_COLOR)
 	UiPainter.draw_health_bar(canvas, cx - float(bw >> 1), y0 - 4.0, bw, u.hp / maxf(u.max_hp, 1.0))
 	if u.rank > 0:
 		for i in u.rank:
@@ -79,5 +79,5 @@ func _draw_building(canvas: CanvasItem, b: Building, origin: Vector2i, selected:
 	if not b.is_wall:
 		top = y - _ctx.bank.building(b.type, _ctx.color_name_of(b.owner), false, true, _ctx.crystal_key).oy + 4.0
 	if selected:
-		UiPainter.draw_brackets(canvas, x, top, w, y + h - top, BRACKET_COLOR)
+		UiPainter.draw_selection_brackets(canvas, Rect2(x, top, w, y + h - top), BRACKET_COLOR)
 	UiPainter.draw_health_bar(canvas, x + 2.0, top - 5.0, w - 4, b.hp / maxf(b.max_hp, 1.0))

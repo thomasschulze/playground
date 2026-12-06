@@ -9,7 +9,7 @@ extends RefCounted
 
 signal event_dispatched(event: Dictionary, silent: bool)
 
-var mission: Dictionary
+var mission: MissionInfo
 var player: int
 var difficulty: String
 ## Lesende Sicht auf die Sim; so sehen alle außer der Sitzung die Welt (die steuernde `SimulationApi` bleibt privat).
@@ -24,18 +24,17 @@ var sim_time: float:
 var _world: SimulationApi
 
 
-## `mission_def`: Eintrag aus `MissionDefs`. `existing_world` erlaubt Tests eine fertige Welt.
-func _init(mission_def: Dictionary, difficulty_key: String = "normal", local_player: int = 0, existing_world: SimulationApi = null) -> void:
-	mission = mission_def
+## `mission_info`: die Mission (`Services.mission`). `existing_world` erlaubt Tests eine fertige Welt.
+func _init(mission_info: MissionInfo, difficulty_key: String = "normal", local_player: int = 0, existing_world: SimulationApi = null) -> void:
+	mission = mission_info
 	player = local_player
 	difficulty = difficulty_key
-	_world = existing_world if existing_world != null else Sim.create_world(mission_def, { Sim.OPT_DIFFICULTY: difficulty_key })
+	_world = existing_world if existing_world != null else Sim.create_world(mission_info.def, { Sim.OPT_DIFFICULTY: difficulty_key })
 
 
 ## Kamera für die Missionskarte, auf die Startzone des Spielers zentriert.
 func create_camera() -> Camera:
-	var size: int = int(mission.get("mapSize", _world.map.w))
-	var camera := Camera.new(size, size, Layout.VIEW_W, Layout.VIEW_H)
+	var camera := Camera.new(mission.map_size, mission.map_size, Layout.VIEW_W, Layout.VIEW_H)
 	var zones := _world.map.zones
 	if not zones.is_empty():
 		var zone: Dictionary = zones[player] if player < zones.size() else zones[0]

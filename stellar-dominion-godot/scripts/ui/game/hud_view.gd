@@ -33,14 +33,9 @@ func draw(canvas: CanvasItem, state: HudState, time: float) -> void:
 
 
 func _draw_objective(canvas: CanvasItem, mission: MissionState) -> void:
-	var open_text := ""
-	var has_open := false
-	for o in mission.objectives:
-		if not bool(o["done"]):
-			open_text = String(o["text"])
-			has_open = true
-			break
-	var text := open_text if has_open else "Alle Ziele erfüllt."
+	var open := mission.open_objective()
+	var has_open := open != null
+	var text := open.text if has_open else "Alle Ziele erfüllt."
 	var lines := _painter.font.wrap_text(text, 250)
 	if lines.size() > 2:
 		lines = lines.slice(0, 2)
@@ -65,13 +60,13 @@ func _draw_timer(canvas: CanvasItem, mission: MissionState, time: float) -> void
 		var red := urgent and int(floorf(time * 2.0)) % 2 == 1
 		_painter.font.draw(canvas, label, Vector2(VIEW_W / 2.0, 25), (UiPainter.plain("red") if red else UiPainter.plain("amber")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	var p := mission.progress
-	if not p.is_empty() and float(p.get("goal", 0.0)) > 0.0:
+	if p != null and p.goal > 0.0:
 		var y := 38 if has_timer else 24
-		var harvested := float(p["harvested"])
-		var goal := float(p["goal"])
+		var harvested := float(p.harvested)
+		var goal := p.goal
 		canvas.draw_rect(Rect2(VIEW_W / 2.0 - 70, y, 140, 22), Color(BACKDROP_SHADE, 0.65))
 		_painter.font.draw(canvas, "XENIT %s / %s" % [Frames.format_number(harvested), Frames.format_number(goal)], Vector2(VIEW_W / 2.0, y + 2), UiPainter.plain("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
-		_painter.bar(canvas, Rect2(VIEW_W / 2.0 - 64, y + 13, 128, 6), harvested / goal, UiPainter.color_named("cyan"))
+		_painter.bar(canvas, Rect2(VIEW_W / 2.0 - 64, y + 13, 128, 6), p.fraction(), UiPainter.color_named("cyan"))
 
 
 func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:

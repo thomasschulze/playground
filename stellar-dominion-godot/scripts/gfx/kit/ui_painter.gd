@@ -186,8 +186,12 @@ func caption(canvas: CanvasItem, origin: Vector2, w: float, text: String) -> voi
 
 # ------------------------------------------------------------ Spielfeld-Zeichen
 
-## Auswahlklammern um das Rechteck (x, y, w, h) mit zwei Pixeln Schatten.
-static func draw_brackets(canvas: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
+## Auswahlklammern (Ecken mit Schatten, Armlänge höchstens 5 Pixel) um `rect`.
+static func draw_selection_brackets(canvas: CanvasItem, rect: Rect2, color: Color) -> void:
+	var x := rect.position.x
+	var y := rect.position.y
+	var w := rect.size.x
+	var h := rect.size.y
 	var l := minf(5.0, floorf(minf(w, h) / 3.0))
 	var shadow := Color("#0a0b10")
 	var seg := func(sx: float, sy: float, dx: float, dy: float) -> void:
