@@ -8,8 +8,8 @@ var svc: Services
 var fresh: Array[String] = []
 
 
-func _init() -> void:
-	game = Game.new()
+func _init(g: Game = null) -> void:
+	game = g if g != null else Game.new()
 	svc = Services.new(game)
 	game.events.log.connect(func(e: Dictionary) -> void: fresh.append(e["text"]))
 
