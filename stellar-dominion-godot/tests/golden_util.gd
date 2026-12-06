@@ -48,3 +48,44 @@ static func map_hashes(map: GameMap) -> Dictionary:
 		"zones": hex(fnv_str(zones)),
 	}
 
+
+
+## Kanonischer Zustandsstring wie `stateString` in tools/golden/make_traces.mjs.
+static func state_string(w: SimulationApi) -> String:
+	var us: Array[Unit] = []
+	us.assign(w.units)
+	us.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+	var parts_u := PackedStringArray()
+	for u in us:
+		parts_u.append("u%d,%s,%d,%d,%d,%d" % [u.id, u.type, u.owner, fx(u.x), fx(u.y), fx(u.hp)])
+	var bs: Array[Building] = []
+	bs.assign(w.buildings)
+	bs.sort_custom(func(a: Building, b: Building) -> bool: return a.id < b.id)
+	var parts_b := PackedStringArray()
+	for b in bs:
+		parts_b.append("b%d,%s,%d,%d" % [b.id, b.type, b.owner, fx(b.hp)])
+	var cr := PackedStringArray()
+	for p in w.players:
+		cr.append(str(fx(p.credits)))
+	return "%d|%s|%s|%s" % [w.tick, ";".join(parts_u), ";".join(parts_b), ",".join(cr)]
+
+
+## Läuft eine Mission wie make_traces.mjs und liefert `{samples:[{tick,hash,units,buildings}], events, end}`.
+static func run_trace(mission_def: Dictionary, ticks: int, stop_after_samples: int = -1) -> Dictionary:
+	var w := Sim.create_world(mission_def, { "difficulty": "normal", "aiForHuman": true })
+	var samples: Array = []
+	var events := {}
+	var end: Variant = null
+	for i in range(1, ticks + 1):
+		w.step()
+		for e in w.drain_events():
+			var t := String(e["type"])
+			events[t] = int(events.get(t, 0)) + 1
+		if i % 60 == 0:
+			samples.append({ "tick": w.tick, "hash": hex(fnv_str(state_string(w))), "units": w.units.size(), "buildings": w.buildings.size() })
+			if stop_after_samples > 0 and samples.size() >= stop_after_samples:
+				break
+		if w.mission.status != Protocol.MissionStatus.RUNNING:
+			end = { "tick": w.tick, "status": String(w.mission.status) }
+			break
+	return { "samples": samples, "events": events, "end": end }

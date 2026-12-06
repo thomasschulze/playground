@@ -14,8 +14,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3
 node tools/golden/make_traces.mjs                  # Golden Traces aus der JS-Sim → tests/golden/
 ```
 
-Godot 4.5.1 liegt im Container nicht vor: Download von `github.com/godotengine/godot/releases` (4.5.1-stable,
-Linux-Zip + `export_templates.tpz`, Templates nach `~/.local/share/godot/export_templates/4.5.1.stable/`).
+Godot 4.5.1 liegt unter `/usr/local/bin/godot`. Nach neuen `class_name`-Skripten einmal `godot --headless --path . --import`
+laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“. Ohne Cache-Neuaufbau keine `pkill -f`.
 
 ## Schichten (wie `CONTRACT.md` des JS-Projekts)
 
@@ -42,7 +42,14 @@ app ──► ui ──► gfx ──► data
 ## Stand
 
 - **Phase 1** (Gerüst): fertig. `project.godot`, Autoload `App`, Test-Runner, schwarzer 640×360-Start.
+- **Phase 2** (Daten + Golden Traces): fertig. `scripts/data/*` generiert über `tools/golden/gen_data.mjs`;
+  Traces in `tests/golden/` über `tools/golden/make_traces.mjs` (Node, nur die JS-Sim als Orakel).
+- **Phase 3** (Simulation): fertig. `scripts/sim/**` ist ein zeilengetreuer Port; Einstieg `Sim.create_world()` → `SimulationApi`
+  (`CONTRACT_GODOT.md`). Karten-Hashes und alle Zustands-Hashes (8 Missionen × 180 s) sind identisch zur JS-Sim,
+  ~0,5–0,9 ms pro Tick. Tests: `test_trace`, `test_maps`, `test_rng`, `test_pathfinding`, `test_gameplay`,
+  `test_production`, `test_simulation_api`, `test_architecture`, `test_soak` (nur mit `-- --long`).
+  Hilfsklassen für Tests: `tests/sim_helpers.gd` (flache Testwelt), `tests/golden_util.gd` (FNV, Zustandsstring, Trace).
 
 ## Offene Punkte
 
-- Phasen 2–8 siehe Plan.
+- Phasen 4–8 siehe Plan (Bake, Grafik, Audio, UI/App, Export).
