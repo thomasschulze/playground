@@ -86,7 +86,7 @@ window.bakeAll = () => {
   // ---- Props (alle Typen × Seed-Varianten, alle Animationsframes samt Glow)
   const propAtlas = new PropAtlas();
   const svTypes = new Set(['baum', 'busch', 'fass', 'wrack', 'schrott', 'trummer', 'knochen', 'kabel', 'fels']);
-  for (const type of Object.keys(PROP_DEFS)) {
+  for (const type of [...Object.keys(PROP_DEFS), 'truhe_open']) {
     for (let sv = 0; sv < (svTypes.has(type) ? 4 : 1); sv++) {
       const p = propAtlas.get(type, sv);
       manifest.props[`${type}:${sv}`] = {
