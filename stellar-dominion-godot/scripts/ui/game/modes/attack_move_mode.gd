@@ -11,7 +11,7 @@ func _order(hover: HoverInfo) -> ContextOrder:
 	return OrderResolver.resolve_attack_move(ctx.world, ctx.player, ctx.selection.own_units(), hover.target, hover.tile)
 
 
-func cursor(hover: HoverInfo) -> StringName:
+func cursor(hover: HoverInfo) -> UiCursors.Kind:
 	return _order(hover).cursor
 
 

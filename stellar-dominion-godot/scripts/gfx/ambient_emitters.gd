@@ -18,8 +18,8 @@ func _init(effects: EffectsSystem, world: SimView, bank: SpriteBank) -> void:
 	_bank = bank
 
 
-## `color_of(owner: int) -> String` liefert den Teamfarbnamen eines Besitzers.
-func update(dt: float, color_of: Callable, crystal_key: String) -> void:
+## `color_name_of(owner: int) -> String` liefert den Teamfarbnamen eines Besitzers.
+func update(dt: float, color_name_of: Callable, crystal_key: String) -> void:
 	_time += dt
 	_acc += dt
 	if _acc < 1.0 / RATE:
@@ -29,7 +29,7 @@ func update(dt: float, color_of: Callable, crystal_key: String) -> void:
 	for u in _world.units:
 		_unit(u, step)
 	for b in _world.buildings:
-		_building(b, step, String(color_of.call(b.owner)), crystal_key)
+		_building(b, step, String(color_name_of.call(b.owner)), crystal_key)
 	for p in _world.projectiles:
 		if p.type == "rocket" or p.type == "missile":
 			_fx.smoke(p.x * Const.TILE, p.y * Const.TILE - GfxMath.altitude_px(p.z), 2.0, 0.8, SpriteBank.SmokeTone.SMOKE, 2.0)
@@ -66,7 +66,7 @@ func _unit(u: Unit, step: int) -> void:
 		_fx.smoke(x, y - 4.0 - GfxMath.altitude_px(u.z), 2.0, 1.0)
 
 
-func _building(b: Building, step: int, team_color: String, crystal_key: String) -> void:
+func _building(b: Building, step: int, color_name: String, crystal_key: String) -> void:
 	if b.is_wall or b.build_progress < 1.0:
 		return
 	var x := float(b.tx * Const.TILE)
@@ -78,7 +78,7 @@ func _building(b: Building, step: int, team_color: String, crystal_key: String) 
 		_fx.smoke(sx, sy, 3.0, 2.0)
 		if ratio < 0.3:
 			_fx.fire(sx, sy)
-	var spr := _bank.building(b.type, team_color, false, true, crystal_key)
+	var spr := _bank.building(b.type, color_name, false, true, crystal_key)
 	var anchors: Dictionary = spr.meta.get("anchors", {})
 	var look := UnitVisuals.structure_visual(b.type)
 	if anchors.has("smoke") and b.powered and (not look["smokeOnlyWhileProducing"] or b.producing) and _rnd(b.id, 4, step) < 0.35:

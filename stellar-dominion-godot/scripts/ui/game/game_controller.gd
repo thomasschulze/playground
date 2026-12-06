@@ -173,10 +173,9 @@ func hover_id() -> int:
 
 
 ## Zeigerart für den Mauszeiger.
-func cursor() -> StringName:
-	var edge := _scroller.edge_cursor()
-	if edge != &"":
-		return edge
+func cursor() -> UiCursors.Kind:
+	if _scroller.has_edge_cursor():
+		return _scroller.edge_cursor()
 	if not camera.contains_screen(input.x, input.y):
 		return UiCursors.Kind.DEFAULT
 	if drag != null and drag.active:

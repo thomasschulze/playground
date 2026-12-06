@@ -8,7 +8,7 @@ extends RefCounted
 
 ## Untertitel einer gesprochenen Ansage (Priorität ab 1 gehört ins Nachrichtenprotokoll). Der Adapter sendet es.
 @warning_ignore("unused_signal")
-signal subtitle(text: String, priority: int)
+signal line_spoken(text: String, priority: int)
 
 
 ## Der Adapter erzeugt den Klang-Director für den hörenden Spieler; `get_view_tiles: () -> Rect2` liefert den Kameraausschnitt in Tiles.

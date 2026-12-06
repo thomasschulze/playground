@@ -70,7 +70,7 @@ func setup(ephemeral: bool = false) -> void:
 	for m: Dictionary in MissionDefs.MISSIONS:
 		ids.append(int(m["id"]))
 	progress = CampaignProgress.new(ids, "user://dev_progress.cfg" if ephemeral else CampaignProgress.DEFAULT_PATH)
-	audio = AudioService.new()
+	audio = AudioService.create()
 	audio.name = "Audio"
 	add_child(audio)
 	audio.apply_settings(_volumes_of(settings), settings.voice_enabled)
@@ -89,7 +89,8 @@ func setup(ephemeral: bool = false) -> void:
 	ports.progress = progress
 	ports.scenes = scenes
 	ports.input = input
-	services = Services.create(ports, OS.has_feature("web"), settings.last_save_succeeded and progress.last_save_succeeded)
+	var storage := Services.Storage.PERSISTENT if settings.last_save_succeeded and progress.last_save_succeeded else Services.Storage.NOT_PERSISTENT
+	services = Services.create(ports, Services.TitleStart.WAIT_FOR_INPUT if OS.has_feature("web") else Services.TitleStart.DIRECT, storage)
 	_overlay = CanvasLayer.new()
 	_overlay.layer = 100
 	add_child(_overlay)

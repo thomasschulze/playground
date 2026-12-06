@@ -12,7 +12,7 @@ var _wall_tick := -1
 
 func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 	var b := entity as Building
-	var team_color := _ctx.color_of(b.owner)
+	var color_name := _ctx.color_name_of(b.owner)
 	var bank := _ctx.bank
 	var time := _ctx.time
 	var x := float(b.tx * TILE - origin.x)
@@ -20,9 +20,9 @@ func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 	var damaged := b.hp / maxf(b.max_hp, 1.0) < 0.5
 	var spr: AtlasFrame
 	if b.is_wall:
-		spr = bank.wall(team_color, wall_mask(b), damaged)
+		spr = bank.wall(color_name, wall_mask(b), damaged)
 	else:
-		spr = bank.building(b.type, team_color, damaged, b.powered, _ctx.crystal_key)
+		spr = bank.building(b.type, color_name, damaged, b.powered, _ctx.crystal_key)
 	if b.build_progress < 1.0:
 		_draw_construction(canvas, spr, x, y, b)
 		return
@@ -33,14 +33,14 @@ func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 		var hx := x + float(a["x"]) - spr.ox
 		var hy := y + float(a["y"]) - spr.oy
 		var f := GfxMath.facing_index(b.turret_facing, Const.VEHICLE_FACINGS)
-		bank.head(b.type, team_color, f).draw(canvas, Vector2(hx, hy))
+		bank.head(b.type, color_name, f).draw(canvas, Vector2(hx, hy))
 		if b.fire_flash > 0.0:
 			var l := float(UnitVisuals.structure_visual(b.type)["barrel"])
 			EffectsSystem.draw_muzzle(canvas, roundf(hx + cos(b.turret_facing) * l), roundf(hy + sin(b.turret_facing) * l - 2.0), b.turret_facing, 2)
 	if anchors.has("dish"):
 		var a2: Dictionary = (anchors["dish"] as Array)[0]
 		var f2 := (int(time * 5.0) % Const.VEHICLE_FACINGS) if b.powered else 4
-		bank.head("radar", team_color, f2).draw(canvas, Vector2(x + float(a2["x"]) - spr.ox, y + float(a2["y"]) - spr.oy))
+		bank.head("radar", color_name, f2).draw(canvas, Vector2(x + float(a2["x"]) - spr.ox, y + float(a2["y"]) - spr.oy))
 	if b.powered and spr.meta.has("lights"):
 		for l: Dictionary in spr.meta["lights"]:
 			if sin((time * float(l["rate"]) + float(l["phase"])) * PI * 2.0) <= 0.0:

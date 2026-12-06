@@ -2,7 +2,7 @@ class_name PlanetSprite
 extends Node2D
 ## Rotierender Pixel-Planet (Port von `gfx.planet`). Zeichnet ein Quadrat mit dem Planeten-Shader; `rotation_angle` und
 ## Größe wirken über Shader-Parameter, es gibt keine gebackenen Planetenbilder. Position = Mittelpunkt des Planeten.
-## Erzeugung über `PlanetSprite.create(biome, size, opts)`; `place_at` setzt die linke obere Ecke des Bildes.
+## Erzeugung über `PlanetSprite.create(biome, size, options)`; `place_at` setzt die linke obere Ecke des Bildes.
 
 const SHADER := preload("res://scripts/gfx/shaders/planet.gdshader")
 const BIOME_SEED := { "desert": 11, "ice": 23, "jungle": 37, "moon": 41, "lava": 53, "toxic": 67, "ashen": 79 }
@@ -37,10 +37,10 @@ static func quantize_rotation(rotation: float) -> float:
 	return float(step) / 96.0 * TAU
 
 
-## Erzeugt einen fertig eingerichteten Planeten. `opts`: `seed` (int), `clouds` (bool), `atmosphere` (bool).
-static func create(biome: String, size: int, opts: Dictionary = {}) -> PlanetSprite:
+## Erzeugt einen fertig eingerichteten Planeten. Ein unbekanntes Biom meldet `push_warning` und zeigt „desert“.
+static func create(biome: String, size: int, options: PlanetOptions = null) -> PlanetSprite:
 	var planet := PlanetSprite.new()
-	planet._configure(biome, size, opts)
+	planet._configure(biome, size, options if options != null else PlanetOptions.new())
 	return planet
 
 
@@ -52,8 +52,11 @@ func place_at(top_left: Vector2, rotation: float) -> void:
 	rotation_angle = quantize_rotation(rotation)
 
 
-func _configure(biome: String, size: int, opts: Dictionary) -> void:
-	var key := biome if GfxPalette.BIOME_PALETTES.has(biome) else "desert"
+func _configure(biome: String, size: int, options: PlanetOptions) -> void:
+	var key := biome
+	if not GfxPalette.BIOME_PALETTES.has(biome):
+		push_warning("PlanetSprite: unbekanntes Biom '%s', es erscheint „desert“" % biome)
+		key = "desert"
 	var pal: Dictionary = GfxPalette.BIOME_PALETTES[key]
 	var bio: Dictionary = BiomeDefs.BIOMES[key]
 	_diameter = size
@@ -63,10 +66,13 @@ func _configure(biome: String, size: int, opts: Dictionary) -> void:
 	m.set_shader_parameter("planet_size", float(size))
 	m.set_shader_parameter("pad", float(ceili(float(size) * 0.08) + 2))
 	m.set_shader_parameter("rot", rotation_angle)
-	m.set_shader_parameter("seed_value", int(opts.get("seed", BIOME_SEED[key])))
+	m.set_shader_parameter("seed_value", int(BIOME_SEED[key]) if options.seed_value == PlanetOptions.BIOME_SEED else options.seed_value)
 	m.set_shader_parameter("biome_kind", 1 if key == "ice" else (2 if key == "moon" else 0))
-	m.set_shader_parameter("clouds", bool(opts.get("clouds", key == "jungle" or key == "ice" or key == "toxic")))
-	m.set_shader_parameter("atmosphere", bool(opts.get("atmosphere", true)))
+	var clouds := key == "jungle" or key == "ice" or key == "toxic"
+	if options.clouds != PlanetOptions.Clouds.BIOME_DEFAULT:
+		clouds = options.clouds == PlanetOptions.Clouds.ON
+	m.set_shader_parameter("clouds", clouds)
+	m.set_shader_parameter("atmosphere", options.atmosphere)
 	m.set_shader_parameter("glow_liquid", bio["liquid"] == "lava" or bio["liquid"] == "acid")
 	m.set_shader_parameter("sky", _rgb(String(pal.get("sky", "#a0c0ff"))))
 	var crystal_ramp: Array = GfxPalette.CRYSTAL_RAMPS[bio["resource"]]

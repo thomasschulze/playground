@@ -126,6 +126,6 @@ const UI := {
 
 
 ## Mittelton einer Teamfarbe (Minimap-Pixel, Beschriftungen).
-static func team_color(key: String, shade: int = 4) -> Color:
+static func team_color_of(key: String, shade: int = 4) -> Color:
 	var ramp: Array = TEAM_RAMPS.get(key, TEAM_RAMPS["blue"])
 	return Color(String(ramp[mini(ramp.size() - 1, shade)]))

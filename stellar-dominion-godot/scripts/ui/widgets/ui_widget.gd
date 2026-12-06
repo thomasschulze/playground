@@ -8,11 +8,12 @@ var y: int
 var w: int
 var h: int
 var tooltip: String = ""
-var enabled: bool = true
-var visible: bool = true
-## Optionale Bedingungen `() -> bool`; sie überstimmen `enabled` / `visible`, wenn gesetzt.
+## Optionale Bedingungen `() -> bool`; sie überstimmen den gesetzten Zustand (`set_enabled` / `set_visible`), wenn vorhanden.
 var enabled_when: Callable
 var visible_when: Callable
+
+var _enabled: bool = true
+var _visible: bool = true
 
 
 func _init(rect: Rect2i) -> void:
@@ -22,12 +23,22 @@ func _init(rect: Rect2i) -> void:
 	h = rect.size.y
 
 
+## Ist das Widget bedienbar? (Bedingung `enabled_when`, sonst der mit `set_enabled` gesetzte Zustand.) Einzige Lesestelle.
 func is_enabled() -> bool:
-	return bool(enabled_when.call()) if enabled_when.is_valid() else enabled
+	return bool(enabled_when.call()) if enabled_when.is_valid() else _enabled
 
 
+## Wird das Widget angezeigt? (Bedingung `visible_when`, sonst der mit `set_visible` gesetzte Zustand.) Einzige Lesestelle.
 func is_visible_now() -> bool:
-	return bool(visible_when.call()) if visible_when.is_valid() else visible
+	return bool(visible_when.call()) if visible_when.is_valid() else _visible
+
+
+func set_enabled(on: bool) -> void:
+	_enabled = on
+
+
+func set_visible(on: bool) -> void:
+	_visible = on
 
 
 func is_focusable() -> bool:
@@ -43,7 +54,7 @@ func rect() -> Rect2:
 
 
 ## Tastatur, solange das Widget den Fokus hat. Liefert true, wenn verbraucht (Texteingabe).
-func key(_ev: UiInputEvent) -> bool:
+func handle_key(_ev: UiInputEvent) -> bool:
 	return false
 
 

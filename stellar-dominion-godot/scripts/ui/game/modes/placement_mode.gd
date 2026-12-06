@@ -28,7 +28,7 @@ func placement(hover: HoverInfo) -> PlacementPreview:
 	return PlacementPreview.new(item, f, ctx.world.can_place(ctx.player, item, f.x, f.y), ctx.player)
 
 
-func cursor(hover: HoverInfo) -> StringName:
+func cursor(hover: HoverInfo) -> UiCursors.Kind:
 	return UiCursors.Kind.PLACE if placement(hover).valid else UiCursors.Kind.NOPE
 
 

@@ -233,10 +233,10 @@ class RecordingSink:
 		says.append(key)
 		return true
 
-	func music_play(key: String, fade: float) -> void:
+	func play_music(key: String, fade: float) -> void:
 		music_calls.append([key, fade])
 
-	func music_set_intensity(level: float) -> void:
+	func set_music_intensity(level: float) -> void:
 		intensities.append(level)
 
 
@@ -343,17 +343,42 @@ class FakeBackend:
 	var cancelled := 0
 	var ready := true
 	var on_end: Callable = Callable()
+	var last_volume := -1.0
 
 	func is_ready() -> bool:
 		return ready
 
-	func speak(key: String, text: String, _volume: float, end: Callable) -> float:
+	func speak(key: String, text: String, volume: float, end: Callable) -> float:
 		spoken.append([key, text])
+		last_volume = volume
 		on_end = end
 		return 2.0
 
 	func cancel() -> void:
 		cancelled += 1
+
+
+## Aufzeichnender `VoiceHost`: Uhr aus dem geteilten Array `clock[0]`, feste Lautstärke, `ducks` sammelt true (Beginn)/false (Ende).
+class RecordingVoiceHost:
+	extends VoiceHost
+	var clock: Array
+	var level := 1.0
+	var ducks: Array = []
+
+	func _init(shared_clock: Array) -> void:
+		clock = shared_clock
+
+	func now() -> float:
+		return clock[0]
+
+	func volume() -> float:
+		return level
+
+	func on_speak_started() -> void:
+		ducks.append(true)
+
+	func on_speak_ended() -> void:
+		ducks.append(false)
 
 
 func _backends(list: Array) -> Array[VoiceBackend]:
@@ -364,7 +389,7 @@ func _backends(list: Array) -> Array[VoiceBackend]:
 
 
 func _announcer(backends: Array[VoiceBackend], clock: Array) -> VoiceAnnouncer:
-	return VoiceAnnouncer.new(backends, func() -> float: return clock[0])
+	return VoiceAnnouncer.new(backends, RecordingVoiceHost.new(clock))
 
 
 func test_voice_line_signal_fires_without_backend() -> void:
@@ -397,12 +422,27 @@ func test_voice_disabled_still_emits_subtitles() -> void:
 	check(backend.spoken.is_empty(), "kein Sprechen bei ausgeschalteter Stimme")
 
 
+func test_voice_host_gives_volume_and_null_host_is_silent_default() -> void:
+	var clock: Array = [10.0]
+	var backend := FakeBackend.new()
+	var host := RecordingVoiceHost.new(clock)
+	host.level = 0.4
+	var v := VoiceAnnouncer.new(_backends([backend]), host)
+	check_equal(v.say(VoiceLines.UNIT_READY), VoiceAnnouncer.SayResult.SPOKEN, "gesprochen")
+	check_equal(backend.last_volume, 0.4, "Lautstärke kommt vom Host")
+	var backend2 := FakeBackend.new()
+	var v2 := VoiceAnnouncer.new(_backends([backend2]))
+	check_equal(v2.say(VoiceLines.UNIT_READY), VoiceAnnouncer.SayResult.SPOKEN, "ohne Host (Null-Objekt) wird gesprochen")
+	check_equal(backend2.last_volume, 1.0, "Null-Host: volle Lautstärke")
+	check_equal(VoiceHost.new().now(), 0.0, "Null-Host: Uhr 0")
+
+
 func test_voice_priorities_and_queue() -> void:
 	var clock: Array = [10.0]
 	var backend := FakeBackend.new()
-	var ducks: Array = []
-	var v := VoiceAnnouncer.new(_backends([backend]), func() -> float: return clock[0], Callable(),
-		func() -> void: ducks.append(true), func() -> void: ducks.append(false))
+	var host := RecordingVoiceHost.new(clock)
+	var ducks := host.ducks
+	var v := VoiceAnnouncer.new(_backends([backend]), host)
 	check_equal(v.say(VoiceLines.UNIT_READY), VoiceAnnouncer.SayResult.SPOKEN, "Info wird gesprochen")
 	check(v.speaking, "spricht")
 	check_equal(v.say(VoiceLines.BUILDING), VoiceAnnouncer.SayResult.BUSY, "Geplauder (0) wird während einer Ansage verworfen")
@@ -445,6 +485,28 @@ func test_tts_backend_degrades_without_voices() -> void:
 
 # ---------------------------------------------------------------- Dienst, Effekte, Musik (mit Szenenbaum)
 
+func test_use_before_setup_reports_instead_of_crashing() -> void:
+	var service := AudioService.new()
+	service.apply_settings(Volumes.defaults(), true)
+	service.set_volumes(Volumes.defaults())
+	check(service.voice == null and service.manifest == null, "ohne setup() entsteht nichts nebenbei")
+	service.free()
+	var sfx := SfxPlayer.new()
+	check(not sfx.play(SfxNames.CLICK), "Effekt-Player ohne Manifest bleibt stumm")
+	sfx.free()
+	var music := MusicPlayer.new()
+	check(not music.play("desert"), "Musik-Player ohne Manifest bleibt stumm")
+	music.free()
+
+
+func test_create_builds_ready_service() -> void:
+	var service := AudioService.create()
+	check(service.manifest != null and service.sfx != null and service.music != null and service.voice != null, "create() baut alles sofort")
+	service.apply_settings(Volumes.new(0.4, 0.4, 0.4, 0.4), false)
+	check_equal(service.get_volumes().master, 0.4, "Lautstärken ohne Szenenbaum")
+	service.free()
+
+
 func test_service_sfx_music_and_buses() -> void:
 	var service := AudioService.new()
 	tree.root.add_child(service)
@@ -462,6 +524,9 @@ func test_service_sfx_music_and_buses() -> void:
 	service.set_muted(false)
 	check(is_equal_approx(service.effective_volume(Volumes.Channel.VOICE), 0.8 * 0.9), "Stimme = Master × Stimme")
 	check(is_equal_approx(service.effective_volume(Volumes.Channel.MASTER), 0.8), "Master allein")
+	var host := ServiceVoiceHost.new(service)
+	check(is_equal_approx(host.volume(), 0.8 * 0.9), "ServiceVoiceHost: Stimmenlautstärke des Dienstes")
+	check(host.now() > 0.0, "ServiceVoiceHost: Uhr des Dienstes")
 	service.apply_settings(Volumes.new(0.5, 0.5, 0.5, 0.5), false)
 	check_equal(service.voice.enabled, false, "apply_settings schaltet die Stimme")
 	check_equal(service.get_volumes().master, 0.5, "apply_settings setzt die Lautstärken")
@@ -494,6 +559,8 @@ func test_service_sfx_music_and_buses() -> void:
 	service.music.stop(0.1)
 	check_equal(service.music.current_key, "", "gestoppt")
 	check(not service.music.play("gibt_es_nicht"), "unbekannter Track")
+	check(not service.music.play("gibt_es_nicht"), "unbekannter Track (zweites Mal)")
+	check_equal(service.music.unknown_keys(), ["gibt_es_nicht"], "unbekannter Track wird einmal gemeldet")
 
 	var heard: Array = []
 	service.line_spoken.connect(func(key: String, _text: String, _priority: int) -> void: heard.append(key))

@@ -90,7 +90,7 @@ func test_camera_scroller_keys_and_edges() -> void:
 	scroller.update(0.1, false)
 	check(is_equal_approx(r.camera.y - y0, CameraScroller.SPEED * 0.1), "Taste scrollt mit SPEED")
 	check_equal(scroller.edge_direction, Vector2i.ZERO, "keine Kantenrichtung")
-	check_equal(scroller.edge_cursor(), &"", "kein Scrollzeiger")
+	check(not scroller.has_edge_cursor(), "kein Scrollzeiger")
 	r.input.set_action_held(UiActions.SCROLL_DOWN, false)
 	r.input.inside = true
 	r.input.x = float(Layout.SCREEN_W - 1)
@@ -106,7 +106,7 @@ func test_every_edge_direction_has_a_cursor() -> void:
 	check_equal(CameraScroller.EDGE_CURSORS.size(), 8, "acht Richtungen")
 	for d: Vector2i in CameraScroller.EDGE_CURSORS:
 		check(d != Vector2i.ZERO and absi(d.x) <= 1 and absi(d.y) <= 1, "gültige Richtung %s" % d)
-		check(String(CameraScroller.EDGE_CURSORS[d]).begins_with("scroll-"), "Scrollzeiger %s" % d)
+		check(UiCursors.atlas_key(CameraScroller.EDGE_CURSORS[d]).begins_with("scroll-"), "Scrollzeiger %s" % d)
 
 
 func test_placement_preview_from_mode() -> void:
@@ -170,12 +170,12 @@ func test_sidebar_pings_expire_and_tooltip_for_widgets() -> void:
 
 func test_widget_visual_state() -> void:
 	check(not WidgetVisualState.new().is_hot(), "Vorgabe nicht hervorgehoben")
-	check(WidgetVisualState.new(true).is_hot() and WidgetVisualState.new(false, true).is_hot() and WidgetVisualState.new(false, false, true).is_hot(), "Hover, Druck, Fokus")
+	check(WidgetVisualState.hovered().is_hot() and WidgetVisualState.held().is_hot() and WidgetVisualState.focused().is_hot(), "Hover, Druck, Fokus")
 	var b := UiButton.new(Rect2i(0, 0, 10, 10), "x", Callable())
-	check_equal(b.visual_state(WidgetVisualState.new(true)), UiPainter.ButtonState.HOVER, "Hover")
-	check_equal(b.visual_state(WidgetVisualState.new(true, true)), UiPainter.ButtonState.PRESSED, "gedrückt vor Hover")
-	b.enabled = false
-	check_equal(b.visual_state(WidgetVisualState.new(true, true)), UiPainter.ButtonState.DISABLED, "gesperrt gewinnt")
+	check_equal(b.visual_state(WidgetVisualState.hovered()), UiPainter.ButtonState.HOVER, "Hover")
+	check_equal(b.visual_state(WidgetVisualState.held()), UiPainter.ButtonState.PRESSED, "gedrückt vor Hover")
+	b.set_enabled(false)
+	check_equal(b.visual_state(WidgetVisualState.held()), UiPainter.ButtonState.DISABLED, "gesperrt gewinnt")
 	check_equal(b.rect(), Rect2(0, 0, 10, 10), "Rechteck")
 
 
@@ -192,13 +192,59 @@ func test_pause_menu_signals() -> void:
 	check_equal(got, ["resume"], "Esc im Hauptmenü setzt fort")
 	menu.show_menu()
 	UiHarness.find_button(menu.current_widgets(), "Mission neu starten").activate()
-	check_equal(menu.page, PauseMenu.PAGE_CONFIRM, "Rückfrage")
+	check_equal(menu.page, PauseMenu.Page.CONFIRM, "Rückfrage")
 	check_equal(menu.confirm_action, PauseMenu.Confirm.RESTART, "Neustart")
 	UiHarness.find_button(menu.current_widgets(), "Ja").activate()
 	check_equal(got, ["resume", "restart"], "Neustart bestätigt")
 	menu.show_menu()
 	UiHarness.find_button(menu.current_widgets(), "Aufgeben").activate()
 	UiHarness.find_button(menu.current_widgets(), "Nein").activate()
-	check_equal(menu.page, PauseMenu.PAGE_MAIN, "Nein führt zurück")
+	check_equal(menu.page, PauseMenu.Page.MAIN, "Nein führt zurück")
 	check_equal(got.size(), 2, "nichts weiter gemeldet")
 
+
+func test_widget_state_accessors() -> void:
+	var b := UiButton.new(Rect2i(0, 0, 10, 10), "x", Callable())
+	check(b.is_enabled() and b.is_visible_now(), "Vorgabe: bedienbar und sichtbar")
+	b.set_visible(false)
+	check(not b.is_visible_now() and b.is_enabled(), "unsichtbar")
+	b.set_visible(true)
+	b.enabled_when = func() -> bool: return false
+	check(not b.is_enabled(), "Bedingung überstimmt den Zustand")
+	var group := WidgetGroup.new(UiSounds.new())
+	var c := group.add(UiButton.new(Rect2i(0, 0, 10, 10), "c", Callable()))
+	group.set_focus(c)
+	check(group.focus == c and group.hover == null and group.pressed == null, "Fokus lesbar, Hover und Druck leer")
+	group.update(0.5)
+	check_equal(group.time, 0.5, "Zeit lesbar")
+
+
+func test_text_field_without_submit_handler_does_not_crash() -> void:
+	var f := UiTextField.new(Rect2i(0, 0, 90, 16), 6, "^[A-Z]$", Callable())
+	f.handle_key(UiInputEvent.key_down(KEY_A, "a"))
+	check(f.handle_key(UiInputEvent.key_down(KEY_ENTER)), "Enter wird verbraucht")
+	f.activate()
+	check_equal(f.value, "A", "Wert bleibt")
+
+
+func test_pause_menu_opens_on_requested_page() -> void:
+	var rig := UiTestRig.new()
+	rig.ports.painter = UiPainter.new(PixelFont.new())
+	var menu := PauseMenu.new(rig.ports, rig.api)
+	menu.show_menu(PauseMenu.Page.HELP)
+	check_equal(menu.page, PauseMenu.Page.HELP, "Startseite Steuerung")
+	menu.escape()
+	check_equal(menu.page, PauseMenu.Page.MAIN, "Esc führt zum Hauptmenü")
+	check(menu.is_open, "Menü bleibt offen")
+
+
+func test_choice_options_and_slider_specs() -> void:
+	var value: Array = [false]
+	var on_off: Array[ChoiceOption] = [ChoiceOption.new("An", true), ChoiceOption.new("Aus", false)]
+	var choice := UiChoice.new(Rect2i(0, 0, 200, 14), "Ansager", on_off, func() -> Variant: return value[0], func(v: Variant) -> void: value[0] = v)
+	check_equal(choice.current_index(), 1, "Aus ist der zweite Eintrag")
+	choice.adjust(1)
+	check_equal(value[0], true, "Weiterblättern setzt den Wert des nächsten Eintrags")
+	check_equal(choice.options[choice.current_index()].label, "An", "Beschriftung")
+	var spec := SliderSpec.new("Musik", func() -> float: return 0.5, func(_v: float) -> void: pass)
+	check(spec.label == "Musik" and spec.getter.call() == 0.5, "SliderSpec hält Beschriftung und Zugriff")

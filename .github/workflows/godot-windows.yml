@@ -1,0 +1,96 @@
+# Baut STELLAR DOMINION (stellar-dominion-godot/) nach jedem Merge auf main als Windows-Version.
+# Download: Reiter "Releases" -> "Windows-Build (neuester Stand von main)" (immer der letzte Build, kein Login nötig)
+# oder in diesem Lauf unter "Artifacts".
+name: Windows-Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stellar-dominion-godot/**"
+      - ".github/workflows/godot-windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+env:
+  PROJECT: stellar-dominion-godot
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot-Version
+        run: godot --version
+
+      - name: Projekt importieren
+        working-directory: ${{ env.PROJECT }}
+        run: godot --headless --path . --import || true
+
+      - name: Windows-Export (Release, eine .exe mit eingebettetem Paket)
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows" build/windows/stellar_dominion.exe
+          ls -l build/windows
+          test -s build/windows/stellar_dominion.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stellar-dominion-windows
+          path: ${{ env.PROJECT }}/build/windows/stellar_dominion.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  # Prüft die Tests unabhängig vom Build: ein roter Test verhindert den Download nicht, ist aber im Lauf sichtbar.
+  tests:
+    runs-on: ubuntu-latest
+    container: barichello/godot-ci:4.5.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projekt importieren
+        working-directory: ${{ env.PROJECT }}
+        run: godot --headless --path . --import || true
+      - name: Tests
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          godot --headless --path . -s tests/run_tests.gd 2>&1 | tee /tmp/tests.log
+          grep -q "Tests bestanden" /tmp/tests.log
+          ! grep -q "SCRIPT ERROR\|Parse Error" /tmp/tests.log
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stellar-dominion-windows
+          path: dist
+
+      - name: ZIP packen
+        run: |
+          short="${GITHUB_SHA::7}"
+          mkdir -p out
+          cp dist/stellar_dominion.exe out/
+          printf 'STELLAR DOMINION (Godot-Port), Stand main %s\nstellar_dominion.exe starten (Windows 64 Bit). Die Datei ist nicht signiert: SmartScreen -> "Weitere Informationen" -> "Trotzdem ausführen".\n' "$short" > out/LIESMICH.txt
+          (cd out && zip -9 "../stellar-dominion-windows.zip" stellar_dominion.exe LIESMICH.txt)
+          ls -l stellar-dominion-windows.zip
+
+      - name: Rolling-Release "windows-latest" aktualisieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          gh release delete windows-latest --cleanup-tag --yes || true
+          gh release create windows-latest stellar-dominion-windows.zip \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Windows-Build (neuester Stand von main)" \
+            --notes "Automatischer Windows-Build von Commit ${short} (${GITHUB_SHA}). Wird nach jedem Merge auf main ersetzt."

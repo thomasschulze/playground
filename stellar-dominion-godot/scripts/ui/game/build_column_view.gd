@@ -13,8 +13,8 @@ func _init(painter: UiPainter, icon_atlas: SpriteAtlas) -> void:
 	_icons = icon_atlas
 
 
-## `team_color`: Teamfarbe des Spielers (Icons), `time`: Zeit für das Blinken, `hover`: Option unter dem Zeiger (oder null).
-func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: float, hover: BuildOption) -> void:
+## `color_name`: Teamfarbe des Spielers (Icons), `time`: Zeit für das Blinken, `hover`: Option unter dem Zeiger (oder null).
+func draw(canvas: CanvasItem, column: BuildColumn, color_name: String, time: float, hover: BuildOption) -> void:
 	var font := _painter.font
 	for i in column.rect.rows:
 		var origin := column.rect.row_origin(i)
@@ -25,7 +25,7 @@ func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: flo
 			_painter.panel(canvas, Rect2(x, y, BuildColumn.ICON_W, BuildColumn.ICON_H), UiPainter.PanelStyle.INSET)
 			continue
 		var o := column.options[index]
-		var frame := _icons.frame("%s/%s" % [o.item, team_color])
+		var frame := _icons.frame("%s/%s" % [o.item, color_name])
 		if frame != null:
 			frame.draw(canvas, Vector2(x, y))
 		var met := o.prerequisites_met
@@ -34,19 +34,18 @@ func draw(canvas: CanvasItem, column: BuildColumn, team_color: String, time: flo
 		elif o.ready:
 			if int(floorf(time * 3.0)) % 2 == 0:
 				canvas.draw_rect(Rect2(x + 1, y + 14, BuildColumn.ICON_W - 2, 12), Color(4.0 / 255.0, 6.0 / 255.0, 10.0 / 255.0, 0.55))
-				font.draw(canvas, "BEREIT", x + BuildColumn.ICON_W / 2.0, y + 16, UiPainter.color_named("green"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
+				font.draw(canvas, "BEREIT", Vector2(x + BuildColumn.ICON_W / 2.0, y + 16), UiPainter.shadowed("green").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 		elif o.is_queued():
 			var busy := o.progress > 0.0
 			var poly := _pie.polygon(o.progress if busy else 0.0)
 			if poly.size() >= 3:
 				canvas.draw_colored_polygon(_offset(poly, Vector2(x + 1, y + 1)), PieMask.COLOR)
 			if o.paused:
-				font.draw(canvas, "WARTET", x + BuildColumn.ICON_W / 2.0, y + 16, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
+				font.draw(canvas, "WARTET", Vector2(x + BuildColumn.ICON_W / 2.0, y + 16), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 		if o.queued > 1:
-			font.draw(canvas, "x%d" % o.queued, x + 3, y + 3, UiPainter.color_named("white"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
+			font.draw(canvas, "x%d" % o.queued, Vector2(x + 3, y + 3), UiPainter.shadowed("white"))
 		canvas.draw_rect(Rect2(x + BuildColumn.ICON_W - 25, y + BuildColumn.ICON_H - 10, 24, 9), Color(4.0 / 255.0, 6.0 / 255.0, 10.0 / 255.0, 0.7))
-		font.draw(canvas, str(o.cost), x + BuildColumn.ICON_W - 2, y + BuildColumn.ICON_H - 9,
-				UiPainter.color_named("amber") if met else UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT)
+		font.draw(canvas, str(o.cost), Vector2(x + BuildColumn.ICON_W - 2, y + BuildColumn.ICON_H - 9), (UiPainter.plain("amber") if met else UiPainter.plain("grey")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 		if hover != null and hover.item == o.item:
 			outline(canvas, x, y, BuildColumn.ICON_W, BuildColumn.ICON_H, UiPainter.color_named("amber") if met else UiPainter.color_named("red"))
 

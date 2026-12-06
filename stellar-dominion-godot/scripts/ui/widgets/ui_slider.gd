@@ -56,7 +56,7 @@ func value_text() -> String:
 func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> void:
 	var hot := state.is_hot()
 	var shadow := Color("#05070a")
-	painter.font.draw(canvas, label, x, y + 3, UiPainter.color_named("white") if hot else UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_LEFT, shadow)
+	painter.font.draw(canvas, label, Vector2(x, y + 3), TextStyle.shadowed(UiPainter.color_named("white") if hot else UiPainter.color_named("text"), shadow))
 	var tx := _track_x()
 	var tw := _track_w()
 	var value: float = getter.call()
@@ -64,4 +64,4 @@ func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> v
 	var kx := tx + GfxMath.js_round(value * (tw - 1))
 	canvas.draw_rect(Rect2(kx - 2, y + 1, 5, 12), shadow)
 	canvas.draw_rect(Rect2(kx - 1, y + 2, 3, 10), UiPainter.color_named("white") if hot else UiPainter.color_named("edgeLight"))
-	painter.font.draw(canvas, value_text(), x + w, y + 3, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT, shadow)
+	painter.font.draw(canvas, value_text(), Vector2(x + w, y + 3), TextStyle.shadowed(UiPainter.color_named("amber"), shadow).with_align(HORIZONTAL_ALIGNMENT_RIGHT))

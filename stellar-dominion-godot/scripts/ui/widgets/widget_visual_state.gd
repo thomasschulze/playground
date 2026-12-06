@@ -10,11 +10,29 @@ var focus: bool = false
 var time: float = 0.0
 
 
-func _init(is_hover: bool = false, is_pressed: bool = false, has_focus: bool = false, group_time: float = 0.0) -> void:
-	hover = is_hover
-	pressed = is_pressed
-	focus = has_focus
+func _init(group_time: float = 0.0) -> void:
 	time = group_time
+
+
+## Zustand mit dem Zeiger über dem Widget.
+static func hovered(group_time: float = 0.0) -> WidgetVisualState:
+	var state := WidgetVisualState.new(group_time)
+	state.hover = true
+	return state
+
+
+## Zustand eines gedrückten Widgets (Zeiger darüber, Taste unten).
+static func held(group_time: float = 0.0) -> WidgetVisualState:
+	var state := WidgetVisualState.hovered(group_time)
+	state.pressed = true
+	return state
+
+
+## Zustand eines Widgets mit Tastaturfokus.
+static func focused(group_time: float = 0.0) -> WidgetVisualState:
+	var state := WidgetVisualState.new(group_time)
+	state.focus = true
+	return state
 
 
 ## Hervorgehoben, wenn der Zeiger darüber liegt, es gedrückt ist oder den Fokus hat.

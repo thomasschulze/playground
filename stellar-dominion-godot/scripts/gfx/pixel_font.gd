@@ -2,10 +2,9 @@ class_name PixelFont
 extends RefCounted
 ## Proportionaler Pixel-Font (Port von gfx/font.js) auf dem gebackenen Glyphen-Atlas `assets/fonts/pixel_font.*`.
 ## Zeichnet auf ein beliebiges `CanvasItem`; Farbe über Modulate, ganzzahlige Skalierung.
-## Ausrichtung mit Godots `HorizontalAlignment` (links/Mitte/rechts; `FILL` verhält sich wie links).
+## Ausrichtung mit Godots `HorizontalAlignment` (links/Mitte/rechts; `FILL` verhält sich wie links); Farbe, Ausrichtung, Schatten und
+## Skalierung kommen als `TextStyle`.
 
-## Schattenfarbe „kein Schatten“ (voll transparent). Ein Schatten mit Alpha 0 wird ebenfalls nicht gezeichnet.
-const NO_SHADOW := Color.TRANSPARENT
 const ALIASES := { "–": "-", "—": "-", "„": "\"", "“": "\"", "”": "\"", "‚": "'", "‘": "'", "’": "'", "×": "x", " ": " " }
 
 ## Zeilenabstand in Pixeln (nur lesbar, kommt aus der gebackenen Font-Beschreibung).
@@ -67,25 +66,27 @@ func measure(text: String, scale: int = 1) -> int:
 	return maxi(0, w - 1) * scale
 
 
-## Zeichnet Text (mehrere Zeilen mit `\n`). `align`: Ausrichtung an `x`. `shadow`: Schattenfarbe, `NO_SHADOW` = keiner.
+## Zeichnet Text (mehrere Zeilen mit `\n`) ab `pos` im Stil `style` (Ausrichtung an `pos.x`, Schatten, Skalierung).
 ## Gibt die Breite der breitesten Zeile zurück.
-func draw(canvas: CanvasItem, text: String, x: float, y: float, color: Color = Color("#f2f4f0"),
-		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, shadow: Color = NO_SHADOW, scale: int = 1) -> int:
+func draw(canvas: CanvasItem, text: String, pos: Vector2, style: TextStyle) -> int:
 	var max_w := 0
+	var scale := style.scale
+	var align := style.align
+	var shadow := style.shadow
 	var lines := text.split("\n")
 	for i in lines.size():
 		var line := lines[i]
-		var ly := y + float(i * line_height * scale)
+		var ly := pos.y + float(i * line_height * scale)
 		var w := measure(line, scale)
 		max_w = maxi(max_w, w)
-		var lx := x
+		var lx := pos.x
 		if align == HORIZONTAL_ALIGNMENT_CENTER:
-			lx = x - floorf(float(w) / 2.0)
+			lx = pos.x - floorf(float(w) / 2.0)
 		elif align == HORIZONTAL_ALIGNMENT_RIGHT:
-			lx = x - float(w)
+			lx = pos.x - float(w)
 		if shadow.a > 0.0:
 			_draw_line(canvas, line, lx + scale, ly + scale, shadow, scale)
-		_draw_line(canvas, line, lx, ly, color, scale)
+		_draw_line(canvas, line, lx, ly, style.color, scale)
 	return max_w
 
 
@@ -140,8 +141,7 @@ func wrap_text(text: String, max_width: int, scale: int = 1) -> PackedStringArra
 
 
 ## Umgebrochener Text; gibt die Zeilenzahl zurück.
-func draw_wrapped(canvas: CanvasItem, text: String, x: float, y: float, max_width: int, color: Color = Color("#f2f4f0"),
-		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, shadow: Color = NO_SHADOW, scale: int = 1) -> int:
-	var lines := wrap_text(text, max_width, scale)
-	draw(canvas, "\n".join(lines), x, y, color, align, shadow, scale)
+func draw_wrapped(canvas: CanvasItem, text: String, pos: Vector2, max_width: int, style: TextStyle) -> int:
+	var lines := wrap_text(text, max_width, style.scale)
+	draw(canvas, "\n".join(lines), pos, style)
 	return lines.size()

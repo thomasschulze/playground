@@ -25,9 +25,9 @@ func say(_key: String) -> bool:
 	return false
 
 
-func music_play(_key: String, _fade: float) -> void:
+func play_music(_key: String, _fade: float) -> void:
 	pass
 
 
-func music_set_intensity(_level: float) -> void:
+func set_music_intensity(_level: float) -> void:
 	pass

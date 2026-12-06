@@ -35,12 +35,12 @@ func test_widget_group_click_hover_and_focus() -> void:
 	group.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 20.0, 15.0))
 	group.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 200.0, 150.0))
 	check_equal(clicks[0], 1, "Loslassen außerhalb löst nicht aus")
-	group.focus = a
+	group.set_focus(a)
 	group.handle(UiInputEvent.key_down(KEY_DOWN))
 	check(group.focus == b, "Pfeil runter verschiebt den Fokus")
 	group.handle(UiInputEvent.key_down(KEY_ENTER))
 	check_equal(clicks[0], 11, "Enter aktiviert den fokussierten Knopf")
-	b.enabled = false
+	b.set_enabled(false)
 	group.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 20.0, 45.0))
 	group.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 20.0, 45.0))
 	check_equal(clicks[0], 11, "gesperrter Knopf bleibt stumm")
@@ -65,11 +65,11 @@ func test_text_field_filters_and_limits() -> void:
 	var submitted: Array[String] = []
 	var f := UiTextField.new(Rect2i(0, 0, 90, 16), 6, "^[A-Z0-9]$", func(t: String) -> void: submitted.append(t))
 	for ch in "ab-c1234567":
-		f.key(UiInputEvent.key_down(ch.to_upper().unicode_at(0) as Key, ch))
+		f.handle_key(UiInputEvent.key_down(ch.to_upper().unicode_at(0) as Key, ch))
 	check_equal(f.value, "ABC123", "Großbuchstaben, nur erlaubte Zeichen, höchstens sechs")
-	f.key(UiInputEvent.key_down(KEY_BACKSPACE))
+	f.handle_key(UiInputEvent.key_down(KEY_BACKSPACE))
 	check_equal(f.value, "ABC12", "Rücktaste")
-	f.key(UiInputEvent.key_down(KEY_ENTER))
+	f.handle_key(UiInputEvent.key_down(KEY_ENTER))
 	check_equal(submitted, ["ABC12"] as Array[String], "Enter sendet ab")
 
 

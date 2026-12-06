@@ -110,7 +110,7 @@ func test_box_selection_skips_scripted_units() -> void:
 	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_DOWN, 10.0, 10.0))
 	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_MOVE, 200.0, 200.0))
 	check(r.controller.drag_rect().size.x > 0, "Rahmen aktiv")
-	check_equal(r.controller.cursor(), &"select", "Auswahlzeiger beim Ziehen")
+	check_equal(r.controller.cursor(), UiCursors.Kind.SELECT, "Auswahlzeiger beim Ziehen")
 	r.controller.handle(UiInputEvent.pointer(UiInputEvent.Kind.POINTER_UP, 200.0, 200.0))
 	check_equal(r.selection.id_list(), [tank.id], "nur der Panzer")
 	check(ship != null and beast != null, "Testeinheiten vorhanden")
@@ -204,7 +204,7 @@ func test_arrow_keys_and_edge_scroll() -> void:
 	var x1 := r.camera.x
 	r.controller.update(0.1)
 	check(r.camera.x < x1, "Kantenscrollen links")
-	check_equal(r.controller.cursor(), &"scroll-w", "Scrollzeiger")
+	check_equal(r.controller.cursor(), UiCursors.Kind.SCROLL_W, "Scrollzeiger")
 	r.settings.edge_scroll = false
 	x1 = r.camera.x
 	r.controller.update(0.1)
@@ -237,7 +237,7 @@ func test_placement_mode() -> void:
 	check_equal(overlay.tile.x, 8, "Fußabdruck x")
 	check_equal(overlay.tile.y, 4, "Fußabdruck y")
 	check_equal(overlay.valid, true, "gültig")
-	check_equal(r.controller.cursor(), &"place", "Zeiger")
+	check_equal(r.controller.cursor(), UiCursors.Kind.PLACE, "Zeiger")
 	r.click_at_tile(9.0, 5.0)
 	check_equal(r.issued, [{ "type": Protocol.Command.PLACE, "item": "power", "tx": 8, "ty": 4 }], "Platzieren")
 	check_equal(r.controller.mode_kind(), InteractionMode.Kind.NORMAL, "danach wieder normal")
@@ -246,7 +246,7 @@ func test_placement_mode() -> void:
 	r.click_at_tile(5.5, 5.5)
 	check_equal(r.issued.size(), 1, "kein zweiter Befehl")
 	check(r.audio.sounds.has("error") and r.audio.sounds.has("voice:cannot_place"), "Fehlerton und Ansage")
-	check_equal(r.controller.cursor(), &"nope", "ungültiger Zeiger")
+	check_equal(r.controller.cursor(), UiCursors.Kind.NOPE, "ungültiger Zeiger")
 	# nicht mehr fertig: Modus verfällt
 	ready[0] = false
 	r.controller.update(0.0)
@@ -260,10 +260,10 @@ func test_structure_tools() -> void:
 	check_equal(r.controller.mode_kind(), InteractionMode.Kind.REPAIR, "Reparaturmodus")
 	r.point_at_tile(9.0, 9.0)
 	r.controller.update(0.0)
-	check_equal(r.controller.cursor(), &"nope", "unbeschädigt: nope")
+	check_equal(r.controller.cursor(), UiCursors.Kind.NOPE, "unbeschädigt: nope")
 	b.hp = b.max_hp / 2.0
 	r.controller.update(0.0)
-	check_equal(r.controller.cursor(), &"repair", "beschädigt")
+	check_equal(r.controller.cursor(), UiCursors.Kind.REPAIR, "beschädigt")
 	r.click_at_tile(9.0, 9.0)
 	check_equal(r.issued, [{ "type": Protocol.Command.SET_REPAIR, "id": b.id, "enabled": true }], "Reparatur an")
 	r.controller.toggle_tool(InteractionMode.Kind.REPAIR)

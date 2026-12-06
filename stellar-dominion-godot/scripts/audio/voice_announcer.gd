@@ -58,10 +58,7 @@ const LINES := {
 
 var _backends: Array[VoiceBackend]
 var _warned_keys: Dictionary = {}
-var _now: Callable
-var _volume: Callable
-var _on_speak_start: Callable
-var _on_speak_end: Callable
+var _host: VoiceHost
 var _rng := RandomNumberGenerator.new()
 var _enabled := true
 var _last_said: Dictionary = {}
@@ -72,42 +69,37 @@ var _pending: Dictionary = {}
 var _token := 0
 
 
-## `now` liefert Sekunden, `volume` die lineare Stimmenlautstärke (für TTS), `on_speak_start/end` z. B. zum Absenken der Musik.
-func _init(backends: Array[VoiceBackend], now: Callable, volume: Callable = Callable(),
-		on_speak_start: Callable = Callable(), on_speak_end: Callable = Callable()) -> void:
+## `host` liefert Uhr und Stimmenlautstärke und bekommt Beginn/Ende der Ansagen gemeldet (ohne Angabe: `VoiceHost`-Null-Objekt).
+func _init(backends: Array[VoiceBackend], host: VoiceHost = VoiceHost.new()) -> void:
 	_backends = backends
-	_now = now
-	_volume = volume
-	_on_speak_start = on_speak_start
-	_on_speak_end = on_speak_end
+	_host = host
 	_rng.randomize()
 
 
 ## Schlüssel, die angefragt wurden, aber nicht in `LINES` stehen (je einmal; für Tests und Diagnose).
-func unknown_keys() -> Array:
-	return _warned_keys.keys()
+func unknown_keys() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_warned_keys.keys())
+	return out
 
 
 static func keys() -> PackedStringArray:
 	return PackedStringArray(LINES.keys())
 
 
+## Ob gesprochen wird; beim Ausschalten werden wartende und laufende Ansagen verworfen. (Untertitel gibt es immer.)
 var enabled: bool:
 	get:
 		return _enabled
 	set(value):
-		set_enabled(value)
+		_enabled = value
+		if not _enabled:
+			_pending = {}
+			_interrupt()
 
 var speaking: bool:
 	get:
 		return not _current.is_empty()
-
-
-func set_enabled(value: bool) -> void:
-	_enabled = value
-	if not _enabled:
-		_pending = {}
-		_interrupt()
 
 
 ## Wurde die Zeile angenommen und wird (jetzt oder gleich) gesprochen?
@@ -124,7 +116,7 @@ func say(key: String) -> SayResult:
 			push_warning("VoiceAnnouncer: unbekannte Ansage '%s'" % key)
 		return SayResult.UNKNOWN_KEY
 	var line: Dictionary = LINES[key]
-	var t: float = float(_now.call())
+	var t: float = _host.now()
 	var cooldown: float = float(line.get("cooldown", DEFAULT_COOLDOWN))
 	if t - float(_last_said.get(key, -INF)) < cooldown:
 		return SayResult.COOLDOWN
@@ -157,7 +149,7 @@ func say(key: String) -> SayResult:
 func update() -> void:
 	if _current.is_empty():
 		return
-	if float(_now.call()) > float(_current["deadline"]):
+	if _host.now() > float(_current["deadline"]):
 		_finished(int(_current["token"]))
 
 
@@ -167,7 +159,7 @@ func _speak(key: String, text: String, t: float, already_announced: bool) -> boo
 	_last_said[key] = t
 	if not already_announced:
 		line_spoken.emit(key, text, priority)
-	var volume: float = float(_volume.call()) if _volume.is_valid() else 1.0
+	var volume: float = _host.volume()
 	var token := _token + 1
 	for backend in _backends:
 		if not backend.is_ready():
@@ -177,8 +169,7 @@ func _speak(key: String, text: String, t: float, already_announced: bool) -> boo
 		if duration < 0.0:
 			continue
 		_current = { "key": key, "priority": priority, "token": token, "backend": backend, "deadline": t + duration + 0.5 }
-		if _on_speak_start.is_valid():
-			_on_speak_start.call()
+		_host.on_speak_started()
 		return true
 	return false
 
@@ -198,17 +189,15 @@ func _interrupt() -> void:
 	_current = {}
 	_token += 1
 	backend.cancel()
-	if _on_speak_end.is_valid():
-		_on_speak_end.call()
+	_host.on_speak_ended()
 
 
 func _finished(token: int) -> void:
 	if _current.is_empty() or int(_current["token"]) != token:
 		return
 	_current = {}
-	if _on_speak_end.is_valid():
-		_on_speak_end.call()
+	_host.on_speak_ended()
 	var pending := _pending
 	_pending = {}
-	if not pending.is_empty() and _enabled and float(_now.call()) - float(pending["at"]) < PENDING_MAX_AGE:
-		_speak(String(pending["key"]), String(pending["text"]), float(_now.call()), true)
+	if not pending.is_empty() and _enabled and _host.now() - float(pending["at"]) < PENDING_MAX_AGE:
+		_speak(String(pending["key"]), String(pending["text"]), _host.now(), true)

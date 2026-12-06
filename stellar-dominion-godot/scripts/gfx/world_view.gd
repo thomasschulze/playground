@@ -68,8 +68,7 @@ func _init(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, terrain
 	_decals = DecalLayer.new(terrain.base.get_width(), terrain.base.get_height())
 	minimap = Minimap.new(sim, terrain.minimap_colors, crystal_key)
 	_fog = FogLayer.new(sim.map)
-	effects = EffectsSystem.new(bank, font, _decals)
-	effects.can_decal = _can_decal
+	effects = EffectsSystem.new(bank, font, _decals, _can_decal)
 	_event_effects = EventEffects.new(effects, sim)
 	_ambient = AmbientEmitters.new(effects, sim, bank)
 	_buildings = BuildingRenderer.new(_ctx)
@@ -110,7 +109,7 @@ func advance(dt: float) -> void:
 	_ctx.time += dt
 	minimap.update(dt)
 	_event_effects.update(dt)
-	_ambient.update(dt, _ctx.color_of, crystal_key)
+	_ambient.update(dt, _ctx.color_name_of, crystal_key)
 	effects.update(dt)
 
 

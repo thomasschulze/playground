@@ -33,12 +33,16 @@ var _fading: Array[PlayingTrack] = []
 var _intensity := 1.0
 var _streams: Dictionary = {}
 var _bus: StringName = BUS
+var _unknown_warned: Dictionary = {}
 
 
-func setup(manifest: AudioManifest, bus: StringName = BUS) -> void:
-	_manifest = manifest
-	_bus = bus
-	set_process(false)
+## Erzeugt einen einsatzbereiten Player (Abhängigkeiten sofort, kein Zwischenzustand ohne Manifest).
+static func create(manifest: AudioManifest, bus: StringName = BUS) -> MusicPlayer:
+	var player := MusicPlayer.new()
+	player._manifest = manifest
+	player._bus = bus
+	player.set_process(false)
+	return player
 
 
 ## Schlüssel des laufenden Tracks, sonst "".
@@ -53,10 +57,17 @@ var intensity: float:
 
 
 ## Wechselt per Überblendung zum Track. Derselbe Track läuft einfach weiter. `intensity` < 0 = Vorgabe des Tracks.
-## Gibt false zurück, wenn der Track oder seine Dateien fehlen.
+## Gibt false zurück, wenn der Track oder seine Dateien fehlen. Ein Schlüssel, den das Manifest nicht kennt, ist ein
+## Programmierfehler und meldet einmal je Schlüssel eine Warnung. Ein Player ohne Manifest (nicht über `create` gebaut) meldet `push_error`.
 func play(key: String, fade: float = 1.5, start_intensity: float = -1.0) -> bool:
-	var meta: Dictionary = _manifest.track_meta(key) if _manifest != null else {}
+	if _manifest == null:
+		push_error("MusicPlayer.play: Player ohne Manifest (mit MusicPlayer.create erzeugen)")
+		return false
+	var meta: Dictionary = _manifest.track_meta(key)
 	if meta.is_empty():
+		if not _unknown_warned.has(key):
+			_unknown_warned[key] = true
+			push_warning("MusicPlayer: unbekannter Track '%s'" % key)
 		return false
 	if _current != null and _current.key == key:
 		return true
@@ -71,6 +82,13 @@ func play(key: String, fade: float = 1.5, start_intensity: float = -1.0) -> bool
 		track.player.play()
 	set_process(true)
 	return true
+
+
+## Schlüssel, die angefragt wurden, dem Manifest aber fehlen (je einmal; für Tests und Diagnose).
+func unknown_keys() -> Array[String]:
+	var out: Array[String] = []
+	out.assign(_unknown_warned.keys())
+	return out
 
 
 ## Blendet den laufenden Track aus.

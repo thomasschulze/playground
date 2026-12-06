@@ -311,7 +311,7 @@ func test_help_keys_have_their_effect() -> void:
 	h.key(KEY_ESCAPE)
 	check(not model.pause_menu.is_open, "Esc schließt das Menü")
 	h.key(KEY_F1)
-	check(model.pause_menu.is_open and model.pause_menu.page == PauseMenu.PAGE_HELP, "F1 öffnet die Hilfe")
+	check(model.pause_menu.is_open and model.pause_menu.page == PauseMenu.Page.HELP, "F1 öffnet die Hilfe")
 	h.dispose()
 
 

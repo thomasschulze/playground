@@ -22,7 +22,7 @@ func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: 
 		(pair[1] as UiButton).icon_painter = _arrow_icon(1)
 
 
-func _cursor_icon(kind: StringName) -> Callable:
+func _cursor_icon(kind: UiCursors.Kind) -> Callable:
 	return func(canvas: CanvasItem, cx: int, cy: int, _state: UiPainter.ButtonState) -> void:
 		_cursors.draw(canvas, kind, Vector2(cx - 1, cy - 1), 0.0)
 
@@ -43,11 +43,10 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	# Credits
 	var hd := Layout.HEADER
 	_painter.panel(canvas, Rect2(hd.position.x + 3, hd.position.y + 2, hd.size.x - 6, hd.size.y - 3), UiPainter.PanelStyle.SCREEN)
-	font.draw(canvas, "CR", hd.position.x + 8, hd.position.y + 6, UiPainter.color_named("amberDim"))
+	font.draw(canvas, "CR", Vector2(hd.position.x + 8, hd.position.y + 6), UiPainter.plain("amberDim"))
 	var full := p.storage > 0.0 and p.credits >= p.storage - 1.0
 	var blink_red := full and int(floorf(sb.time * 2.0)) % 2 == 1
-	font.draw(canvas, Frames.format_number(sb.shown_credits), hd.position.x + hd.size.x - 8, hd.position.y + 6,
-			UiPainter.color_named("red") if blink_red else UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT)
+	font.draw(canvas, Frames.format_number(sb.shown_credits), Vector2(hd.position.x + hd.size.x - 8, hd.position.y + 6), (UiPainter.plain("red") if blink_red else UiPainter.plain("amber")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 	# Radar
 	var r := Layout.RADAR
 	_painter.panel(canvas, Rect2(r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4), UiPainter.PanelStyle.INSET)
@@ -57,8 +56,7 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 		_draw_pings(canvas, sb)
 	else:
 		canvas.draw_rect(Rect2(r.position.x + 18, r.position.y + r.size.y / 2.0 - 8, r.size.x - 36, 15), Color(4.0 / 255.0, 6.0 / 255.0, 10.0 / 255.0, 0.6))
-		font.draw(canvas, "RADAR OFFLINE", r.position.x + r.size.x / 2.0, r.position.y + r.size.y / 2.0 - 4,
-				UiPainter.color_named("red") if int(floorf(sb.time * 1.5)) % 2 == 1 else UiPainter.color_named("redDim"), HORIZONTAL_ALIGNMENT_CENTER)
+		font.draw(canvas, "RADAR OFFLINE", Vector2(r.position.x + r.size.x / 2.0, r.position.y + r.size.y / 2.0 - 4), (UiPainter.plain("red") if int(floorf(sb.time * 1.5)) % 2 == 1 else UiPainter.plain("redDim")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	_draw_power(canvas, p, sb.time)
 	for col in sb.columns:
 		_column_view.draw(canvas, col, p.color, sb.time, sb.hover_option)
@@ -66,8 +64,7 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	# Fußzeile
 	_painter.panel(canvas, Rect2(Layout.SIDEBAR_X + 3, Layout.FOOTER_Y, Layout.SIDEBAR_W - 6, Layout.FOOTER_H - 3), UiPainter.PanelStyle.INSET)
 	var deficit := p.power_used > p.power_produced
-	font.draw(canvas, "ENERGIE %d/%d" % [int(p.power_used), int(p.power_produced)], Layout.SIDEBAR_X + 8, Layout.FOOTER_Y + 5,
-			UiPainter.color_named("red") if deficit else UiPainter.color_named("green"))
+	font.draw(canvas, "ENERGIE %d/%d" % [int(p.power_used), int(p.power_produced)], Vector2(Layout.SIDEBAR_X + 8, Layout.FOOTER_Y + 5), UiPainter.plain("red") if deficit else UiPainter.plain("green"))
 
 
 func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
@@ -86,14 +83,13 @@ func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
 
 func _draw_pings(canvas: CanvasItem, sb: Sidebar) -> void:
 	var l := _minimap.layout_for(Rect2(Layout.RADAR))
-	var scale: float = l["scale"]
 	for pg in sb.pings:
 		var t := pg.time_left
 		if int(floorf(t * 4.0)) % 2 == 0:
 			continue
 		var rad := 2 + GfxMath.js_round((Sidebar.PING_TIME - t) * 2.0) % 6
-		var x := GfxMath.js_round(float(l["ox"]) + pg.tile.x * scale)
-		var y := GfxMath.js_round(float(l["oy"]) + pg.tile.y * scale)
+		var x := GfxMath.js_round(l.origin.x + pg.tile.x * l.scale)
+		var y := GfxMath.js_round(l.origin.y + pg.tile.y * l.scale)
 		BuildColumnView.outline(canvas, x - rad, y - rad, rad * 2 + 1, rad * 2 + 1, Color("#ec4a38"))
 
 
@@ -115,9 +111,9 @@ func draw_tooltip(canvas: CanvasItem, sb: Sidebar) -> void:
 	var ty := maxi(4, mini(Layout.SCREEN_H - h - 4, tip.y))
 	_painter.panel(canvas, Rect2(x, ty, w, h), UiPainter.PanelStyle.DARK)
 	var yy := ty + 5
-	font.draw(canvas, tip.title, x + 6, yy, UiPainter.color_named("amber"))
+	font.draw(canvas, tip.title, Vector2(x + 6, yy), UiPainter.plain("amber"))
 	yy += 11
 	for i in tip.lines.size():
 		for text in wrapped[i]:
-			font.draw(canvas, text, x + 6, yy, UiPainter.color_named(tip.lines[i].color))
+			font.draw(canvas, text, Vector2(x + 6, yy), UiPainter.plain(tip.lines[i].color))
 			yy += 10

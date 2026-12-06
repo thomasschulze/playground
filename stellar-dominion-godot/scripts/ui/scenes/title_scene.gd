@@ -48,11 +48,11 @@ func _build_menu() -> void:
 	]
 	for item in items:
 		var b := add_button(Rect2i(x, y, MENU_W, 18), String(item[0]), item[1])
-		b.visible = bool(item[2])
-		if b.visible:
+		b.set_visible(bool(item[2]))
+		if b.is_visible_now():
 			y += MENU_ROW
 		_menu_buttons.append(b)
-	ui.focus = ui.first_visible()
+	ui.set_focus(ui.first_visible())
 	_confirm.add(UiButton.new(Rect2i(236, 196, 80, 18), "Ja", _reset_and_start))
 	_confirm.add(UiButton.new(Rect2i(324, 196, 80, 18), "Abbrechen", func() -> void: confirm_reset = false))
 
@@ -97,7 +97,7 @@ func _update_planets() -> void:
 func _menu_height() -> int:
 	var visible_count := 0
 	for b in _menu_buttons:
-		if b.visible:
+		if b.is_visible_now():
 			visible_count += 1
 	return visible_count * MENU_ROW - 3
 
@@ -110,20 +110,20 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		var frame := services.sprites.vehicle("dropship", "blue", facing, int(floorf(time * 10.0)) % 2)
 		if frame != null:
 			frame.draw(canvas, Vector2(float(s["x"]), float(s["y"])))
-	font.draw(canvas, "DIE EROBERUNG DER RANDWELTEN", 320, 138, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
+	font.draw(canvas, "DIE EROBERUNG DER RANDWELTEN", Vector2(320, 138), UiPainter.shadowed("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	if gate:
 		if int(floorf(time * 1.6)) % 2 == 0:
-			font.draw(canvas, "KLICKEN ODER TASTE DRÜCKEN", 320, 230, UiPainter.color_named("white"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 2)
+			font.draw(canvas, "KLICKEN ODER TASTE DRÜCKEN", Vector2(320, 230), UiPainter.shadowed("white").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(2))
 	else:
 		painter.panel(canvas, Rect2(320 - (MENU_W >> 1) - 8, 168, MENU_W + 16, _menu_height() + 12), UiPainter.PanelStyle.DARK)
 		ui.draw(canvas, painter)
-	font.draw(canvas, "V1.0  ·  INSPIRIERT VON DUNE II UND COMMAND & CONQUER", 6, 349, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
+	font.draw(canvas, "V1.0  ·  INSPIRIERT VON DUNE II UND COMMAND & CONQUER", Vector2(6, 349), UiPainter.shadowed("grey"))
 	if not services.storage_persistent:
-		font.draw(canvas, "Speicher nicht verfügbar – Missionscodes notieren!", 634, 349, UiPainter.color_named("amberDim"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
+		font.draw(canvas, "Speicher nicht verfügbar – Missionscodes notieren!", Vector2(634, 349), UiPainter.shadowed("amberDim").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 	if confirm_reset:
 		Frames.dim_screen(canvas, 0.55)
-		var r := Frames.draw_window(canvas, painter, 200, 140, 240, 84, "NEUE KAMPAGNE")
-		font.draw(canvas, "Bisherigen Fortschritt verwerfen?", 320, r.position.y + 4, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
+		var r := Frames.draw_window(canvas, painter, Rect2(200, 140, 240, 84), "NEUE KAMPAGNE")
+		font.draw(canvas, "Bisherigen Fortschritt verwerfen?", Vector2(320, r.position.y + 4), UiPainter.plain("text").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 		_confirm.draw(canvas, painter)
 
 

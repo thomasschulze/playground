@@ -104,5 +104,5 @@ func on_event(ev: UiInputEvent) -> bool:
 	return model.pre_handle(ev)
 
 
-func cursor() -> StringName:
+func cursor() -> UiCursors.Kind:
 	return model.cursor()

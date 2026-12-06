@@ -161,3 +161,29 @@ func test_campaign_codes() -> void:
 		p.conquer(id, 1)
 	check(p.is_complete(), "Kampagne komplett")
 	_remove(TMP_PROGRESS)
+
+
+func test_invalid_value_keeps_previous_value() -> void:
+	var variants: Array[SettingsPort] = [SettingsPort.new(), Settings.new(TMP)]
+	for s in variants:
+		s.difficulty = "hard"
+		s.difficulty = "nonsense"
+		check_equal(s.difficulty, "hard", "ungültige Schwierigkeit lässt den bisherigen Wert stehen")
+		s.game_speed = 1.5
+		s.game_speed = 3.0
+		check_equal(s.game_speed, 1.5, "ungültiges Tempo lässt den bisherigen Wert stehen")
+		s.voice_enabled = false
+		s.set_value(SettingsPort.VOICE_ENABLED, "ja")
+		check_equal(s.voice_enabled, false, "falscher Typ lässt den bisherigen Wert stehen")
+		s.master = 0.25
+		s.set_value(SettingsPort.MASTER, "laut")
+		check_equal(s.master, 0.25, "Text statt Zahl lässt den bisherigen Wert stehen")
+	_remove(TMP)
+
+
+func test_coerce_checks_key_and_try_coerce_reports_invalid() -> void:
+	check_equal(SettingsPort.try_coerce(SettingsPort.DIFFICULTY, "nonsense"), null, "ungültig → null")
+	check_equal(SettingsPort.try_coerce(SettingsPort.MASTER, 5), 1.0, "Zahl wird geklemmt")
+	check_equal(SettingsPort.coerce(SettingsPort.DIFFICULTY, "nonsense"), "normal", "coerce: ungültig → Standard (Laden)")
+	check_equal(SettingsPort.coerce("gibt_es_nicht", 1), null, "coerce: unbekannter Schlüssel → null")
+	check_equal(SettingsPort.try_coerce("gibt_es_nicht", 1), null, "try_coerce: unbekannter Schlüssel → null")

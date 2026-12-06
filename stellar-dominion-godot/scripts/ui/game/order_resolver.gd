@@ -23,12 +23,12 @@ static func resolve_order(world: SimView, player: int, units: Array[Unit], targe
 		if not target.is_building:
 			if units.size() == 1 and units[0].id == target.id and units[0].is_deployer:
 				if world.can_deploy(target.id):
-					return ContextOrder.with_command(UiCursors.Kind.DEPLOY, { "type": Protocol.Command.DEPLOY, "id": target.id }, &"move")
+					return ContextOrder.with_command(UiCursors.Kind.DEPLOY, { "type": Protocol.Command.DEPLOY, "id": target.id }, ContextOrder.Ack.MOVE)
 				return ContextOrder.none(UiCursors.Kind.NOPE)
 			return ContextOrder.select_entity(target)
 		for u in units:
 			if world.can_enter(u.id, target.id):
-				return ContextOrder.with_command(UiCursors.Kind.ENTER, { "type": Protocol.Command.ENTER, "ids": ids, "targetId": target.id }, &"move")
+				return ContextOrder.with_command(UiCursors.Kind.ENTER, { "type": Protocol.Command.ENTER, "ids": ids, "targetId": target.id }, ContextOrder.Ack.MOVE)
 		return ContextOrder.select_entity(target)
 
 	if target != null and world.are_enemies(player, target.owner):
@@ -39,10 +39,10 @@ static func resolve_order(world: SimView, player: int, units: Array[Unit], targe
 					capture = true
 					break
 		if capture:
-			return ContextOrder.with_command(UiCursors.Kind.ENTER, { "type": Protocol.Command.ATTACK, "ids": ids, "targetId": target.id }, &"attack")
+			return ContextOrder.with_command(UiCursors.Kind.ENTER, { "type": Protocol.Command.ATTACK, "ids": ids, "targetId": target.id }, ContextOrder.Ack.ATTACK)
 		for u in units:
 			if world.can_attack(u.id, target.id):
-				return ContextOrder.with_command(UiCursors.Kind.ATTACK, { "type": Protocol.Command.ATTACK, "ids": ids, "targetId": target.id }, &"attack")
+				return ContextOrder.with_command(UiCursors.Kind.ATTACK, { "type": Protocol.Command.ATTACK, "ids": ids, "targetId": target.id }, ContextOrder.Ack.ATTACK)
 		return ContextOrder.none(UiCursors.Kind.NOPE)
 
 	if target != null:
@@ -57,8 +57,8 @@ static func resolve_order(world: SimView, player: int, units: Array[Unit], targe
 	if has_resource:
 		for u in units:
 			if u.is_harvester:
-				return ContextOrder.with_command(UiCursors.Kind.HARVEST, { "type": Protocol.Command.HARVEST, "ids": ids, "x": tile.x, "y": tile.y }, &"move")
-	return ContextOrder.with_command(UiCursors.Kind.MOVE, { "type": Protocol.Command.MOVE, "ids": ids, "x": tile.x, "y": tile.y }, &"move")
+				return ContextOrder.with_command(UiCursors.Kind.HARVEST, { "type": Protocol.Command.HARVEST, "ids": ids, "x": tile.x, "y": tile.y }, ContextOrder.Ack.MOVE)
+	return ContextOrder.with_command(UiCursors.Kind.MOVE, { "type": Protocol.Command.MOVE, "ids": ids, "x": tile.x, "y": tile.y }, ContextOrder.Ack.MOVE)
 
 
 ## Angriffsbewegung: Bodenklicks werden zu `attackMove`, Feinde wie im Normalfall.
@@ -70,4 +70,4 @@ static func resolve_attack_move(world: SimView, player: int, units: Array[Unit],
 	var map := world.map
 	if tile.x < 0.0 or tile.y < 0.0 or tile.x >= map.w or tile.y >= map.h:
 		return ContextOrder.none(UiCursors.Kind.NOPE)
-	return ContextOrder.with_command(UiCursors.Kind.ATTACK, { "type": Protocol.Command.ATTACK_MOVE, "ids": _ids(units), "x": tile.x, "y": tile.y }, &"attack")
+	return ContextOrder.with_command(UiCursors.Kind.ATTACK, { "type": Protocol.Command.ATTACK_MOVE, "ids": _ids(units), "x": tile.x, "y": tile.y }, ContextOrder.Ack.ATTACK)

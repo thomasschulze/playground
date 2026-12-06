@@ -171,9 +171,9 @@ func _option_at(x: float, y: float) -> BuildOption:
 
 
 func _radar_scroll(x: float, y: float) -> void:
-	var t: Variant = _world_view.radar_tile(x, y, Rect2(Layout.RADAR))
-	if t != null:
-		camera.center_on_tile((t as Vector2).x, (t as Vector2).y)
+	var t := _world_view.radar_tile(x, y, Rect2(Layout.RADAR))
+	if WorldViewPort.has_tile(t):
+		camera.center_on_tile(t.x, t.y)
 
 
 # ---------------------------------------------------------------- Tooltip

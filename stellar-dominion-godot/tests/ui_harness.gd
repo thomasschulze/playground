@@ -37,7 +37,7 @@ func _init(tree: SceneTree, start_gate: bool = false) -> void:
 	ports.progress = progress
 	ports.scenes = scenes
 	ports.input = input
-	services = Services.create(ports, start_gate, true)
+	services = Services.create(ports, Services.TitleStart.WAIT_FOR_INPUT if start_gate else Services.TitleStart.DIRECT, Services.Storage.PERSISTENT)
 
 
 func _build_scene(scene_name: StringName, params: Dictionary) -> UiScene:

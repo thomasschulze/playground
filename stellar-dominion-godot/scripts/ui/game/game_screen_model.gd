@@ -63,7 +63,7 @@ func start() -> void:
 		return
 	_started = true
 	session.event_dispatched.connect(_on_session_event)
-	_ports.mission_audio.subtitle.connect(message_log.add_subtitle)
+	_ports.mission_audio.line_spoken.connect(message_log.add_subtitle)
 	_ports.mission_audio.begin_mission(PLAYER, camera.view_tiles)
 	_ports.music.play(String(mission["biome"]))
 
@@ -76,8 +76,8 @@ func shutdown() -> void:
 	_started = false
 	if session.event_dispatched.is_connected(_on_session_event):
 		session.event_dispatched.disconnect(_on_session_event)
-	if _ports.mission_audio.subtitle.is_connected(message_log.add_subtitle):
-		_ports.mission_audio.subtitle.disconnect(message_log.add_subtitle)
+	if _ports.mission_audio.line_spoken.is_connected(message_log.add_subtitle):
+		_ports.mission_audio.line_spoken.disconnect(message_log.add_subtitle)
 	_ports.mission_audio.end_mission()
 
 
@@ -100,7 +100,7 @@ func has_ended() -> bool:
 	return ending_status != Protocol.MissionStatus.RUNNING
 
 
-func open_menu(start_page: StringName = PauseMenu.PAGE_MAIN) -> void:
+func open_menu(start_page: PauseMenu.Page = PauseMenu.Page.MAIN) -> void:
 	controller.reset_mode()
 	pause_menu.show_menu(start_page)
 	_sync_mapper()
@@ -118,7 +118,7 @@ func toggle_pause() -> void:
 
 
 ## Zeigerart für den Mauszeiger.
-func cursor() -> StringName:
+func cursor() -> UiCursors.Kind:
 	if pause_menu.is_open or has_ended() or _ports.input.x >= Layout.VIEW_W:
 		return UiCursors.Kind.DEFAULT
 	return controller.cursor()
@@ -168,7 +168,7 @@ func on_scene_key(key: InputMapper.SceneKey) -> void:
 		InputMapper.SceneKey.PAUSE:
 			toggle_pause()
 		InputMapper.SceneKey.HELP:
-			open_menu(PauseMenu.PAGE_HELP)
+			open_menu(PauseMenu.Page.HELP)
 		InputMapper.SceneKey.SPEED_UP:
 			settings.step_game_speed(1)
 			_ports.sounds.click()

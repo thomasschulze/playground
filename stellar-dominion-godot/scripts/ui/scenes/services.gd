@@ -5,6 +5,21 @@ extends ServicePorts
 ## Datei-E/A: alle Ports sind Null-Objekte, Zeichenmittel fehlen. Die App baut ihre Instanz mit `Services.create(...)`
 ## vollständig auf, Tests mit `Services.for_tests()` (echte Zeichenmittel, Null-Objekt-Ports). Danach werden die Felder nicht mehr ersetzt.
 
+## Wie startet der Titel?
+enum TitleStart {
+	## Direkt mit dem Menü
+	DIRECT,
+	## Zuerst „Taste drücken“ (Web: der Browser gibt den Ton erst nach einer Eingabe frei)
+	WAIT_FOR_INPUT,
+}
+
+## Konnten Einstellungen und Fortschritt gespeichert werden?
+enum Storage {
+	PERSISTENT,
+	## Speichern schlug fehl (Titel und Optionen warnen)
+	NOT_PERSISTENT,
+}
+
 ## Gemeinsame Zeichenmittel (einmal geladen)
 var font: PixelFont
 var painter: UiPainter
@@ -24,13 +39,13 @@ func _init() -> void:
 
 
 ## Baut die Dienste der App: lädt die Zeichenmittel (Dateien!) und übernimmt die Ports unverändert.
-## `with_start_gate`: Titel wartet auf eine Eingabe (Web). `storage_ok`: konnten Einstellungen und Fortschritt gespeichert
-## werden (sonst warnen Titel und Optionen).
-static func create(ports: ServicePorts, with_start_gate: bool, storage_ok: bool) -> Services:
+## `title_start`: ob der Titel auf eine Eingabe wartet (Web). `storage`: ob Einstellungen und Fortschritt gespeichert werden
+## konnten (sonst warnen Titel und Optionen).
+static func create(ports: ServicePorts, title_start: TitleStart, storage: Storage) -> Services:
 	var services := _with_drawing_tools()
 	services.take_ports_from(ports)
-	services.start_gate = with_start_gate
-	services.storage_persistent = storage_ok
+	services.start_gate = title_start == TitleStart.WAIT_FOR_INPUT
+	services.storage_persistent = storage == Storage.PERSISTENT
 	return services
 
 

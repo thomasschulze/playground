@@ -13,7 +13,7 @@ func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 	var u := entity as Unit
 	var x := roundf(u.x * Const.TILE - origin.x)
 	var y := roundf(u.y * Const.TILE - origin.y)
-	var team_color := _ctx.color_of(u.owner)
+	var color_name := _ctx.color_name_of(u.owner)
 	var count := clampi(u.squad, 1, 3)
 	var offs: Array = SQUAD_OFFSETS[count]
 	var dir := GfxMath.facing_index(u.facing, Const.INFANTRY_FACINGS)
@@ -21,4 +21,4 @@ func draw(canvas: CanvasItem, entity: Entity, origin: Vector2i) -> void:
 	for i in offs.size():
 		var o: Array = offs[i]
 		var frame := 4 if firing else ((int(u.anim_time * 8.0) + i) % 4 if u.moving else 5)
-		_ctx.bank.infantry(u.type, team_color, dir, frame).draw(canvas, Vector2(x + float(o[0]), y + float(o[1]) + 2.0))
+		_ctx.bank.infantry(u.type, color_name, dir, frame).draw(canvas, Vector2(x + float(o[0]), y + float(o[1]) + 2.0))

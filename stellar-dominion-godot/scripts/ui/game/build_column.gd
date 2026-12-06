@@ -28,8 +28,8 @@ func _init(column_rect: GridColumnRect, option_filter: Callable, column_title: S
 
 ## Standardspalten der Seitenleiste: Gebäude und Einheiten.
 static func create_default_columns() -> Array[BuildColumn]:
-	var structures := BuildColumn.new(Layout.grid_column(0), func(o: BuildOption) -> bool: return o.is_structure(), "GEBÄUDE")
-	var units := BuildColumn.new(Layout.grid_column(1), func(o: BuildOption) -> bool: return not o.is_structure(), "EINHEITEN")
+	var structures := BuildColumn.new(Layout.grid_column(Layout.Column.STRUCTURES), func(o: BuildOption) -> bool: return o.is_structure(), "GEBÄUDE")
+	var units := BuildColumn.new(Layout.grid_column(Layout.Column.UNITS), func(o: BuildOption) -> bool: return not o.is_structure(), "EINHEITEN")
 	return [structures, units]
 
 

@@ -15,7 +15,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 ## Legt den Zurück-Knopf an und gibt ihm den Fokus.
 func add_back_button(x: int, y: int) -> UiButton:
 	var b := add_button(Rect2i(x, y, 100, 18), "Zurück", _go_back)
-	ui.focus = b
+	ui.set_focus(b)
 	return b
 
 

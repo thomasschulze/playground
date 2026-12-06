@@ -161,7 +161,7 @@ func update() -> void:
 	var target := COMBAT_INTENSITY if _sink.now() - _last_combat < COMBAT_HOLD_SEC else CALM_INTENSITY
 	if not is_equal_approx(target, _intensity_target):
 		_intensity_target = target
-		_sink.music_set_intensity(target)
+		_sink.set_music_intensity(target)
 
 
 # ---------------------------------------------------------------- Handler mit Logik
@@ -217,7 +217,7 @@ func _play_ui(sfx_name: String, volume: float = 1.0) -> bool:
 
 
 func _play_music(key: String, fade: float) -> void:
-	_sink.music_play(key, fade)
+	_sink.play_music(key, fade)
 
 
 ## Feuer-Drosselung: höchstens 5 Schüsse pro 0,1 s.

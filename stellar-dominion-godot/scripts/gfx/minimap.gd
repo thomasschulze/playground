@@ -4,6 +4,8 @@ extends RefCounted
 ## Schleier, Kamerarahmen und animiertes Rauschen bei ausgefallenem Radar.
 
 const REFRESH := 0.25
+## Ergebnis von `to_tile` für einen Punkt außerhalb des Kartenbilds (gültige Kachelkoordinaten sind nie negativ).
+const NO_TILE := Vector2(-1.0, -1.0)
 
 var _world: SimView
 var _base: Image
@@ -79,16 +81,15 @@ func refresh(player: int) -> void:
 
 
 ## Wo das Kartenbild in einem Minimap-Rechteck liegt (gleiche Rechnung wie das Zeichnen).
-func layout_for(rect: Rect2) -> Dictionary:
+func layout_for(rect: Rect2) -> MinimapLayout:
 	var map := _world.map
 	var scale := minf(rect.size.x / map.w, rect.size.y / map.h)
 	var dw := floori(map.w * scale)
 	var dh := floori(map.h * scale)
-	return {
-		"ox": rect.position.x + floorf((rect.size.x - dw) / 2.0),
-		"oy": rect.position.y + floorf((rect.size.y - dh) / 2.0),
-		"dw": dw, "dh": dh, "scale": scale,
-	}
+	var origin := Vector2(
+		rect.position.x + floorf((rect.size.x - dw) / 2.0),
+		rect.position.y + floorf((rect.size.y - dh) / 2.0))
+	return MinimapLayout.new(origin, Vector2i(dw, dh), scale)
 
 
 ## Zeichnet die Minimap in `rect` (Bildschirmpixel). `view_pixels`: Kamerarechteck in Weltpixeln (leer = kein Rahmen).
@@ -101,24 +102,22 @@ func draw(canvas: CanvasItem, rect: Rect2, player: int = 0, view_pixels: Rect2 =
 		_t = 0.0
 	var l := layout_for(rect)
 	canvas.draw_rect(rect, Color.BLACK)
-	canvas.draw_texture_rect(_texture, Rect2(float(l["ox"]), float(l["oy"]), float(l["dw"]), float(l["dh"])), false)
+	canvas.draw_texture_rect(_texture, l.image_rect(), false)
 	if view_pixels.size.x > 0.0:
-		var scale: float = l["scale"]
-		var rx: float = float(l["ox"]) + roundf(view_pixels.position.x / Const.TILE * scale)
-		var ry: float = float(l["oy"]) + roundf(view_pixels.position.y / Const.TILE * scale)
-		var rw := maxf(2.0, roundf(view_pixels.size.x / Const.TILE * scale))
-		var rh := maxf(2.0, roundf(view_pixels.size.y / Const.TILE * scale))
+		var rx: float = l.origin.x + roundf(view_pixels.position.x / Const.TILE * l.scale)
+		var ry: float = l.origin.y + roundf(view_pixels.position.y / Const.TILE * l.scale)
+		var rw := maxf(2.0, roundf(view_pixels.size.x / Const.TILE * l.scale))
+		var rh := maxf(2.0, roundf(view_pixels.size.y / Const.TILE * l.scale))
 		canvas.draw_rect(Rect2(rx + 0.5, ry + 0.5, rw - 1.0, rh - 1.0), Color("#f2f4f0"), false, 1.0)
 
 
-## Bildschirmpunkt → Tile-Koordinaten oder `null` außerhalb des Kartenbilds.
-func to_tile(sx: float, sy: float, rect: Rect2) -> Variant:
+## Bildschirmpunkt → Kachelkoordinaten oder `NO_TILE` außerhalb des Kartenbilds.
+func to_tile(sx: float, sy: float, rect: Rect2) -> Vector2:
 	var l := layout_for(rect)
-	var scale: float = l["scale"]
-	var tx := (sx - float(l["ox"])) / scale
-	var ty := (sy - float(l["oy"])) / scale
+	var tx := (sx - l.origin.x) / l.scale
+	var ty := (sy - l.origin.y) / l.scale
 	if tx < 0.0 or ty < 0.0 or tx >= _world.map.w or ty >= _world.map.h:
-		return null
+		return NO_TILE
 	return Vector2(tx, ty)
 
 

@@ -18,7 +18,7 @@ func _init(scene_services: Services, _params: Dictionary = {}) -> void:
 		var rect := Rect2i(60 + (i % 2) * 264, 70 + (i >> 1) * 46, 256, 40)
 		var b := add_button(rect, "", func() -> void: services.scenes.go_to(SceneNames.BRIEFING, MissionParams.to_params(id)))
 		b.enabled_when = func() -> bool: return progress.is_unlocked(id)
-		var planet := add_planet(String(m["biome"]), 28, { "seed": id * 13 })
+		var planet := add_planet(String(m["biome"]), 28, PlanetOptions.with_seed(id * 13))
 		_entries.append({ "mission": m, "button": b, "planet": planet })
 	field = UiTextField.new(Rect2i(250, 274, 90, 16), 6, "^[A-Z0-9]$", _redeem)
 	field.placeholder = "CODE"
@@ -68,19 +68,17 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	Frames.draw_heading(canvas, services.painter, "MISSIONSWAHL", 320, 18)
 	for e in _entries:
 		_draw_entry_text(canvas, e["mission"], e["button"])
-	font.draw(canvas, "Missionscode:", 244, 278, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_RIGHT)
+	font.draw(canvas, "Missionscode:", Vector2(244, 278), UiPainter.plain("text").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 	if feedback != "":
-		font.draw(canvas, feedback, 320, 298, UiPainter.color_named("green") if feedback_ok else UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_CENTER)
+		font.draw(canvas, feedback, Vector2(320, 298), (UiPainter.plain("green") if feedback_ok else UiPainter.plain("red")).with_align(HORIZONTAL_ALIGNMENT_CENTER))
 
 
 func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
 	var font := services.font
 	var unlocked := b.is_enabled()
 	var id := int(m["id"])
-	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, b.x + 44, b.y + 8,
-			UiPainter.color_named("amber") if unlocked else UiPainter.color_named("grey"))
-	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", b.x + 44, b.y + 22,
-			UiPainter.color_named("text") if unlocked else UiPainter.color_named("grey"))
+	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, Vector2(b.x + 44, b.y + 8), UiPainter.plain("amber") if unlocked else UiPainter.plain("grey"))
+	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", Vector2(b.x + 44, b.y + 22), UiPainter.plain("text") if unlocked else UiPainter.plain("grey"))
 	if services.progress.is_conquered(id):
-		font.draw(canvas, "EROBERT", b.x + 250, b.y + 8, Color("#5c9ee8"), HORIZONTAL_ALIGNMENT_RIGHT)
+		font.draw(canvas, "EROBERT", Vector2(b.x + 250, b.y + 8), TextStyle.plain(Color("#5c9ee8")).with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 

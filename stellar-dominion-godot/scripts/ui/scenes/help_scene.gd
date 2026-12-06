@@ -11,7 +11,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 
 
 func _paint_background(canvas: CanvasItem) -> void:
-	_content_area = Frames.draw_window(canvas, services.painter, 50, 14, 540, 312, "STEUERUNG")
+	_content_area = Frames.draw_window(canvas, services.painter, Rect2(50, 14, 540, 312), "STEUERUNG")
 	HelpContent.draw(canvas, services.painter, _content_area)
 
 
