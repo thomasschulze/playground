@@ -94,12 +94,15 @@ Signale der `GameEvents` (`game.events`). Die Darstellung liest Spielzustand und
 ## Teststand
 
 - `tests/run_tests.gd`: **79 Tests grün** – Golden-Vergleiche (RNG, Noise, Grid, alle Level, Beute, Kampfskript je Klasse, Heldenbilder), Save/Load inkl. JS-Codes, Smoke (alle Dungeons/Befehle, 3 Klassen), Paritätstests (`test_parity.gd`), Darstellung und UI in der echten Szene.
-- Der Bot erreicht je nach Klasse/Seed Ruinen Ebene 1–2; **Spätspiel, Bosskämpfe (Gerd, MAMA) und Balance ab Fabrik/Kern sind nicht automatisiert durchgespielt.** Brecher/Seed 42 bleibt im Bot hängen (identisch in der alten JS-Version).
+- **Kampagnen-Bot** (`tools/campaign.gd -- <klasse> <seed> <max_züge>`): führt einen Helden durch Ruinen → Fabrik 7 → Kern (Bot aus `tools/bot.gd`, kein Einkauf, kein Schmied). Stand 2026-12-06 (6000 Züge je Dungeon, Tode je Ruinen/Fabrik/Kern):
+  Hacker (Seeds 1, 2, 3, 7): Sieg über MAMA, 0 Tode. Späher (Seeds 1, 2): Sieg, im Kern 4–6 Tode. Brecher: schafft Ruinen und meist Fabrik, mit mehreren Toden, den Kern im Zeitlimit nicht (Seed 1: 4/4/5 Tode, Kern offen; Seed 2: Fabrik im Zeitlimit).
+  Alle drei Bosse (Abrissmeister, Gerd, MAMA) sind damit automatisiert besiegbar. Ob der Brecher zu schwach ist oder der Bot ihn schlecht spielt (wenig Fertigkeiten, kein Aufrüsten), ist offen – für Balance-Urteile Spielprobe oder Bot mit Einkauf/Schmied nötig.
+- Bot-Hänger, die dabei behoben wurden: Gegner hinter Wänden angehen (nur sichtbare), ständiges Ausweichen (erst unter 35 % LP), kein Zug zustande gekommen (Wartezug), gesperrter Diagonalangriff (Seitenschritt).
 - Architektur-Reviews (arxitect) liefen pro Phase; offene Schulden unten.
 
 ## Offene Punkte / Ideen (nach Priorität)
 
-1. **Balance & Spieltest Spätspiel:** Fabrik 7, Kern, Gerd und MAMA durchspielen; Gegnerwerte, Loot-Raten, Heil-Item-Menge, EP-Kurve anpassen. Bot um Bossmechaniken und Treppen erweitern.
+1. **Balance & Spieltest Spätspiel:** Kampagnen-Bot liefert erste Zahlen (siehe Teststand); Brecher im Kern und Späher-Tode im Kern prüfen. Bot um Einkauf (Händler), Schmied und mehr Fertigkeiten erweitern, dann Gegnerwerte, Loot-Raten, Heil-Item-Menge, EP-Kurve anpassen.
 2. **Größere Sprites (~48 px):** Figuren sind ~32 px hoch; mehr Detail braucht größere Fläche und Neuausrichtung von Waffen/Ausrüstung (`HeroArt`), Renderer-Sortierung/Offsets. Gegner/NPCs kommen noch aus gebackenen Atlanten – eine Umstellung auf Generatoren wäre dafür die Voraussetzung.
 3. **Ruinen wirken dunkel:** Die Messung zeigt, dass das vor allem am Nebel und der Sichtgrenze liegt (nicht an der Ambientfarbe); Stirnlampenradius/Nebelkurve sind der Hebel. Designentscheid nach Spielprobe.
 4. **Architektur-Schulden:** typisierte `HeroSpec`/`ActorArt`-Klassen statt Dictionaries; `HeroArt` aufteilen; Farbauflösung pro Primitiv (Performance); zweiphasiges `SaveCodec.load_into`; `Store` teilen; Fachregeln aus der UI in die Domäne; `UiDirector`/`NpcDialog`/`InputController` teilen; einheitliche Signal-/ID-Namen; Option-Schlüssel als Konstanten. Details in `docs/GODOT_MIGRATION.md` (Phase-6/7-Notizen).
