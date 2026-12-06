@@ -1,0 +1,142 @@
+{
+ "sfxRate": 44100,
+ "musicRate": 22050,
+ "padRate": 11025,
+ "steps": 3,
+ "biomes": {
+  "lager": {
+   "root": 110,
+   "scale": [
+    0,
+    3,
+    5,
+    7,
+    10
+   ],
+   "pads": [
+    "pad_lager_0",
+    "pad_lager_1",
+    "pad_lager_2",
+    "pad_lager_3",
+    "pad_lager_4"
+   ],
+   "arps": [
+    "arp_lager_0",
+    "arp_lager_1",
+    "arp_lager_2",
+    "arp_lager_3",
+    "arp_lager_4"
+   ],
+   "ambience": "rain"
+  },
+  "ruinen": {
+   "root": 98,
+   "scale": [
+    0,
+    2,
+    3,
+    7,
+    8
+   ],
+   "pads": [
+    "pad_ruinen_0",
+    "pad_ruinen_1",
+    "pad_ruinen_2",
+    "pad_ruinen_3",
+    "pad_ruinen_4"
+   ],
+   "arps": [
+    "arp_ruinen_0",
+    "arp_ruinen_1",
+    "arp_ruinen_2",
+    "arp_ruinen_3",
+    "arp_ruinen_4"
+   ],
+   "ambience": "rain"
+  },
+  "fabrik": {
+   "root": 87.3,
+   "scale": [
+    0,
+    1,
+    5,
+    6,
+    10
+   ],
+   "pads": [
+    "pad_fabrik_0",
+    "pad_fabrik_1",
+    "pad_fabrik_2",
+    "pad_fabrik_3",
+    "pad_fabrik_4"
+   ],
+   "arps": [
+    "arp_fabrik_0",
+    "arp_fabrik_1",
+    "arp_fabrik_2",
+    "arp_fabrik_3",
+    "arp_fabrik_4"
+   ],
+   "ambience": "hum_fabrik"
+  },
+  "kern": {
+   "root": 82.4,
+   "scale": [
+    0,
+    2,
+    3,
+    6,
+    9
+   ],
+   "pads": [
+    "pad_kern_0",
+    "pad_kern_1",
+    "pad_kern_2",
+    "pad_kern_3",
+    "pad_kern_4"
+   ],
+   "arps": [
+    "arp_kern_0",
+    "arp_kern_1",
+    "arp_kern_2",
+    "arp_kern_3",
+    "arp_kern_4"
+   ],
+   "ambience": "hum_kern"
+  }
+ },
+ "loops": {
+  "rain": true,
+  "hum_fabrik": true,
+  "hum_kern": true
+ },
+ "padSeconds": 8.6,
+ "arpSeconds": 1.7,
+ "sfx": [
+  "hit",
+  "crit",
+  "miss",
+  "shot",
+  "zap",
+  "blast",
+  "hurt",
+  "death",
+  "robotdeath",
+  "coin",
+  "pickup",
+  "equip",
+  "drink",
+  "click",
+  "deny",
+  "stairs",
+  "levelup",
+  "quest",
+  "alert",
+  "victory",
+  "thunder",
+  "skill",
+  "step_0",
+  "step_1",
+  "step_2"
+ ]
+}

@@ -1,0 +1,233 @@
+[
+ {
+  "name": "brecher_standard",
+  "cls": "brecher",
+  "equipment": {
+   "weapon": "crowbar",
+   "offhand": "shield",
+   "body": "jacket",
+   "feet": "boots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "spaeher_standard",
+  "cls": "spaeher",
+  "equipment": {
+   "weapon": "pistol",
+   "body": "jacket",
+   "head": "cap",
+   "feet": "sneakers"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "hacker_standard",
+  "cls": "hacker",
+  "equipment": {
+   "weapon": "terminal",
+   "offhand": "capacitor",
+   "body": "jacket",
+   "feet": "sneakers"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "brecher_axt_riot_kevlar",
+  "cls": "brecher",
+  "equipment": {
+   "weapon": "axe",
+   "offhand": "riot",
+   "body": "coat",
+   "head": "combathelm",
+   "feet": "combatboots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "brecher_speer_stopp_weste",
+  "cls": "brecher",
+  "equipment": {
+   "weapon": "spear",
+   "offhand": "stopsign",
+   "body": "vest",
+   "head": "hardhat",
+   "feet": "boots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "brecher_stromklinge_exo",
+  "cls": "brecher",
+  "equipment": {
+   "weapon": "shockblade",
+   "offhand": "riot",
+   "body": "exo",
+   "head": "moto",
+   "feet": "combatboots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "spaeher_gewehr_brille",
+  "cls": "spaeher",
+  "equipment": {
+   "weapon": "rifle",
+   "body": "vest",
+   "head": "goggles",
+   "feet": "sneakers"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "spaeher_armbrust_kappe",
+  "cls": "spaeher",
+  "equipment": {
+   "weapon": "crossbow",
+   "body": "jacket",
+   "head": "cap",
+   "feet": "boots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "spaeher_railgun_exo",
+  "cls": "spaeher",
+  "equipment": {
+   "weapon": "railgun",
+   "body": "exo",
+   "head": "combathelm",
+   "feet": "combatboots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "hacker_handschuh_helm",
+  "cls": "hacker",
+  "equipment": {
+   "weapon": "glove",
+   "offhand": "cap",
+   "body": "coat",
+   "head": "moto",
+   "feet": "sneakers"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "hacker_stab_weste",
+  "cls": "hacker",
+  "equipment": {
+   "weapon": "staff",
+   "offhand": "cap",
+   "body": "vest",
+   "head": "goggles",
+   "feet": "boots"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ },
+ {
+  "name": "hacker_messer_blank",
+  "cls": "hacker",
+  "equipment": {
+   "weapon": "knife",
+   "body": "jacket"
+  },
+  "w": 32,
+  "h": 32,
+  "poses": [
+   "idle0",
+   "idle1",
+   "walk0",
+   "walk1",
+   "attack"
+  ]
+ }
+]
