@@ -39,6 +39,9 @@ const APP_ONLY_IDENTIFIERS := ["App", "Boot"]
 ## gfx und audio sehen die Sim nur lesend: `SimView` ja, `SimulationApi` (Takt/Befehle/Ereignisse) nie.
 ## (`ShotDirector` und `GameSession` liegen in app/ui und treiben die Sim; sie sind nicht betroffen.)
 const SIM_CONTROL_TYPES := ["SimulationApi"]
+## `SimulationApi` (Takt, Befehle, Ereignisse) kennen in ui/app nur die Sitzung und das Entwicklungswerkzeug;
+## alle anderen sehen `SimView`.
+const SIM_CONTROL_OWNERS := ["res://scripts/ui/game/game_session.gd"]
 
 
 func _scripts(dir: String) -> Array[String]:
@@ -51,19 +54,36 @@ func _scripts(dir: String) -> Array[String]:
 	return out
 
 
-## Quelltext ohne Kommentare und Zeichenketten.
+## Quelltext ohne Kommentare und Zeichenketten (Zeichen für Zeichen gelesen: `#` in Zeichenketten bleibt Text,
+## `"` in Kommentaren öffnet keine Zeichenkette).
 func _code(path: String) -> String:
 	var lines := PackedStringArray()
 	for line in FileAccess.get_file_as_string(path).split("\n"):
-		var s := line
-		var h := s.find("#")
-		# '#' innerhalb von Zeichenketten kommt in diesem Projekt nicht vor (Farben stehen als Color(...)).
-		if h >= 0:
-			s = s.substr(0, h)
-		lines.append(s)
-	var text := "\n".join(lines)
-	var re := RegEx.create_from_string("\"[^\"\\n]*\"")
-	return re.sub(text, "\"\"", true)
+		lines.append(_strip_line(line))
+	return "\n".join(lines)
+
+
+func _strip_line(line: String) -> String:
+	var out := ""
+	var quote := ""
+	var i := 0
+	while i < line.length():
+		var c := line[i]
+		if quote.is_empty():
+			if c == "#":
+				break
+			if c == "\"" or c == "'":
+				quote = c
+				out += "\""
+			else:
+				out += c
+		elif c == "\\":
+			i += 1
+		elif c == quote:
+			quote = ""
+			out += "\""
+		i += 1
+	return out
 
 
 ## class_name → [Schicht, Unterordner] aller Skripte.
@@ -141,6 +161,23 @@ func test_gfx_and_audio_see_only_the_read_view() -> void:
 			var code := _code(path)
 			for cls: String in SIM_CONTROL_TYPES:
 				check(not _uses(code, cls), "%s (Schicht %s) benutzt %s statt SimView" % [path, layer, cls])
+
+
+func test_only_the_session_drives_the_sim_in_ui_and_app() -> void:
+	for layer in ["ui", "app"]:
+		for path in _scripts(ROOT.path_join(layer)):
+			if SIM_CONTROL_OWNERS.has(path) or path.begins_with(DEV_DIR):
+				continue
+			var code := _code(path)
+			for cls: String in SIM_CONTROL_TYPES:
+				check(not _uses(code, cls), "%s benutzt %s; nur die Sitzung (GameSession) treibt die Sim" % [path, cls])
+
+
+func test_code_filter_handles_comments_and_strings() -> void:
+	check_equal(_strip_line("var a := 1 # Kommentar mit \"Text\""), "var a := 1 ", "Kommentar entfällt samt Anführungszeichen")
+	check_equal(_strip_line("var s := \"a # b\" + x"), "var s := \"\" + x", "'#' in Zeichenkette ist kein Kommentar")
+	check_equal(_strip_line("var s := 'it\\'s' # c"), "var s := \"\" ", "Escape in Zeichenkette")
+	check_equal(_strip_line("x.step() # \"nur Text\""), "x.step() ", "Code vor dem Kommentar bleibt")
 
 
 func test_app_singletons_are_only_used_in_app() -> void:

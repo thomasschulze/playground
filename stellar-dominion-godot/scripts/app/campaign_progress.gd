@@ -43,7 +43,8 @@ func is_complete() -> bool:
 
 
 func is_unlocked(id: int) -> bool:
-	return _ids.find(id) <= _ids.find(_unlocked)
+	var index := _ids.find(id)
+	return index >= 0 and index <= _ids.find(_unlocked)
 
 
 func is_conquered(id: int) -> bool:

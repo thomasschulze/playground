@@ -18,6 +18,17 @@ var announcer: MissionAudioPort
 var issue: Callable
 
 
+## Alle Abhängigkeiten kommen über den Konstruktor (der Kontext ist danach sofort benutzbar).
+func _init(sim: SimView = null, local_player: int = 0, current_selection: Selection = null, ui_sounds: UiSounds = null,
+		mission_announcer: MissionAudioPort = null, issue_command: Callable = Callable()) -> void:
+	world = sim
+	player = local_player
+	selection = current_selection
+	sounds = ui_sounds
+	announcer = mission_announcer
+	issue = issue_command
+
+
 ## Zurück in den Standardmodus.
 func return_to_normal() -> void:
 	normal_requested.emit()

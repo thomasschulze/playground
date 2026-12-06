@@ -45,9 +45,12 @@ var _air: Array[Unit] = []
 
 ## Erzeugt eine sofort benutzbare Weltansicht: lädt die Geländedateien der Mission von `sim`.
 ## `view_size`: Größe des sichtbaren Spielfelds in Pixeln (Standard 496×360).
+## Fehlen die Geländedateien, meldet die Funktion `push_error` und liefert `null` (in jedem Build gleich).
 static func create(sim: SimView, sprite_bank: SpriteBank, pixel_font: PixelFont, view_size: Vector2 = DEFAULT_VIEW_SIZE) -> WorldView:
 	var terrain := TerrainAssets.load_mission(sim.mission.id)
-	assert(terrain != null, "Geländedateien der Mission %d fehlen" % sim.mission.id)
+	if terrain == null:
+		push_error("Geländedateien der Mission %d fehlen" % sim.mission.id)
+		return null
 	return WorldView.new(sim, sprite_bank, pixel_font, terrain, view_size)
 
 

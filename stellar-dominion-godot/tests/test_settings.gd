@@ -129,6 +129,7 @@ func test_campaign_progress() -> void:
 	check(not p.has_started(), "frisch")
 	check_equal(p.next_mission_id(), 1, "erstes Ziel")
 	check(p.is_unlocked(1) and not p.is_unlocked(2), "nur Mission 1 frei")
+	check(not p.is_unlocked(99), "unbekannte Mission gilt als gesperrt")
 	p.conquer(1, 2)
 	check(p.is_conquered(1) and p.is_unlocked(2) and not p.is_unlocked(3), "Mission 2 frei")
 	check_equal(p.best_rating(1), 2, "Bewertung")

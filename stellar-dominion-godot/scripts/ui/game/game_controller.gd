@@ -71,13 +71,7 @@ func _init(view_camera: Camera, sel: Selection, ports: GameScreenPorts, issue_co
 	input = ports.input
 	_issue = issue_command
 	_scroller = CameraScroller.new(view_camera, ports.input, ports.settings)
-	_mode_context = ModeContext.new()
-	_mode_context.world = world
-	_mode_context.player = player
-	_mode_context.selection = sel
-	_mode_context.sounds = sounds
-	_mode_context.announcer = announcer
-	_mode_context.issue = issue_command
+	_mode_context = ModeContext.new(world, player, sel, sounds, announcer, issue_command)
 	_mode_context.normal_requested.connect(reset_mode)
 	_mode_context.selection_requested.connect(select)
 	mode = NormalMode.new(_mode_context)

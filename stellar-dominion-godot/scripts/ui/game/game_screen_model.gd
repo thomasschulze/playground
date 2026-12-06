@@ -13,7 +13,7 @@ const END_DELAY := 4.5
 var mission_id: int
 var mission: Dictionary
 var session: GameSession
-var world: SimulationApi
+var world: SimView
 var camera: Camera
 var selection: Selection
 var controller: GameController
