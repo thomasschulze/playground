@@ -8,17 +8,6 @@ const EnemyTable = preload("res://scripts/data/enemies.gd")
 const BARK_CHANCE := 0.28
 
 
-## Darf von (ax,ay) nach (bx,by) angegriffen/gegangen werden (keine Ecken schneiden)?
-static func adjacent_ok(L: Level, ax: int, ay: int, bx: int, by: int) -> bool:
-	var dx := bx - ax
-	var dy := by - ay
-	if maxi(absi(dx), absi(dy)) != 1:
-		return false
-	if dx != 0 and dy != 0 and (not L.is_walkable(ax + dx, ay) or not L.is_walkable(ax, ay + dy)):
-		return false
-	return true
-
-
 static func _hypot(dx: int, dy: int) -> float:
 	return sqrt(float(dx * dx + dy * dy))
 
@@ -43,7 +32,7 @@ static func _step_toward(game: Game, a: Actor, tx: int, ty: int, adjacent: bool 
 	for dir in Const.DIRS8:
 		var nx := a.x + dir.x
 		var ny := a.y + dir.y
-		if not adjacent_ok(L, a.x, a.y, nx, ny) or not L.is_free(nx, ny):
+		if not GridOps.adjacent_ok(L, a.x, a.y, nx, ny) or not L.is_free(nx, ny):
 			continue
 		var d := _hypot(nx - tx, ny - ty) * 10.0
 		if d < bd:
@@ -59,7 +48,7 @@ static func _step_away(game: Game, a: Actor, from: Actor) -> bool:
 	for dir in Const.DIRS8:
 		var nx := a.x + dir.x
 		var ny := a.y + dir.y
-		if not adjacent_ok(L, a.x, a.y, nx, ny) or not L.is_free(nx, ny):
+		if not GridOps.adjacent_ok(L, a.x, a.y, nx, ny) or not L.is_free(nx, ny):
 			continue
 		var d := _hypot(nx - from.x, ny - from.y)
 		if d > bd + 0.2:
@@ -203,7 +192,7 @@ static func take_turn(game: Game, a: Actor) -> void:
 			var dir: Vector2i = game.rng.pick(Const.DIRS8)
 			var nx := a.x + dir.x
 			var ny := a.y + dir.y
-			if adjacent_ok(L, a.x, a.y, nx, ny) and L.is_free(nx, ny) and Const.dist(Vector2i(nx, ny), a.home) <= 4:
+			if GridOps.adjacent_ok(L, a.x, a.y, nx, ny) and L.is_free(nx, ny) and Const.dist(Vector2i(nx, ny), a.home) <= 4:
 				game.move_actor(a, nx, ny)
 		return
 	# hunt
@@ -219,7 +208,7 @@ static func take_turn(game: Game, a: Actor) -> void:
 	if target == null:
 		a.state = "idle"
 		return
-	var adjacent := adjacent_ok(L, a.x, a.y, p.x, p.y)
+	var adjacent := GridOps.adjacent_ok(L, a.x, a.y, p.x, p.y)
 	if a.ai_cd > 0:
 		a.ai_cd -= 1
 
@@ -238,7 +227,7 @@ static func take_turn(game: Game, a: Actor) -> void:
 					_step_away(game, a, p)
 			elif game.rng.chance(0.3):
 				var dir: Vector2i = game.rng.pick(Const.DIRS8)
-				if adjacent_ok(L, a.x, a.y, a.x + dir.x, a.y + dir.y) and L.is_free(a.x + dir.x, a.y + dir.y):
+				if GridOps.adjacent_ok(L, a.x, a.y, a.x + dir.x, a.y + dir.y) and L.is_free(a.x + dir.x, a.y + dir.y):
 					game.move_actor(a, a.x + dir.x, a.y + dir.y)
 			else:
 				_step_toward(game, a, target.x, target.y)

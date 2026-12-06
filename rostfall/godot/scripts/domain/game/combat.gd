@@ -27,7 +27,7 @@ static func roll_damage(rng: Rng, att: Actor, def: Actor, o: Dictionary = {}) ->
 		d *= 1.3
 	if def.has_status("aufmerksam"):
 		d *= 1.25
-	var armor := StatusEffects.eff_armor(def)
+	var armor := StatusRules.eff_armor(def)
 	var red: float
 	if element == "physisch":
 		red = armor / (armor + 50.0)

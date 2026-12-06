@@ -10,6 +10,11 @@ const SkillTable = preload("res://scripts/data/skills.gd")
 const TileTable = preload("res://scripts/data/tiles.gd")
 const DifficultyTable = preload("res://scripts/data/difficulties.gd")
 
+const MODE_MENU := "menu"
+const MODE_PLAY := "play"
+const MODE_DEAD := "dead"
+const MODE_VICTORY := "victory"
+
 const TERMINAL_TEXTS: Array[String] = [
 	"Terminal: „System-Update 94 % … 94 % … 94 % …\" – Seit elf Jahren.",
 	"Terminal: „Bitte starten Sie die Menschheit neu. Ein Neustart behebt die meisten Probleme.\"",
@@ -43,9 +48,26 @@ func _init() -> void:
 	nav = Navigator.new(self)
 
 
+## Läuft gerade eine Partie (nach `new_game` oder erfolgreichem Laden)?
+func has_session() -> bool:
+	return player != null and level != null
+
+
 ## Bricht Reise/Auto-Erkunden ab.
 func cancel_travel() -> void:
-	nav.travel = null
+	nav.cancel()
+
+
+## Setzt flüchtigen Zustand zurück (Reise, zuletzt gesehene Gegner); nach Laden und Levelwechsel.
+func reset_runtime_state() -> void:
+	cancel_travel()
+	prev_hostiles = {}
+
+
+## `Game`, `QuestLog` und `Navigator` halten sich gegenseitig (RefCounted-Zyklus). `dispose()` löst ihn, wenn das Spiel verworfen wird.
+func dispose() -> void:
+	quests.game = null
+	nav.game = null
 
 
 ## Einziger Weg, den Spielmodus von außen zu ändern.
@@ -114,6 +136,7 @@ func new_game(o: Dictionary = {}) -> void:
 
 # ------------------------------------------------------------ Level
 
+## Liefert die Ebene; erzeugt sie beim ersten Aufruf und zieht dafür Zufallszahlen aus `rng` (Reihenfolge bestimmt den Spielverlauf!).
 func get_level(id: String) -> Level:
 	if not levels.has(id):
 		levels[id] = LevelGenerator.generate(id, seed_value, rng, flags["bossKilled"])
@@ -123,7 +146,7 @@ func get_level(id: String) -> Level:
 func enter_level(id: String, arrive: String = "spawn", from_id: String = "") -> void:
 	var p := player
 	if level != null:
-		level.actors.erase(p)
+		level.remove_actor(p)
 	# Wer ins Lager zurückkehrt, setzt die Dungeons zurück (frische Beute, frische Gegner).
 	if id == "lager":
 		for k in levels.keys():
@@ -229,7 +252,7 @@ func can_step(p: Actor, dx: int, dy: int) -> bool:
 	var ny := p.y + dy
 	if not level.in_bounds(nx, ny):
 		return false
-	return EnemyAi.adjacent_ok(level, p.x, p.y, nx, ny)
+	return GridOps.adjacent_ok(level, p.x, p.y, nx, ny)
 
 
 ## Bewegung/Bump-Aktion des Spielers. Liefert true, wenn ein Zug verbraucht wurde.
@@ -246,7 +269,7 @@ func step(dx: int, dy: int) -> bool:
 		p.facing = 1 if dx > 0 else -1
 	var other := L.actor_at(nx, ny)
 	if other != null and other.kind == "enemy":
-		if not EnemyAi.adjacent_ok(L, p.x, p.y, nx, ny):
+		if not GridOps.adjacent_ok(L, p.x, p.y, nx, ny):
 			return false
 		return attack(other)
 	if other != null and other.kind == "npc":
@@ -266,7 +289,7 @@ func step(dx: int, dy: int) -> bool:
 		return false
 	if not L.is_walkable(nx, ny):
 		return false
-	if not EnemyAi.adjacent_ok(L, p.x, p.y, nx, ny):
+	if not GridOps.adjacent_ok(L, p.x, p.y, nx, ny):
 		return false
 	move_actor(p, nx, ny)
 	pickup_here()
@@ -286,7 +309,7 @@ func stair_hint(st: Dictionary) -> void:
 
 
 func smash(prop: Dictionary) -> bool:
-	prop["dead"] = true
+	level.kill_prop(prop)
 	events.smash.emit({"prop": prop})
 	log_text("Du zertrümmerst %s." % TileTable.PROP_DEFS[prop["type"]]["name"], "info")
 	if rng.chance(0.45):
@@ -376,7 +399,7 @@ func strike(att: Actor, def: Actor, o: Dictionary = {}) -> Dictionary:
 			events.miss.emit({"attacker": att, "target": def})
 			log_text("Du verfehlst %s." % def.name if att == player else "%s verfehlt %s." % [att.name, def.name], "miss")
 			wake(def, att)
-			return {"hit": false}
+			return {"hit": false, "dmg": 0, "crit": false, "killed": false}
 	var r := Combat.roll_damage(rng, att, def, {"mult": o.get("mult", 1.0), "element": element, "forceCrit": o.get("forceCrit", false), "dmg": o.get("dmg"), "flat": o.get("flat", 0), "canCrit": o.get("canCrit", true)})
 	damage(att, def, r["dmg"], element, {"crit": r["crit"], "delay": o.get("delay", 0.0)})
 	return {"hit": true, "dmg": r["dmg"], "crit": r["crit"], "killed": not def.alive}
@@ -389,7 +412,8 @@ func wake(def: Actor, _src: Actor) -> void:
 		events.alert.emit({"actor": def})
 
 
-## Wendet Schaden an (Schild zuerst). Optionen: crit, dot, delay. `src` darf null sein (Schaden über Zeit).
+## Wendet Schaden an (Schild zuerst) und gibt `amount` zurück (nicht den nach dem Schild verbliebenen Schaden; 0, wenn das Ziel schon tot war).
+## Optionen: crit, dot, delay. `src` darf null sein (Schaden über Zeit).
 func damage(src: Actor, tgt: Actor, amount: int, element: String, o: Dictionary = {}) -> int:
 	if not tgt.alive:
 		return 0
@@ -568,7 +592,7 @@ func can_attack(target: Actor) -> bool:
 	var L := level
 	var d := Const.dist(p, target)
 	if p.range <= 1:
-		return EnemyAi.adjacent_ok(L, p.x, p.y, target.x, target.y)
+		return GridOps.adjacent_ok(L, p.x, p.y, target.x, target.y)
 	if d > p.range:
 		return false
 	if p.weapon_cat == "melee":  # Reichweite 2: gerade Linie
@@ -609,11 +633,10 @@ func use_skill(id: String, target: Variant = null) -> bool:
 		log_text(ok["reason"], "warn")
 		events.sfx.emit("deny")
 		return false
-	var used: Variant = Skillbook.execute_skill(self, id, target)
-	if used is bool and not used:
+	if not Skillbook.execute_skill(self, id, target):
 		return false
 	player.cooldowns[id] = int(SkillTable.SKILLS[id]["cd"])
-	end_action(100.0 if used is bool else float(used))
+	end_action(100.0)
 	events.ui_update.emit({})
 	return true
 
@@ -698,7 +721,7 @@ func throw_item(it: Dictionary, t: Variant) -> bool:
 		return false
 	events.attack.emit({"attacker": p, "target": t, "kind": "throw"})
 	events.projectile.emit({"from": Vector2i(p.x, p.y), "to": Vector2i(t.x, t.y), "kind": "grenade", "element": th["element"]})
-	events.fx.emit({"name": "blast", "tiles": area_tiles(t.x, t.y, int(th["r"])), "element": th["element"], "delay": 0.25})
+	events.fx.emit({"name": "blast", "tiles":GridOps.area_tiles(t.x, t.y, int(th["r"])), "element": th["element"], "delay": 0.25})
 	for a in L.actors.duplicate():
 		if a.kind != "enemy" or not a.alive or maxi(absi(a.x - t.x), absi(a.y - t.y)) > int(th["r"]):
 			continue
@@ -712,14 +735,6 @@ func throw_item(it: Dictionary, t: Variant) -> bool:
 	consume(it)
 	end_action(100.0)
 	return true
-
-
-func area_tiles(cx: int, cy: int, r: int) -> Array:
-	var out: Array = []
-	for dx in range(-r, r + 1):
-		for dy in range(-r, r + 1):
-			out.append(Vector2i(cx + dx, cy + dy))
-	return out
 
 
 func equip(uid: String) -> bool:
@@ -888,7 +903,7 @@ func has_quest_item(base: String) -> bool:
 # ------------------------------------------------------------ Zeitablauf
 
 ## Beendet eine Spieleraktion: Energie abziehen, regenerieren, Gegner handeln lassen, nächsten Spielerzug beginnen.
-## Optionen: move, rest.
+## Optionen: rest (true = Rasten, stärkere Regeneration).
 func end_action(cost: float = 100.0, o: Dictionary = {}) -> void:
 	var p := player
 	stats["turns"] += 1
@@ -930,13 +945,13 @@ func end_action(cost: float = 100.0, o: Dictionary = {}) -> void:
 func tick() -> void:
 	var L := level
 	var p := player
-	p.energy += StatusEffects.speed_of(p)
+	p.energy += StatusRules.speed_of(p)
 	var actors: Array = []
 	for a in L.actors:
 		if a.kind == "enemy" and a.alive:
 			actors.append(a)
 	for a: Actor in actors:
-		a.energy += StatusEffects.speed_of(a)
+		a.energy += StatusRules.speed_of(a)
 	for pass_no in 3:
 		var acted := false
 		var ready: Array = []

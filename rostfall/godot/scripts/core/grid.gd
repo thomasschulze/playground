@@ -220,3 +220,23 @@ static func bfs(level: Variant, sx: int, sy: int, passable: Callable, max_dist: 
 			qx.append(nx)
 			qy.append(ny)
 	return dist
+
+
+## Darf von (ax,ay) nach (bx,by) gegangen/angegriffen werden (Nachbarfeld, keine Ecken schneiden)?
+static func adjacent_ok(level: Variant, ax: int, ay: int, bx: int, by: int) -> bool:
+	var dx := bx - ax
+	var dy := by - ay
+	if maxi(absi(dx), absi(dy)) != 1:
+		return false
+	if dx != 0 and dy != 0 and (not level.is_walkable(ax + dx, ay) or not level.is_walkable(ax, ay + dy)):
+		return false
+	return true
+
+
+## Alle Felder im Quadrat mit Radius r um (cx, cy), dx außen, dy innen (Reihenfolge wie in JS).
+static func area_tiles(cx: int, cy: int, r: int) -> Array:
+	var out: Array = []
+	for dx in range(-r, r + 1):
+		for dy in range(-r, r + 1):
+			out.append(Vector2i(cx + dx, cy + dy))
+	return out

@@ -224,10 +224,47 @@ static func _load_level(d: Dictionary) -> Level:
 	return L
 
 
-## Lädt einen Spielstand ins Spiel. Gibt "" bei Erfolg zurück, sonst die Fehlermeldung.
-static func load_into(g: Game, d: Variant) -> String:
+const OK := ""  ## Rückgabe von `validate` und `load_into` bei Erfolg.
+const _REQUIRED := {"seed": TYPE_INT, "rngState": TYPE_INT, "turn": TYPE_INT, "diffId": TYPE_STRING, "stats": TYPE_DICTIONARY, "flags": TYPE_DICTIONARY,
+	"quests": TYPE_DICTIONARY, "player": TYPE_DICTIONARY, "levelId": TYPE_STRING, "levels": TYPE_ARRAY}
+const _REQUIRED_LEVEL := {"id": TYPE_STRING, "name": TYPE_STRING, "biome": TYPE_STRING, "w": TYPE_INT, "h": TYPE_INT, "tiles": TYPE_ARRAY, "explored": TYPE_ARRAY,
+	"props": TYPE_ARRAY, "items": TYPE_ARRAY, "lights": TYPE_ARRAY, "spawn": TYPE_DICTIONARY, "stairs": TYPE_DICTIONARY, "zones": TYPE_ARRAY, "nextId": TYPE_INT, "actors": TYPE_ARRAY}
+
+
+## Prüft einen entschlüsselten Spielstand, bevor irgendetwas am Spiel verändert wird. Gibt OK ("") oder die Fehlermeldung zurück.
+static func validate(d: Variant) -> String:
 	if not (d is Dictionary) or d.get("v") != VERSION:
 		return "Spielstand-Version passt nicht."
+	for k: String in _REQUIRED:
+		if not d.has(k) or typeof(d[k]) != _REQUIRED[k]:
+			return "Spielstand unvollständig: „%s“ fehlt oder hat den falschen Typ." % k
+	var ids := {}
+	for pair in d["levels"]:
+		if not (pair is Array) or pair.size() != 2 or not (pair[1] is Dictionary):
+			return "Spielstand unvollständig: Ebenenliste kaputt."
+		var ld: Dictionary = pair[1]
+		for k: String in _REQUIRED_LEVEL:
+			if not ld.has(k) or typeof(ld[k]) != _REQUIRED_LEVEL[k]:
+				return "Spielstand unvollständig: Ebene „%s“ ohne gültiges „%s“." % [str(pair[0]), k]
+		if ld["tiles"].size() != int(ld["w"]) * int(ld["h"]) or ld["explored"].size() != ld["tiles"].size():
+			return "Spielstand unvollständig: Ebene „%s“ hat falsche Größe." % str(pair[0])
+		ids[pair[0]] = true
+	if not ids.has(d["levelId"]):
+		return "Spielstand unvollständig: aktuelle Ebene fehlt."
+	for k in ["base", "equipment", "inventory"]:
+		if not d["player"].has(k):
+			return "Spielstand unvollständig: Spieler ohne „%s“." % k
+	for k in ["str", "agi", "int", "vit"]:
+		if not d["player"]["base"].has(k):
+			return "Spielstand unvollständig: Basiswert „%s“ fehlt." % k
+	return OK
+
+
+## Lädt einen Spielstand ins Spiel. Gibt OK ("") bei Erfolg zurück, sonst die Fehlermeldung; bei einem Fehler bleibt das Spiel unverändert.
+static func load_into(g: Game, d: Variant) -> String:
+	var err := validate(d)
+	if err != OK:
+		return err
 	g.seed_value = int(d["seed"])
 	g.rng = Rng.new(1)
 	g.rng.s = int(d["rngState"])
@@ -258,8 +295,7 @@ static func load_into(g: Game, d: Variant) -> String:
 	g.level = g.levels[d["levelId"]]
 	g.level.actors.append(p)
 	g.set_mode("play")
-	g.cancel_travel()
-	g.prev_hostiles = {}
+	g.reset_runtime_state()
 	g.update_visibility()
 	g.events.levelchanged.emit({"level": g.level})
 	g.events.ui_update.emit({})

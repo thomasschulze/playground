@@ -14,7 +14,7 @@ static func adjacent_targets(game: Game) -> Array[Actor]:
 	var L := game.level
 	var out: Array[Actor] = []
 	for a in L.actors:
-		if a.kind == "enemy" and a.alive and EnemyAi.adjacent_ok(L, p.x, p.y, a.x, a.y):
+		if a.kind == "enemy" and a.alive and GridOps.adjacent_ok(L, p.x, p.y, a.x, a.y):
 			out.append(a)
 	return out
 
@@ -56,7 +56,7 @@ static func valid_targets(game: Game, id: String) -> Array[Vector2i]:
 			if a.kind == "enemy" and a.alive and game.visible_to_player(a):
 				var ok: bool
 				if rng_ <= 1:
-					ok = EnemyAi.adjacent_ok(L, p.x, p.y, a.x, a.y)
+					ok = GridOps.adjacent_ok(L, p.x, p.y, a.x, a.y)
 				else:
 					ok = Const.dist(a, p) <= rng_ and GridOps.has_los(L, p.x, p.y, a.x, a.y)
 				if ok:
@@ -109,8 +109,9 @@ static func _enemies_in(game: Game, cx: int, cy: int, r: int, need_los: bool = t
 	return out
 
 
-## Führt eine Fertigkeit aus; liefert true (Standardkosten), eine Zahl (Energiekosten) oder false (nicht ausgeführt).
-static func execute_skill(game: Game, id: String, target: Variant) -> Variant:
+## Führt eine Fertigkeit aus; liefert false, wenn nichts passiert ist (ungültiges Ziel, keine Gegner). Kosten: immer ein Standardzug.
+## `target`: Vector2i oder null (bei Fertigkeiten ohne Ziel).
+static func execute_skill(game: Game, id: String, target: Variant) -> bool:
 	var p := game.player
 	var L := game.level
 	var def: Dictionary = SkillTable.SKILLS[id]
@@ -133,7 +134,7 @@ static func execute_skill(game: Game, id: String, target: Variant) -> Variant:
 				StatusEffects.add_status(game, tgt_actor, "betaeubt", 2)
 				var dx := JsMath.sign_i(tgt_actor.x - p.x)
 				var dy := JsMath.sign_i(tgt_actor.y - p.y)
-				if EnemyAi.adjacent_ok(L, tgt_actor.x, tgt_actor.y, tgt_actor.x + dx, tgt_actor.y + dy) and L.is_free(tgt_actor.x + dx, tgt_actor.y + dy):
+				if GridOps.adjacent_ok(L, tgt_actor.x, tgt_actor.y, tgt_actor.x + dx, tgt_actor.y + dy) and L.is_free(tgt_actor.x + dx, tgt_actor.y + dy):
 					game.move_actor(tgt_actor, tgt_actor.x + dx, tgt_actor.y + dy, true)
 		"adrenalinschub":
 			game.heal(p, JsMath.round(float(p.max_hp) * 0.15))
@@ -177,7 +178,7 @@ static func execute_skill(game: Game, id: String, target: Variant) -> Variant:
 		"praezisionsschuss":
 			game.strike(p, tgt_actor, {"mult": 3.0, "auto": true, "forceCrit": true})
 		"sperrfeuer":
-			game.events.fx.emit({"name": "blast", "tiles": game.area_tiles(target.x, target.y, 1), "element": "physisch", "delay": 0.1})
+			game.events.fx.emit({"name": "blast", "tiles": GridOps.area_tiles(target.x, target.y, 1), "element": "physisch", "delay": 0.1})
 			for a in _enemies_in(game, target.x, target.y, 1):
 				game.strike(p, a, {"mult": 0.8, "kind": "ranged"})
 		"rueckzug":
@@ -217,7 +218,7 @@ static func execute_skill(game: Game, id: String, target: Variant) -> Variant:
 			game.events.fx.emit({"name": "blink", "x": p.x, "y": p.y})
 			game.pickup_here()
 		"ueberlastung":
-			game.events.fx.emit({"name": "blast", "tiles": game.area_tiles(target.x, target.y, 2), "element": "elektro", "delay": 0.15})
+			game.events.fx.emit({"name": "blast", "tiles": GridOps.area_tiles(target.x, target.y, 2), "element": "elektro", "delay": 0.15})
 			for a in _enemies_in(game, target.x, target.y, 2):
 				_spell(game, a, 2.2, {"delay": 0.15})
 				if a.alive and a.robot:

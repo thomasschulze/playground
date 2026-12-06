@@ -5,6 +5,10 @@ extends RefCounted
 
 const TileTable = preload("res://scripts/data/tiles.gd")
 
+const EXPLORE_OK := "ok"
+const EXPLORE_STOP := "stop"
+const EXPLORE_DONE := "done"
+
 var game: Game
 ## Laufende Reise {path: Array[Vector2i], i: int, goal: Vector2i} oder null.
 var travel: Variant = null
@@ -14,7 +18,20 @@ func _init(p_game: Game) -> void:
 	game = p_game
 
 
-## Folgt einem vorberechneten Pfad (z. B. bis neben ein Ziel).
+func cancel() -> void:
+	travel = null
+
+
+func is_travelling() -> bool:
+	return travel != null
+
+
+## Zielfeld der laufenden Reise oder null.
+func travel_goal() -> Variant:
+	return travel["goal"] if travel != null else null
+
+
+## Folgt einem vorberechneten Pfad (nicht leer!) (z. B. bis neben ein Ziel).
 func follow_path(path: Array) -> bool:
 	travel = {"path": path, "i": 0, "goal": path[path.size() - 1]}
 	return travel_step()

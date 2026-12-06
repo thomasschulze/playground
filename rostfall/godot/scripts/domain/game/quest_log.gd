@@ -4,6 +4,11 @@ extends RefCounted
 
 const QuestTable = preload("res://scripts/data/quests.gd")
 
+const STATUS_NONE := "none"
+const STATUS_ACTIVE := "active"
+const STATUS_READY := "ready"
+const STATUS_DONE := "done"
+
 var game: Game
 var state := {}  # Quest-ID → {status, progress: [int]}
 

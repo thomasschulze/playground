@@ -65,3 +65,29 @@ func test_bad_codes() -> void:
 	var g := Game.new()
 	check(SaveCodec.load_into(g, {"v": 2}) != "", "Version 2 abgelehnt")
 	check(SaveCodec.load_into(g, null) != "", "null abgelehnt")
+
+
+func test_validate_rejects_broken_saves_without_touching_game() -> void:
+	var data: Dictionary = Golden.load_json("playthrough_brecher")
+	var a := Playthrough.new()
+	for i in 60:
+		a.apply(data["commands"][i])
+	var good: Dictionary = SaveCodec.decode(SaveCodec.encode(SaveCodec.serialize(a.game)))
+	check_equal(SaveCodec.validate(good), SaveCodec.OK, "gültiger Spielstand")
+	var broken: Dictionary = good.duplicate(true)
+	broken.erase("levels")
+	check(SaveCodec.validate(broken) != SaveCodec.OK, "fehlende Ebenen werden erkannt")
+	broken = good.duplicate(true)
+	broken["levelId"] = "gibt_es_nicht"
+	check(SaveCodec.validate(broken) != SaveCodec.OK, "unbekannte aktuelle Ebene wird erkannt")
+	broken = good.duplicate(true)
+	broken["levels"][0][1]["tiles"].resize(5)
+	check(SaveCodec.validate(broken) != SaveCodec.OK, "falsche Kachelanzahl wird erkannt")
+	var g := Game.new()
+	g.new_game({"classId": "hacker", "seed": 5})
+	var before := g.player.hp
+	var rng_before := g.rng.s
+	check(SaveCodec.load_into(g, broken) != SaveCodec.OK, "kaputter Spielstand wird abgelehnt")
+	check_equal(g.rng.s, rng_before, "Spiel blieb beim Fehler unverändert (RNG)")
+	check_equal(g.player.hp, before, "Spiel blieb beim Fehler unverändert (LP)")
+	check_equal(g.player.class_id, "hacker", "Spiel blieb beim Fehler unverändert (Klasse)")

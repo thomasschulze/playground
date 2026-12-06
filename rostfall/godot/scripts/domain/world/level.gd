@@ -200,6 +200,11 @@ func remove_actor(a: Actor) -> void:
 	actors.erase(a)
 
 
+## Treppe auf dem Feld ({to, label, requires?}) oder null. Schlüssel intern "x,y".
+func stairs_at(x: int, y: int) -> Variant:
+	return stairs.get("%d,%d" % [x, y])
+
+
 func zone_at(x: int, y: int) -> Variant:
 	for z in zones:
 		if x >= z["x"] and y >= z["y"] and x < z["x"] + z["w"] and y < z["y"] + z["h"]:

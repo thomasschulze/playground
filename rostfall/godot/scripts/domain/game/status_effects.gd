@@ -1,27 +1,6 @@
 class_name StatusEffects
 extends RefCounted
-## Statuseffekte: Tempo, Rüstung, Hinzufügen/Entfernen, Zugbeginn (src/game/status.js).
-
-const StatusTable = preload("res://scripts/data/status.gd")
-
-
-static func speed_of(a: Actor) -> float:
-	var s := float(a.speed)
-	if a.has_status("verlangsamt"):
-		s *= 0.6
-	if a.has_status("hast"):
-		s *= 1.4
-	return s
-
-
-static func eff_armor(a: Actor) -> float:
-	var v := float(a.armor)
-	if a.has_status("virus"):
-		v *= 0.7
-	if a.has_status("panzer"):
-		v *= 1.4
-	return v
-
+## Statuseffekte, die den Spielzustand verändern: Hinzufügen/Entfernen, Zugbeginn (src/game/status.js). Reine Regeln in `StatusRules`.
 
 ## Fügt einen Status hinzu (oder frischt ihn auf). Maschinen sind immun gegen Blutung/Gift.
 static func add_status(game: Game, actor: Actor, id: String, turns: int, power: Variant = 1) -> bool:
@@ -78,7 +57,3 @@ static func start_turn(game: Game, actor: Actor) -> bool:
 		if actor.cooldowns[k] > 0:
 			actor.cooldowns[k] -= 1
 	return skip
-
-
-static func status_name(id: String) -> String:
-	return StatusTable.STATUS[id]["name"] if StatusTable.STATUS.has(id) else id
