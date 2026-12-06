@@ -479,7 +479,7 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 | 0 Werkzeuge/Gerüst | **fertig** (2026-12-06) | Godot 4.5.1 headless installiert, `rostfall/godot/` mit `project.godot` (GL Compatibility, Nearest, Pixel-Snap, 1280×720, InputMap mit physischen Tasten: WASD/Pfeile/Numpad/QEZYC, 1–6, Leertaste/./Num5, F/Enter, R, X, H, G, I/K/J, Esc), Pixelify Sans + OFL (von `raw.githubusercontent.com`, `github.com/.../raw` liefert 403 am Proxy), `theme.tres`, Testrunner + `test_case.gd` aus chronos7 kopiert. Tests: 3/3 grün (Dummy-Tests). Export-Templates bewusst noch nicht geladen (Phase 8). |
 | 1 Brückenwerkzeuge | **fertig** (2026-12-06) | `tools/godot/`: `export_data.mjs` (9 Datenmodule → `scripts/data/*.gd`, `xpForLevel` bleibt von Hand), `export_golden.mjs`, `bake_art.mjs` (+ `bake_entry.js`), `bake_audio.mjs` (+ `bake_audio_entry.js`). Alle laufen deterministisch (zweiter Lauf ändert nichts) **außer** den WAVs: vereinzelt weichen Samples um 1 LSB ab (Chromium-Float-Rundung), siehe Abweichungen. `npm test` grün. Details siehe unten. |
 | 2 Kern/Daten | **fertig** (2026-12-06) | `scripts/core/{js_math,rng,noise,grid,stable_sort,const}.gd` (Klassen `JsMath`, `Rng`, `ValueNoise`, `GridOps`, `StableSort`, `Const`), `scripts/data/progression.gd` (`Progression.xp_for_level`). Tests: **24/24 grün** (`test_js_math`, `test_rng_noise` inkl. 6 Seeds × 1000 Werte exakt, hash2/vnoise/fbm mit großen und negativen Werten, `test_grid` mit exakter FOV-Besuchsreihenfolge, A*-Pfaden und BFS auf generierten Leveln, `test_data`). Grid-Tests laufen über `tests/support/golden_level.gd` (Level-Stub aus den Dumps); mit der echten `Level`-Klasse in Phase 3 zusätzlich wiederholen. |
-| 3 Welt/Generatoren | offen | |
+| 3 Welt/Generatoren | **fertig** (2026-12-06) | `scripts/domain/world/{tile_info,level,actor,player,entities}.gd` und `gen/{cave_gen,rooms_gen,town_gen,populate,level_generator}.gd`. **Golden-Level-Test grün:** alle 9 Level × Seeds 777/1234 sowie `levels_777_bossdead` stimmen Feld für Feld (Kacheln, Varianten, Props, Akteure, Items, Lichter, Zonen, Meta) und im RNG-Zustand nach jedem Level mit JS überein. Tests: **28/28 grün** (neu: `test_golden_levels`, `test_world`). Siehe Phase-3-Notizen. |
 | 4 Spiellogik | offen | |
 | 5 Welt-Darstellung | offen | |
 | 6 UI/Speichern/Audio | offen | |
@@ -537,6 +537,13 @@ Hier nach jeder Phase eintragen: Datum, Phase, Stand der Tests, Abweichungen vom
 - Ein hängender `godot --headless -s`-Lauf ist fast immer ein Parse-Problem: mit `timeout 60` starten.
 
 ---
+
+### Phase-3-Notizen
+
+- Level-Klasse `Level` (Arrays als `PackedInt32Array`/`Array`, Spawn als `Vector2i`); Akteure/Spieler als typisierte Klassen mit snake_case-Feldern (`level_dump.gd` bildet sie für den Vergleich auf die JS-Namen ab). UIDs der Akteure kommen aus `Entities.next_uid()` (wie `Date.now`-freier JS-Zähler).
+- **Abweichung/Altfehler (bewusst mitportiert, Parität geht vor):** Der JS-Generator liefert für einzelne Zufallsseeds ein Level mit nicht begehbarem Spawn (`ruinen:0` Seed 2081490/1789812, `ruinen:2` Seed 8008708) oder unerreichbarem Nordtor des Lagers (26,0) (Seeds 16089513/15893898). Mit `node` gegengeprüft; `test_world` kennt diese Fälle (`KNOWN_JS_DEFECTS`). **Offen für nach der Paritätsabnahme:** Generator korrigieren und Golden neu erzeugen.
+- Performance: ~60 ms je Level (180 Level in 11 s im Test) – für das Spiel unkritisch (Level werden beim Betreten erzeugt).
+- Grid-Tests (FOV, A*, BFS) laufen weiterhin über den Level-Stub; die Golden-Level-Dumps decken die echte `Level`-Klasse über den Generator ab. Eine Wiederholung der Grid-Tests direkt auf `Level` folgt mit dem Playthrough-Test in Phase 4 (dort läuft alles auf echten Leveln).
 
 ## 10. Paritäts-Checkliste (vor der Umstellung)
 
