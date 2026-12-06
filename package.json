@@ -1,0 +1,17 @@
+{
+  "name": "rostfall",
+  "version": "1.0.0",
+  "description": "ROSTFALL \u2013 Pixel-Art-Taktik-Roguelite im Browser",
+  "main": "index.js",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/smoke.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "type": "module"
+}
