@@ -1,23 +1,10 @@
-# STELLAR DOMINION – Die Eroberung der Randwelten
+# STELLAR DOMINION – Godot-Port
 
-Echtzeit-Strategiespiel im Stil von Dune 2 / Command & Conquer 1 mit Sci-Fi-Kampagne über 8 Planeten,
-prozeduraler Pixelgrafik (640×360, 24-px-Tiles), synthetisiertem Sound und deutscher Oberfläche.
+Godot-4.5-Port des Browser-RTS (das JS-Original liegt nur noch in der Git-Historie, siehe `CLAUDE.md`). Siehe `CLAUDE.md` und `docs/GODOT_PORT_PLAN.md`.
 
-**Spielen:** `dist/index.html` im Browser öffnen (eine einzige, eigenständige Datei).
+## Windows-Build zum Herunterladen
 
-## Entwicklung
-```bash
-npm install
-npm run build              # bündelt src/ zu dist/index.html (esbuild)
-npm test                   # Simulation, Audio, UI-Logik (node --test)
-node tools/e2e/play.mjs    # Browser-Durchlauf mit Playwright
-node tools/sim-run.mjs all 20 normal   # Missionen headless KI gegen KI
-```
-
-## Aufbau
-Schichten und Schnittstellen: siehe `src/data/CONTRACT.md`.
-- `src/data` – Spieldaten (Einheiten, Gebäude, Waffen, Missionen, Protokoll)
-- `src/sim` – deterministische Simulation ohne DOM (Wegfindung, Kampf, Ernte, KI)
-- `src/gfx` – prozedurale Pixelgrafik (Terrain, Voxel-Sprites, Effekte, Planeten)
-- `src/audio` – Web-Audio-Synthese (SFX, generative Musik, Ansager)
-- `src/ui`, `src/app` – Szenen, HUD, Eingabe, Spielschleife
+Nach jedem Merge auf `main` baut GitHub Actions (`.github/workflows/godot-windows.yml`) die Windows-Version
+und ersetzt den Release **„STELLAR DOMINION – Windows (neuester Stand von main)“** (Tag `stellar-dominion-latest`) durch eine ZIP mit
+`stellar_dominion.exe`. Zusätzlich liegt die `.exe` 30 Tage als Artifact am jeweiligen Lauf. Manuell startbar über
+„Actions → Windows-Build → Run workflow“. Die Datei ist nicht signiert (SmartScreen: „Trotzdem ausführen“).

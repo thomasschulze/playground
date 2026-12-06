@@ -1,3 +1,4 @@
-node_modules/
-tools/*/out/
-tools/*/dist/
+.godot/
+build/
+__pycache__/
+*.pyc
