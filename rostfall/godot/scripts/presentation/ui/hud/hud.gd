@@ -225,7 +225,7 @@ func refresh() -> void:
 	else:
 		var need := Progression.xp_for_level(p.level)
 		_xp.set_values(float(p.xp) / float(need), "%d / %d EP%s" % [p.xp, need, " · %d Punkte!" % p.points if p.points > 0 else ""])
-	var art := _atlas.actor(_atlas.actor_key(p))
+	var art := _atlas.actor_art(p)
 	_portrait.texture = art["frames"]["idle0"]
 	_refresh_statuses(p)
 	_area.text = g.level.floor_name if g.level.floor_name != "" else g.level.name

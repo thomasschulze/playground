@@ -5,6 +5,7 @@ extends SceneTree
 ## Optionen: --shot=<lager|ruinen:0|fabrik:1|kern:1|…> --seed=N --class=brecher|spaeher|hacker --out=pfad.png
 ##           --lineup (alle Gegner-Sprites in Reihen um den Spieler, Lesbarkeitsprüfung auf dem Boden des Bioms)
 ##           --wait=N (Frames, Standard 90) --explore=N (Auto-Erkunden-Schritte vor dem Foto) --danger (Gefahrenfeld-Test: Gegner kündigt Angriff an)
+##           --equip=slot:icon,… (Ausrüstung des Helden, z. B. weapon:axe,body:coat,head:hardhat)
 ##           --window=title|inventory|character|quests|menu|dialog:<npc> (öffnet das Fenster vor dem Foto)
 
 const MAIN_SCENE := "res://scripts/presentation/main.tscn"
@@ -50,6 +51,10 @@ func _prepare(g: Game) -> void:
 		_stage_danger(g)
 	if _args.has("lineup"):
 		_stage_lineup(g)
+	if _args.has("equip"):  # z. B. --equip=weapon:axe,body:coat,head:hardhat,offhand:riot,feet:combatboots
+		for pair in String(_args["equip"]).split(","):
+			var kv := pair.split(":")
+			g.player.equipment[kv[0]] = {"icon": kv[1], "name": kv[1]}
 	if _args.has("window"):
 		_open_window(g, String(_args["window"]))
 

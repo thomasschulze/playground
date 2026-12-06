@@ -43,7 +43,7 @@ func _init(p_actor: Actor, p_atlas: ArtAtlas, p_effects: Effects) -> void:
 	_last_actor_facing = actor.facing
 	px = actor.x * TILE
 	py = actor.y * TILE
-	_art = _atlas.actor(_atlas.actor_key(actor))
+	_art = _atlas.actor_art(actor)
 	_body.centered = false
 	_mat.shader = FLASH_SHADER
 	_body.material = _mat
@@ -173,6 +173,8 @@ func _pose_and_layout(time: float) -> void:
 	var flying := a.flying or a.sprite == "drone"
 	if flying:
 		oy -= 6.0 + sin(time * 4.0 + phase) * 2.0
+	if actor.kind == "player":
+		_art = _atlas.actor_art(actor)  # Ausrüstungswechsel ändert das Aussehen (gecacht über den Aussehensschlüssel)
 	var dw: int = _art["w"]
 	var dh: int = _art["h"]
 	var sx := roundf(px + 16 - dw / 2.0 + ox)

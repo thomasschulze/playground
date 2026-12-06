@@ -18,6 +18,9 @@ static func load_default() -> ArtAtlas:
 	return ArtAtlas.new()
 
 
+var _heroes := HeroSprites.new()
+
+
 func _init() -> void:
 	var f := FileAccess.open(DIR + "manifest.json", FileAccess.READ)
 	assert(f != null, "manifest.json fehlt – node tools/godot/bake_art.mjs ausführen")
@@ -119,11 +122,18 @@ func actor(sprite_key: String) -> Dictionary:
 	return _actors[sprite_key]
 
 
-## Sprite-Schlüssel eines Akteurs: Helden nach Klasse (Phase-A-Platzhalter), alle anderen nach `sprite`.
+## Sprite-Schlüssel eines gebackenen Akteurs (Helden: Standardaussehen der Klasse).
 func actor_key(a: Actor) -> String:
 	if a.kind == "player":
 		return "hero:%s" % (a as Player).class_id
 	return a.sprite
+
+
+## Bilddaten eines Akteurs: der Held wird mit seiner aktuellen Ausrüstung gezeichnet, alle anderen kommen aus dem Atlas.
+func actor_art(a: Actor) -> Dictionary:
+	if a.kind == "player":
+		return _heroes.art_for(a as Player)
+	return actor(a.sprite)
 
 
 # --------------------------------------------------------------------------------- Icons
