@@ -1,4 +1,4 @@
-# Baut STELLAR DOMINION (stellar-dominion-godot/) nach jedem Merge auf main als Windows-Version.
+# Baut STELLAR DOMINION (stellar-dominion/) nach jedem Merge auf main als Windows-Version.
 # Download: Reiter "Releases" -> "STELLAR DOMINION – Windows (neuester Stand von main)" (immer der letzte Build, kein Login nötig)
 # oder in diesem Lauf unter "Artifacts".
 name: Windows-Build
@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "stellar-dominion-godot/**"
+      - "stellar-dominion/**"
       - ".github/workflows/godot-windows.yml"
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PROJECT: stellar-dominion-godot
+  PROJECT: stellar-dominion
 
 jobs:
   build:
