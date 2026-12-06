@@ -25,8 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Godot-Version
-        run: godot --version
+      - name: Export-Vorlagen bereitstellen (Actions setzt HOME um; godot-ci legt sie unter /root ab)
+        run: |
+          mkdir -p ~/.local/share/godot
+          cp -r /root/.local/share/godot/export_templates ~/.local/share/godot/
+          godot --version
+          ls ~/.local/share/godot/export_templates
 
       - name: Projekt importieren
         working-directory: ${{ env.PROJECT }}
