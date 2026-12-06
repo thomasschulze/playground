@@ -113,7 +113,7 @@ func advance(dt: float) -> void:
 
 ## Setzt Kamera und Zeichenoptionen und löst ein Neuzeichnen aus.
 ## `view_pixels`: Kamerarechteck in Weltpixeln. Optionen: player, selection (Dictionary id→true), hover_id,
-## placement ({item, tx, ty, valid, cells?, player?}), show_health_all, time.
+## placement ({item, tx, ty, valid, cells?, player?}), show_health_all (die Zeit kommt über `advance`).
 func set_view(view_pixels: Rect2, options: Dictionary = {}) -> void:
 	_view = _clamp_view(view_pixels)
 	_player = int(options.get("player", 0))

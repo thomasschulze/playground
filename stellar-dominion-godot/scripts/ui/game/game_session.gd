@@ -2,7 +2,7 @@ class_name GameSession
 extends RefCounted
 ## Eine laufende Mission: die Sim-Welt, der lokale Spieler und der Verteiler der Sim-Ereignisse an alle
 ## Darstellungs-Abnehmer (Port von ui/game/GameSession.js). Die Zeitsteuerung (60-Hz-Akkumulator, Tempo) liegt in der
-## App-Schicht (`GameLoop`); sie sagt über `run_ticks(n)`, wie viele Schritte auszuführen sind.
+## ui-Schicht (`GameLoop`, `GameScreenModel`); sie sagt über `run_ticks(n)`, wie viele Schritte auszuführen sind.
 ##
 ## Reihenfolge der Abnehmer wie im JS: Verbindungen zu `event_dispatched` in der Reihenfolge, in der sie hergestellt wurden
 ## (zuerst Renderer, dann Director/Klang, zuletzt Szenenlogik). `silent = true` beim Vorspulen (kein Klang).
@@ -13,8 +13,10 @@ var mission: Dictionary
 var player: int
 var difficulty: String
 var world: SimulationApi
-## Verstrichene Spielzeit in Sekunden (Summe aller Ticks)
-var sim_time: float = 0.0
+## Verstrichene Spielzeit in Sekunden (Sim-Uhr; zählt auch beim Vorspulen).
+var sim_time: float:
+	get:
+		return world.time
 
 
 ## `mission_def`: Eintrag aus `MissionDefs`. `existing_world` erlaubt Tests eine fertige Welt.
@@ -50,9 +52,7 @@ func run_ticks(count: int) -> float:
 	for i in count:
 		world.step()
 	_dispatch(false)
-	var simulated := count * Const.TICK_DT
-	sim_time += simulated
-	return simulated
+	return count * Const.TICK_DT
 
 
 ## Führt `ticks` Schritte sofort aus (Debug-Vorspulen); Ereignisse laufen ohne Klang durch.

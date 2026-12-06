@@ -10,12 +10,17 @@ const ALLOWED := {
 	"sim": ["data"],
 	"gfx": ["data", "sim"],
 	"audio": ["data"],
-	"ui": ["data", "sim", "gfx", "audio"],
+	"ui": ["data", "sim", "gfx"],
 	"app": ["data", "sim", "gfx", "audio", "ui"],
 }
 ## Für ui/app tabu: alles Sim-Interne. Erlaubt bleiben SimulationApi, Sim und die Read-Model-Typen.
 const SIM_INTERNAL_DIRS := ["systems", "ai", "commands", "setup", "core", "path"]
-const FORBIDDEN_IN_SIM := ["randf(", "randi(", "randf_range(", "randi_range(", "randomize(", "Time.get_", "OS.get_ticks", "OS.delay"]
+const FORBIDDEN_IN_SIM := ["randf(", "randi(", "randf_range(", "randi_range(", "randomize(", "Time.get_", "OS.", "Engine.",
+	"FileAccess", "DirAccess", "get_tree", "extends Node", "print(", "preload(", "load("]
+## gfx und audio lesen nur das Read-Model: kein Sim-Schritt, kein Befehl, kein Ereignis-Abholen (Determinismus).
+const FORBIDDEN_IN_READERS := [".step(", ".issue(", ".drain_events("]
+## Der Autoload `App` und der Startknoten sind nur der app-Schicht bekannt.
+const APP_ONLY_IDENTIFIERS := ["App", "Boot"]
 
 
 func _scripts(dir: String) -> Array[String]:
@@ -89,9 +94,32 @@ func test_sim_is_deterministic_by_construction() -> void:
 	for path in _scripts(ROOT.path_join("sim")):
 		var code := _code(path)
 		for token: String in FORBIDDEN_IN_SIM:
-			check(not code.contains(token), "%s: nicht deterministisch (%s)" % [path, token])
+			var re := RegEx.create_from_string("(?<![A-Za-z0-9_.])" + RegEx.create_from_string("[.()]").sub(token, "\\$0", true))
+			check(re.search(code) == null, "%s: nicht deterministisch/seiteneffektbehaftet (%s)" % [path, token])
 
 
 func _uses(code: String, cls: String) -> bool:
 	var re := RegEx.create_from_string("(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % cls)
 	return re.search(code) != null
+
+
+func test_every_script_folder_has_a_layer_rule() -> void:
+	for d in DirAccess.get_directories_at(ROOT):
+		check(ALLOWED.has(d), "scripts/%s hat keine Schichtregel in ALLOWED" % d)
+
+
+func test_readers_do_not_drive_the_sim() -> void:
+	for layer in ["gfx", "audio"]:
+		for path in _scripts(ROOT.path_join(layer)):
+			var code := _code(path)
+			for token: String in FORBIDDEN_IN_READERS:
+				# ShotDirector lebt in app; hier nur gfx/audio. `world.step` etc. wären ein Eingriff in die Sim.
+				check(not code.contains(token), "%s (Schicht %s) ruft %s auf" % [path, layer, token])
+
+
+func test_app_singletons_are_only_used_in_app() -> void:
+	for layer in ["data", "sim", "gfx", "audio", "ui"]:
+		for path in _scripts(ROOT.path_join(layer)):
+			var code := _code(path)
+			for ident: String in APP_ONLY_IDENTIFIERS:
+				check(not _uses(code, ident), "%s (Schicht %s) benutzt %s aus app" % [path, layer, ident])

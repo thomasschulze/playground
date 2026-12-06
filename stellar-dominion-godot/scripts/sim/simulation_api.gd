@@ -6,6 +6,9 @@ extends RefCounted
 ## Sim-interne Dienste (emit, add_unit, Systeme, rng …) sind nicht erreichbar. Ehrliche Grenze: Die Getter
 ## liefern die LEBENDEN Sim-Objekte (keine Kopien, für Tempo); sie sind per Konvention schreibgeschützt.
 
+## Platzhalter für `units_in_rect`: Einheiten aller Besitzer.
+const OWNER_ANY := -2
+
 var _w: SimWorld
 
 var tick: int:
@@ -55,8 +58,8 @@ func pick(x: float, y: float) -> Entity:
 	return _w.pick(x, y)
 
 
-## Einheiten (optional nur von `owner`), deren sichtbare Position im Tile-Rechteck liegt.
-func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = -2) -> Array[Unit]:
+## `OWNER_ANY` = Einheiten aller Besitzer. Einheiten (optional nur von `owner`), deren sichtbare Position im Tile-Rechteck liegt.
+func units_in_rect(x0: float, y0: float, x1: float, y1: float, owner: int = OWNER_ANY) -> Array[Unit]:
 	return _w.units_in_rect(x0, y0, x1, y1, owner)
 
 

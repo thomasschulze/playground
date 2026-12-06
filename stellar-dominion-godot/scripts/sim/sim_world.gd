@@ -3,7 +3,7 @@ extends RefCounted
 ## Die Simulationswelt: Entity-Register, Read-Model und die Dienste, die die Systeme teilen.
 ## Das Verhalten steckt in den Systemen; die Welt koordiniert nur.
 ##
-## Andere Schichten sehen diese Klasse nie: `SimFacade.create_world()` verpackt sie in eine `SimulationApi`,
+## Andere Schichten sehen diese Klasse nie: `Sim.create_world()` verpackt sie in eine `SimulationApi`,
 ## die nur den Vertrag (CONTRACT.md §1–§2) offenlegt.
 
 var map: GameMap

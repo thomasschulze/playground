@@ -23,13 +23,13 @@ laufen lassen (Klassen-Cache), sonst melden Tests „Identifier not declared“.
 ## Schichten (wie `CONTRACT.md` des JS-Projekts)
 
 ```
-app ──► ui ──► gfx ──► data
- │       └──► sim ──► data        ui/app erreichen sim NUR über SimulationApi
- └──► audio ──► data              gfx/audio lesen nur das Read-Model
+app ──► ui ──► gfx ──► sim (nur Read-Model: SimulationApi, Entities, GameMap) ──► data
+ │       └──► sim                    ui/app erreichen sim NUR über SimulationApi (kein systems/ai/commands/setup/core/path/SimWorld)
+ └──► audio ──► data                 audio kennt nur Ereignis-Dictionaries; ui nutzt Audio nur über den Port `UiAudioPort` (Adapter in app)
 ```
 
-`scripts/sim/**` und `scripts/data/**`: kein `Node`, `Engine`, `Time`, `randf/randi`, kein `preload` aus gfx/ui/audio/app
-(prüft `tests/test_architecture.gd`).
+`gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**`: kein `Node`,
+`Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload`. Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat).
 
 ## Port-Regeln Simulation (Determinismus)
 
@@ -101,9 +101,29 @@ app ──► ui ──► gfx ──► data
   der Widget-Fokus der Leiste auf Leertaste/Enter an); der Landeplanet wird in einem 160-px-SubViewport gezeichnet und mit Nearest hochskaliert; Planeten-Shader multipliziert
   `COLOR` (Abdunkeln gesperrter Galaxie-Planeten über `modulate`); Radar-Rauschen nutzt exakte 64-Bit-LCG (JS rechnet in Doubles, daher anderes Muster).
 
+- **Phase 8** (Export, Doku, Review): fertig. Web-Build (`tools/export_web.sh`, `.pck` ≈ 11,5 MiB, `.wasm` 38 MB → je gzip+Base64 < 12 MB) lädt im headless Chromium
+  ohne Konsolenfehler und spielt Mission 1 bis ins Spiel (`node tools/web_smoke.mjs build/web_artifact /tmp/w.png --play`). Linux (82 MB) und Windows (109 MB) exportieren.
+  **Abschluss-Review** (`arxitect:architecture-review`, drei Reviewer): 0 kritische Befunde; Schichtgrenzen halten auch gegen eine Prüfung über die Textsuche hinaus.
+  Formal CHANGES_REQUESTED wegen der Warnungsschwelle (4 + 4 + 11). Behoben: Architekturtest gehärtet (ui ↛ audio, gfx/audio ↛ Sim-Steuerung, Autoload nur in app,
+  Ordnerregel, strengere Sim-Reinheit), veraltete Kommentare, `GameSession.sim_time` aus der Sim-Uhr, `SimulationApi.OWNER_ANY`.
+
 ## Offene Punkte
 
-- Rest von Phase 8 (Review, Abschluss-Doku) siehe Plan. Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), Web-Build der neuen Szenen
-  (`tools/web_smoke.mjs` neu laufen lassen), echte Sprachausgabe. Unter xvfb ohne Sprachdienst meldet Godot beim Landungsansager `tts_linux.cpp: "synth" is null`
-  (Audio-Schicht fragt `tts_get_voices` ohne Prüfung; `smoke.sh` filtert das). Beim Beenden melden OpenGL-Läufe Textur-Lecks (statische Caches), harmlos.
+Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
+- **UI-Pakete**: Ports (`UiAudioPort`, `SettingsPort`, `ProgressPort`, `SceneNavigator`, `SceneNames`, `InputState`) liegen in `ui/game`/`ui/scenes` und erzeugen Paketzyklen
+  innerhalb von `ui`; Zielbild: Unterpaket `ui/ports`. `Services` ist eine Sammeltasche (Service-Locator), `GameScreenModel` braucht echte Assets und eine echte Sim.
+- **`SimulationApi`** ist ein einziges Interface mit lebenden Objekten (nur per Konvention schreibgeschützt); Zielbild: lesende `SimView`-Basis für gfx. `BuildColumn` ruft `sim.issue` direkt.
+- **Typisierung**: `build_options`, Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
+  (Enums/kleine Klassen wären sicherer); `align`/`style`/`state` in `PixelFont`/`UiPainter` sind Strings.
+- **Aufteilung**: `WorldView` (584 Zeilen) bündelt Laden, Culling, Sortierung und Zeichnen; `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen);
+  `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang; Entity-Klassifikation (`is_building`, `kind`, `wall`) ist an vielen Stellen dupliziert (Flags in `Building` fehlen).
+- **Benennung**: `team` (Farbe) vs. `PlayerState.team` (Bündnis) in gfx; `started()`/`complete()` ohne Prädikatsnamen; Dateinamen `sim_facade.gd`/`director.gd`/`voice.gd` ≠ Klassennamen.
+- **Stiller Fehlschlag**: unbekannte Sprite-/SFX-/Ansage-Schlüssel liefern `null`/`false` ohne Meldung.
+- `ShotDirector` und `App.scene_params` (Demo-Daten) liegen im ausgelieferten app-Paket; besser unter `tools/` und per Export-Filter ausgeschlossen.
+
+Betrieb:
+- Ungetestet: echtes Fenster mit Maus/Touch/Fokus (nur über InputEvents simuliert), echte Sprachausgabe (keine deutsche Stimme headless), `AudioStreamSynchronized`/`HardLimiter` im Web-Build.
+  Unter xvfb ohne Sprachdienst meldet Godot beim Landungsansager `tts_linux.cpp: "synth" is null` (`smoke.sh` filtert das). Beim Beenden melden OpenGL-Läufe Textur-Lecks (statische Caches), harmlos.
+- Ein `SCRIPT ERROR` in einer Testfunktion bricht nur diese Funktion ab und zählt nicht als Fehlschlag: Testlog immer auf „SCRIPT ERROR“ prüfen.
 - Credit-Zähler und Meldungsprotokoll zeigen im Screenshot-Modus andere Zwischenzustände als der Live-JS-Lauf (Rollzähler/Alterung hängen an Echtzeit).
+- Spiel-/Balance-Punkte des JS-Originals (siehe `../stellar-dominion/CLAUDE.md`) sind unverändert offen; erst danach dürfen die Golden Traces neu erzeugt werden.
