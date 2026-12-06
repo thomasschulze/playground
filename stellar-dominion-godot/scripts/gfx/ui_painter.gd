@@ -18,6 +18,8 @@ const UNKNOWN_COLOR := Color.MAGENTA
 
 static var _palette_cache: Dictionary = {}
 static var _unknown_warned: Dictionary = {}
+static var _plain_styles: Dictionary = {}
+static var _shadowed_styles: Dictionary = {}
 
 var font: PixelFont
 
@@ -38,6 +40,25 @@ static func color_named(color_name: String) -> Color:
 			push_error("UiPainter.color_named: unbekannte Farbe '%s'" % color_name)
 		return UNKNOWN_COLOR
 	return _palette_cache[color_name]
+
+
+## Gemeinsamer, unveränderlicher Textstil „linksbündig, ohne Schatten“ in einer Palettenfarbe (je Name einmal gebaut; für
+## Zeichnungen, die jedes Bild denselben Stil brauchen). Abwandlungen per `with_align`/`with_scale` legen jeweils eine Kopie an.
+static func plain(color_name: String) -> TextStyle:
+	var style: TextStyle = _plain_styles.get(color_name)
+	if style == null:
+		style = TextStyle.plain(color_named(color_name))
+		_plain_styles[color_name] = style
+	return style
+
+
+## Wie `plain`, aber mit dem Oberflächenschatten (`TextStyle.UI_SHADOW`).
+static func shadowed(color_name: String) -> TextStyle:
+	var style: TextStyle = _shadowed_styles.get(color_name)
+	if style == null:
+		style = TextStyle.shadowed(color_named(color_name))
+		_shadowed_styles[color_name] = style
+	return style
 
 
 static func _r(canvas: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
@@ -114,7 +135,7 @@ func button(canvas: CanvasItem, area: Rect2, label: String, state: ButtonState =
 				label_color = color_named("amber")
 		var off := 1.0 if pressed else 0.0
 		var ty := y + floorf((h - 7.0) / 2.0) + off
-		font.draw(canvas, label, x + floorf(w / 2.0) + off, ty, label_color, HORIZONTAL_ALIGNMENT_CENTER, Color("#05070a"), scale)
+		font.draw(canvas, label, Vector2(x + floorf(w / 2.0) + off, ty), TextStyle.new(label_color, HORIZONTAL_ALIGNMENT_CENTER, TextStyle.UI_SHADOW, scale))
 
 
 ## Segmentierter LED-Balken im Rechteck `area`, `ratio` 0..1. `segment` = 0 schaltet die Segmentierung ab.
@@ -160,7 +181,7 @@ func vbar(canvas: CanvasItem, area: Rect2, ratio: float, color: Color = Color("#
 func caption(canvas: CanvasItem, origin: Vector2, w: float, text: String) -> void:
 	var x := origin.x
 	var y := origin.y
-	font.draw(canvas, text, x, y, color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Color("#05070a"))
+	font.draw(canvas, text, origin, shadowed("amber"))
 	var tw := font.measure(text) + 3
 	_r(canvas, x + tw, y + 4, maxf(0.0, w - tw), 1, color_named("amberDark"))
 

@@ -45,7 +45,7 @@ func draw(canvas: CanvasItem, painter: UiPainter, state: WidgetVisualState) -> v
 	painter.panel(canvas, rect(), UiPainter.PanelStyle.SCREEN)
 	var focus := state.focus
 	var text := value if value != "" else ("" if focus else placeholder)
-	painter.font.draw(canvas, text, x + 6, y + 4, UiPainter.color_named("cyan") if value != "" else UiPainter.color_named("cyanDim"))
+	painter.font.draw(canvas, text, Vector2(x + 6, y + 4), UiPainter.plain("cyan") if value != "" else UiPainter.plain("cyanDim"))
 	if focus and int(floorf(state.time * 2.0)) % 2 == 0:
 		var cx := x + 6 + painter.font.measure(value) + 2
 		canvas.draw_rect(Rect2(cx, y + 3, 4, 9), UiPainter.color_named("cyan"))

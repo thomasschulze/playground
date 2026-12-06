@@ -52,12 +52,12 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	if time < TEXT_TIME:
 		for i in _planets.size():
 			Frames.draw_pixel_circle(canvas, 50.0 + i * 77.0, 70.0 + sin(time + i) * 4.0, 21, Color("#3674c6"))
-		font.draw(canvas, "SIEG DER ALLIANZ", 320, 120, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
+		font.draw(canvas, "SIEG DER ALLIANZ", Vector2(320, 120), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
 		var left := floori(time * 40.0)
 		for i in lines.size():
 			if left <= 0:
 				break
-			font.draw(canvas, lines[i].substr(0, left), 80, 170 + i * 12, UiPainter.color_named("text"))
+			font.draw(canvas, lines[i].substr(0, left), Vector2(80, 170 + i * 12), UiPainter.plain("text"))
 			left -= lines[i].length()
 	else:
 		_credits_height = CreditsBlock.draw(canvas, services.painter, Layout.SCREEN_H - (time - TEXT_TIME) * 22.0)

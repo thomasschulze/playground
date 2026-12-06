@@ -34,16 +34,16 @@ static func draw(canvas: CanvasItem, painter: UiPainter, top_y: float) -> float:
 		var text: String = line[0]
 		match String(line[1]):
 			"title":
-				painter.font.draw(canvas, text, 320, y, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
+				painter.font.draw(canvas, text, Vector2(320, y), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(3))
 				y += 34
 			"sub":
-				painter.font.draw(canvas, text, 320, y, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
+				painter.font.draw(canvas, text, Vector2(320, y), UiPainter.shadowed("cyan").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 				y += 16
 			"head":
-				painter.font.draw(canvas, text, 320, y, UiPainter.color_named("amberDim"), HORIZONTAL_ALIGNMENT_CENTER)
+				painter.font.draw(canvas, text, Vector2(320, y), UiPainter.plain("amberDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 				y += 14
 			_:
 				if text != "":
-					painter.font.draw(canvas, text, 320, y, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
+					painter.font.draw(canvas, text, Vector2(320, y), UiPainter.plain("text").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 				y += 12
 	return y - top_y

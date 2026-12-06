@@ -31,6 +31,8 @@ class Particle extends RefCounted:
 	var size: int = 1
 	var radius: float = 0.0
 	var text := ""
+	## Nur für `text`-Partikel: einmal beim Erzeugen gebauter Textstil (Farbe, mittig, schwarzer Schatten).
+	var text_style: TextStyle
 	var owner: int = -1
 
 
@@ -217,6 +219,7 @@ func text(x: float, y: float, str: String, color: Color = Color("#6ee26a"), owne
 	p.vz = 14.0
 	p.text = str
 	p.color = color
+	p.text_style = TextStyle.new(color, HORIZONTAL_ALIGNMENT_CENTER, Color.BLACK)
 	p.owner = owner
 	_add(p)
 
@@ -320,7 +323,7 @@ func draw(canvas: CanvasItem, view: Rect2, viewer_player: int = 0) -> void:
 			&"text":
 				if p.owner >= 0 and p.owner != viewer_player:
 					continue
-				font.draw(canvas, p.text, sx, sy, p.color, HORIZONTAL_ALIGNMENT_CENTER, Color.BLACK)
+				font.draw(canvas, p.text, Vector2(sx, sy), p.text_style)
 			_:
 				pass
 

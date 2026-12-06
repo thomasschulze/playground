@@ -137,7 +137,7 @@ func _paint_background(canvas: CanvasItem) -> void:
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
-	services.font.draw(canvas, "KLICKEN ZUM ÜBERSPRINGEN", 632, 348, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
+	services.font.draw(canvas, "KLICKEN ZUM ÜBERSPRINGEN", Vector2(632, 348), UiPainter.shadowed("grey").with_align(HORIZONTAL_ALIGNMENT_RIGHT))
 
 
 func _paint_space(canvas: CanvasItem) -> void:
@@ -149,7 +149,7 @@ func _paint_space(canvas: CanvasItem) -> void:
 	var h := tex.get_height() * k
 	canvas.draw_texture_rect(tex, Rect2(320.0 - w / 2.0, 190.0 - h / 2.0, w, h), false)
 	_draw_ship(canvas, 320.0, 330.0 - t * 150.0, 2.0 - t * 0.8)
-	services.font.draw(canvas, "ANFLUG AUF %s" % String(mission["planet"]).to_upper(), 320, 24, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 2)
+	services.font.draw(canvas, "ANFLUG AUF %s" % String(mission["planet"]).to_upper(), Vector2(320, 24), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(2))
 
 
 func _paint_atmosphere(canvas: CanvasItem) -> void:
@@ -184,9 +184,9 @@ func _paint_atmosphere(canvas: CanvasItem) -> void:
 	var k := (time - SPACE_TIME) / (TOTAL_TIME - SPACE_TIME)
 	var altitude := maxi(0, GfxMath.js_round(42000.0 * (1.0 - k) * (1.0 - k)))
 	painter.panel(canvas, Rect2(8, 8, 186, 40), UiPainter.PanelStyle.DARK)
-	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", 16, 14, UiPainter.color_named("red") if k < 0.7 else UiPainter.color_named("green"))
-	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), 16, 28, UiPainter.color_named("amber"))
-	font.draw(canvas, String(mission["planet"]).to_upper(), 632, 14, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW, 2)
+	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", Vector2(16, 14), UiPainter.plain("red") if k < 0.7 else UiPainter.plain("green"))
+	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), Vector2(16, 28), UiPainter.plain("amber"))
+	font.draw(canvas, String(mission["planet"]).to_upper(), Vector2(632, 14), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_RIGHT).with_scale(2))
 	if k > 0.86:
 		canvas.draw_rect(Rect2(0, 0, Layout.SCREEN_W, Layout.SCREEN_H), Color(0, 0, 0, roundf((k - 0.86) / 0.14 * 8.0) / 8.0))
 

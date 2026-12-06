@@ -62,7 +62,7 @@ func setup() -> void:
 	_chirp_player.bus = BUS_VOICE
 	add_child(_chirp_player)
 	var backends: Array[VoiceBackend] = [TtsVoiceBackend.new(), ChirpVoiceBackend.new(manifest, _chirp_player)]
-	voice = VoiceAnnouncer.new(backends, now, _voice_tts_volume, _on_speak_start, _on_speak_end)
+	voice = VoiceAnnouncer.new(backends, ServiceVoiceHost.new(self))
 	voice.line_spoken.connect(_on_line)
 	_apply_volumes()
 
@@ -157,18 +157,6 @@ func now() -> float:
 
 
 # ---------------------------------------------------------------- intern
-
-func _voice_tts_volume() -> float:
-	return effective_volume(Volumes.Channel.VOICE)
-
-
-func _on_speak_start() -> void:
-	set_ducked(true)
-
-
-func _on_speak_end() -> void:
-	set_ducked(false)
-
 
 func _on_line(key: String, text: String, priority: int) -> void:
 	line_spoken.emit(key, text, priority)

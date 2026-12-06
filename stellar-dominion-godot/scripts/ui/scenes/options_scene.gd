@@ -11,10 +11,10 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 
 
 func _paint_background(canvas: CanvasItem) -> void:
-	Frames.draw_window(canvas, services.painter, 176, 54, 288, 236, "OPTIONEN")
+	Frames.draw_window(canvas, services.painter, Rect2(176, 54, 288, 236), "OPTIONEN")
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
 	ui.draw(canvas, services.painter)
 	if not services.storage_persistent:
-		services.font.draw(canvas, "Hinweis: Einstellungen werden nur für diese Sitzung gespeichert.", 320, 300, UiPainter.color_named("amberDim"), HORIZONTAL_ALIGNMENT_CENTER)
+		services.font.draw(canvas, "Hinweis: Einstellungen werden nur für diese Sitzung gespeichert.", Vector2(320, 300), UiPainter.plain("amberDim").with_align(HORIZONTAL_ALIGNMENT_CENTER))

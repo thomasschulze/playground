@@ -167,6 +167,14 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   *Widgets*: `is_enabled()`/`is_visible_now()` einzige Lesestellen (`set_enabled`/`set_visible`), `UiWidget.handle_key`, `WidgetVisualState` per `hovered()/held()/focused()` bzw. benannte Felder, `UiTextField` prüft `on_submit`, `WidgetGroup.hover/pressed/focus/time` nur lesbar (`set_focus`).
   *Namen*: `color_name` (Parameter), `RenderContext.color_name_of`, `GfxPalette.team_color_of`; `DirectorSink.play_music/set_music_intensity`, `VoiceAnnouncer.enabled` (nur Eigenschaft), `MissionAudioPort.line_spoken`; `Selection.set_ids(Array[int])`,
   `Array[String]` bei `SpriteAtlas.keys/missing_keys`, `SfxPlayer.unknown_names`, `VoiceAnnouncer.unknown_keys`; `Services.create(ports, TitleStart, Storage)`.
+  **Nacharbeit Paket 6** (API-001 lange Parameterlisten, bildgleich zu vorher; Sim unberührt):
+  `TextStyle` (gfx, unveränderlich: `color`, `align`, `shadow`, `scale`; Fabriken `plain(color)`/`shadowed(color)`, `with_color/align/shadow/scale`; `with_align`/`with_scale` merken ihre Ergebnisse) ersetzt die Positionsparameter von
+  `PixelFont.draw(canvas, text, pos: Vector2, style)` und `draw_wrapped(canvas, text, pos, max_width, style)` (alte Signatur entfernt; `NO_SHADOW` → `TextStyle.NO_SHADOW`, UI-Schatten `TextStyle.UI_SHADOW` = `Frames.SHADOW`).
+  `UiPainter.plain("amber")`/`shadowed("amber")` liefern je Paletten-Name einen gemeinsamen Stil (kein Allokieren je Bild); `EffectsSystem` baut den Stil schwebender Texte einmal beim Erzeugen.
+  `Frames.draw_window(canvas, painter, Rect2, title)`, `Frames.draw_dashed_line(canvas, from, to, DashStyle)` (`DashStyle`: Farbe, Strich, Lücke, Verschiebung, in `ui/common`).
+  `VoiceAnnouncer(backends, host: VoiceHost)` statt vier Callables: `VoiceHost` (Null-Objekt: `now/volume/on_speak_started/on_speak_ended`), `ServiceVoiceHost` verbindet mit dem `AudioService`; Tests mit `RecordingVoiceHost`.
+  Bewusst unverändert: `SpriteBank.vehicle` (Hotpath, Aufruf je Fahrzeug und Bild) und `EffectsSystem.smoke` (siehe „Offene Punkte“).
+
   **Nacharbeit Paket 3b** (ui/gfx/app, bildgleich: alle 11 Szenen, 13 Zusatzbilder und 5 Spiel-/Nachbesprechungsbilder (Mission 1/4/6 mit `select:tank`) pixelgleich zu vorher, 0 abweichende Pixel; 234 Tests):
   *Eingabe*: `UiInputEvent` (ui/ports; `Kind` POINTER_DOWN/UP/MOVE, KEY, HOTKEY …, `ButtonId`, `key` = Godot-Tastencode für feste Menünavigation, `action`/`index` für Spiel-Hotkeys,
   `text`, Modifikatoren) ersetzt die `InputMapper.make_event`-Dictionaries überall (GameController, Sidebar, PauseMenu, WidgetGroup, UiScene, Szenen, Widgets). Spiel-Hotkeys sind
@@ -192,8 +200,8 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
 - **Szenenparameter** laufen als Dictionary durch `SceneNavigator` (typisierte Klassen nur zum Bauen/Lesen), `storage_persistent` ist ein Schnappschuss beim Start.
 - **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
 - **Typisierung (Rest nach Paket 4)**: `UnitVisuals` (`drawer`, `box` …) bleibt ein Dictionary (reine Datentabelle, Hotpath); `SpriteBank.vehicle/building` behalten ihre Positionsparameter
-  (viele Aufrufer in gfx, kein gemeinsamer Parameterträger ohne Allokation pro Sprite); `SidebarView` hat noch fünf Konstruktorparameter (Zeichner, Atlas, Cursor, Sidebar, Minimap – alle verschieden und nötig);
-  `Frames.draw_window` nimmt vier Ganzzahlen statt `Rect2i` (nur vier Aufrufer, unverändert gelassen); Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale (der `MusicPlayer` meldet unbekannte jetzt einmal je Schlüssel).
+  (viele Aufrufer in gfx, kein gemeinsamer Parameterträger ohne Allokation pro Sprite), ebenso `EffectsSystem.smoke(x, y, r, life, tone, rise)` (vier Abstimmwerte mit Standard, ein `SmokeSpec` würde je Aufruf allokieren und die 2–6-Argument-Aufrufer nicht lesbarer machen); `SidebarView` hat noch fünf Konstruktorparameter (Zeichner, Atlas, Cursor, Sidebar, Minimap – alle verschieden und nötig);
+  Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale (der `MusicPlayer` meldet unbekannte jetzt einmal je Schlüssel).
 - **Aufteilung**: `GameController` bleibt der Verteiler für Zeigerereignisse, Hotkeys und Befehle (Modi, Kamera und Hotkey-Tabelle sind ausgelagert); `InputMapper` übersetzt weiter Tastatur, Maus und Touch
   in einer Klasse (Doppelklick und Gesten sind getrennt).
 
@@ -204,7 +212,7 @@ Bewusst offen (jeweils eigener Umbau, ohne Regeländerung möglich):
 - *OO*: `BuildColumn.click_option` ist statisch am `GameController` (Befehls-Dictionaries an ~10 Stellen von Hand gebaut → `UiCommands`-Fabrik); `GameScreenModel` bündelt Aufbau, Lebenszyklus, Eingabebindung, Missionsende und Ereignisweiterleitung (Kandidaten `MissionEndTracker`, `GameEventRouter`, `HudState`);
   Sichtbarkeitsregel (Nebel) steht dreifach (`WorldView`, `Minimap`, `GameController`; Minimap prüft Gebäude an der Ecke statt Mitte → `SimView.can_see` nur mit Pixel-Vergleich); Typ-Klassifikation ohne Instanz (`def["move"] == "air"` …) an ~13 Stellen; `MissionAudioPort` mischt Lebenszyklus und Ansagen; `TitleScene`/`LandingScene` umgehen das `MenuScene`-Template;
   Rest-Dictionaries (`SimView.stats`, `AiProfile`); Sidebar-Tooltip schlägt Defs in der UI nach.
-- *API*: `PixelFont.draw` hat 8 Positionsparameter bei 89 Aufrufern (→ `TextStyle`); `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
+- *API*: `x, y` neben `Vector2` an einigen Stellen; `color_named` wird mit 131 Literalen aufgerufen (Konstanten statt Namen wären ein eigener Umbau, ein unbekannter Name ist aber jetzt ein einmaliger `push_error` mit Magenta);
   `AudioService.new()` ohne `create()` bleibt möglich (baut dann in `_ready()` auf; `apply_settings`/`set_volumes`/`play` davor melden `push_error`).
 
 Betrieb:

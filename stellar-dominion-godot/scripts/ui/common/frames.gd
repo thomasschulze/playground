@@ -3,7 +3,7 @@ extends RefCounted
 ## Gemeinsame Zeichenhilfen der Menüs (Port von ui/common/frames.js): Fenster mit Kopfleiste, Abdunklung, Überschriften,
 ## Zahlenformate, Pixelkreise, gestrichelte Linien und Eckmarken.
 
-const SHADOW := Color("#05070a")
+const SHADOW := TextStyle.UI_SHADOW
 
 
 ## Dunkle, durchscheinende Abdunklung des ganzen Bildschirms (für Dialoge).
@@ -11,18 +11,22 @@ static func dim_screen(canvas: CanvasItem, alpha: float = 0.6) -> void:
 	canvas.draw_rect(Rect2(0, 0, Layout.SCREEN_W, Layout.SCREEN_H), Color(4.0 / 255.0, 5.0 / 255.0, 8.0 / 255.0, alpha))
 
 
-## Fenster mit Plattenrahmen und Kopfleiste; liefert das innere Inhaltsrechteck.
-static func draw_window(canvas: CanvasItem, painter: UiPainter, x: float, y: float, w: float, h: float, title: String) -> Rect2i:
-	painter.panel(canvas, Rect2(x, y, w, h), UiPainter.PanelStyle.PLATE)
+## Fenster mit Plattenrahmen und Kopfleiste im Rechteck `area`; liefert das innere Inhaltsrechteck.
+static func draw_window(canvas: CanvasItem, painter: UiPainter, area: Rect2, title: String) -> Rect2i:
+	var x := area.position.x
+	var y := area.position.y
+	var w := area.size.x
+	var h := area.size.y
+	painter.panel(canvas, area, UiPainter.PanelStyle.PLATE)
 	painter.panel(canvas, Rect2(x + 4, y + 4, w - 8, 16), UiPainter.PanelStyle.HEADER)
-	painter.font.draw(canvas, title, x + w / 2.0, y + 8, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, SHADOW)
+	painter.font.draw(canvas, title, Vector2(x + w / 2.0, y + 8), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER))
 	painter.panel(canvas, Rect2(x + 4, y + 22, w - 8, h - 26), UiPainter.PanelStyle.INSET)
 	return Rect2i(int(x) + 10, int(y) + 28, int(w) - 20, int(h) - 36)
 
 
 ## Kurze zentrierte Überschrift in Bernstein mit Linie darunter.
 static func draw_heading(canvas: CanvasItem, painter: UiPainter, text: String, cx: float, y: float, text_scale: int = 2) -> void:
-	painter.font.draw(canvas, text, cx, y, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, SHADOW, text_scale)
+	painter.font.draw(canvas, text, Vector2(cx, y), UiPainter.shadowed("amber").with_align(HORIZONTAL_ALIGNMENT_CENTER).with_scale(text_scale))
 	var w := painter.font.measure(text, text_scale)
 	canvas.draw_rect(Rect2(roundf(cx - w / 2.0), y + 9 * text_scale + 2, w, 1), UiPainter.color_named("amberDark"))
 
@@ -66,18 +70,17 @@ static func draw_pixel_circle(canvas: CanvasItem, cx: float, cy: float, radius: 
 			err += 2 * (y - x) + 1
 
 
-## Gestrichelte Pixellinie; `offset` lässt das Muster wandern.
-static func draw_dashed_line(canvas: CanvasItem, x0: float, y0: float, x1: float, y1: float, color: Color,
-		dash: int = 3, gap: int = 3, offset: float = 0.0) -> void:
-	var length := Vector2(x1 - x0, y1 - y0).length()
+## Gestrichelte Pixellinie von `from` nach `to`; `style` bestimmt Farbe, Strich-/Lückenlänge und die Verschiebung des Musters.
+static func draw_dashed_line(canvas: CanvasItem, from: Vector2, to: Vector2, style: DashStyle) -> void:
+	var length := (to - from).length()
 	var steps := maxi(1, GfxMath.js_round(length))
-	var period := dash + gap
-	var shift := floori(offset)
+	var period := style.dash + style.gap
+	var shift := floori(style.offset)
 	for i in steps + 1:
-		if posmod(i + shift, period) >= dash:
+		if posmod(i + shift, period) >= style.dash:
 			continue
 		var t := float(i) / steps
-		canvas.draw_rect(Rect2(GfxMath.js_round(x0 + (x1 - x0) * t), GfxMath.js_round(y0 + (y1 - y0) * t), 1, 1), color)
+		canvas.draw_rect(Rect2(GfxMath.js_round(from.x + (to.x - from.x) * t), GfxMath.js_round(from.y + (to.y - from.y) * t), 1, 1), style.color)
 
 
 ## Eckmarken um ein Rechteck (Auswahl- und Zielmarkierung).

@@ -69,7 +69,7 @@ func test_ui_palette_colors() -> void:
 func test_ui_enums_and_font_defaults() -> void:
 	var font := PixelFont.new()
 	check(font.line_height > 0 and font.cell_h > 0 and font.space_advance > 0, "Font-Maße lesbar")
-	check_equal(PixelFont.NO_SHADOW.a, 0.0, "kein Schatten = transparent")
+	check_equal(TextStyle.NO_SHADOW.a, 0.0, "kein Schatten = transparent")
 	check_equal(UiPainter.STATE_TEXT_COLOR.a, 0.0, "Standard-Textfarbe = transparent")
 	check(UiPainter.PanelStyle.size() == 5 and UiPainter.ButtonState.size() == 5, "Enum-Größen")
 
