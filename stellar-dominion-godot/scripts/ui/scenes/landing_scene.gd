@@ -31,7 +31,7 @@ var _done: bool = false
 var _rng := RandomNumberGenerator.new()
 var _planet_viewport: SubViewport
 var _planet_sprite: PlanetSprite
-var _glow_layer: DrawLayer
+var _glow_layer: DrawLayerNode
 ## Zittern des Schiffs bei Hitze (ganze Pixel)
 var _jitter: Vector2 = Vector2.ZERO
 
@@ -46,7 +46,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	for i in 7:
 		_clouds.append({ "x": _rng.randf() * Const.SCREEN_W, "y": Const.SCREEN_H + i * 70.0, "w": 60.0 + _rng.randf() * 120.0, "s": 0.6 + _rng.randf() * 0.6 })
 	_build_planet_viewport()
-	_glow_layer = DrawLayer.new()
+	_glow_layer = DrawLayerNode.new()
 	_glow_layer.painter = _paint_glow
 	_glow_layer.z_index = Z_FOREGROUND + 1
 	var glow := CanvasItemMaterial.new()
@@ -63,8 +63,7 @@ func _build_planet_viewport() -> void:
 	_planet_viewport.transparent_bg = true
 	_planet_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_planet_viewport)
-	_planet_sprite = PlanetSprite.new()
-	_planet_sprite.configure(String(mission["biome"]), PLANET_SOURCE, { "seed": mission_id * 13 })
+	_planet_sprite = PlanetSprite.create(String(mission["biome"]), PLANET_SOURCE, { "seed": mission_id * 13 })
 	_planet_sprite.position = Vector2(span, span) / 2.0
 	_planet_viewport.add_child(_planet_sprite)
 
@@ -80,7 +79,7 @@ func _new_streak(random_y: bool = false) -> Dictionary:
 
 func enter() -> void:
 	services.audio.stop_music(1.2)
-	services.audio.play_sfx("dropship_engine", 0.9)
+	services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.9)
 
 
 func _finish() -> void:
@@ -92,13 +91,13 @@ func _finish() -> void:
 
 func update(dt: float) -> void:
 	super.update(dt)
-	_planet_sprite.rotation_angle = quantize_rotation(time * 0.1)
+	_planet_sprite.rotation_angle = PlanetSprite.quantize_rotation(time * 0.1)
 	if time > SPACE_TIME:
 		_planet_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 		if not _voiced:
 			_voiced = true
-			services.audio.say_voice("landing")
-			services.audio.play_sfx("dropship_engine", 0.7)
+			services.audio.say_voice(VoiceLines.LANDING)
+			services.audio.play_sfx(SfxNames.DROPSHIP_ENGINE, 0.7)
 		for s in _streaks:
 			s["y"] = float(s["y"]) - float(s["v"]) * dt
 			if float(s["y"]) + float(s["len"]) < 0.0:
@@ -138,7 +137,7 @@ func _paint_background(canvas: CanvasItem) -> void:
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
-	services.font.draw(canvas, "KLICKEN ZUM ÜBERSPRINGEN", 632, 348, UiPainter.col("grey"), "right", Frames.SHADOW)
+	services.font.draw(canvas, "KLICKEN ZUM ÜBERSPRINGEN", 632, 348, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
 
 
 func _paint_space(canvas: CanvasItem) -> void:
@@ -150,7 +149,7 @@ func _paint_space(canvas: CanvasItem) -> void:
 	var h := tex.get_height() * k
 	canvas.draw_texture_rect(tex, Rect2(320.0 - w / 2.0, 190.0 - h / 2.0, w, h), false)
 	_draw_ship(canvas, 320.0, 330.0 - t * 150.0, 2.0 - t * 0.8)
-	services.font.draw(canvas, "ANFLUG AUF %s" % String(mission["planet"]).to_upper(), 320, 24, UiPainter.col("amber"), "center", Frames.SHADOW, 2)
+	services.font.draw(canvas, "ANFLUG AUF %s" % String(mission["planet"]).to_upper(), 320, 24, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 2)
 
 
 func _paint_atmosphere(canvas: CanvasItem) -> void:
@@ -184,10 +183,10 @@ func _paint_atmosphere(canvas: CanvasItem) -> void:
 				a += 0.04
 	var k := (time - SPACE_TIME) / (TOTAL_TIME - SPACE_TIME)
 	var altitude := maxi(0, GfxMath.js_round(42000.0 * (1.0 - k) * (1.0 - k)))
-	painter.panel(canvas, 8, 8, 186, 40, "dark")
-	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", 16, 14, UiPainter.col("red") if k < 0.7 else UiPainter.col("green"))
-	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), 16, 28, UiPainter.col("amber"))
-	font.draw(canvas, String(mission["planet"]).to_upper(), 632, 14, UiPainter.col("amber"), "right", Frames.SHADOW, 2)
+	painter.panel(canvas, 8, 8, 186, 40, UiPainter.PanelStyle.DARK)
+	font.draw(canvas, "ATMOSPHÄRENEINTRITT" if k < 0.7 else "LANDEANFLUG", 16, 14, UiPainter.color_named("red") if k < 0.7 else UiPainter.color_named("green"))
+	font.draw(canvas, "HÖHE: %s M" % Frames.format_number(altitude), 16, 28, UiPainter.color_named("amber"))
+	font.draw(canvas, String(mission["planet"]).to_upper(), 632, 14, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW, 2)
 	if k > 0.86:
 		canvas.draw_rect(Rect2(0, 0, Const.SCREEN_W, Const.SCREEN_H), Color(0, 0, 0, roundf((k - 0.86) / 0.14 * 8.0) / 8.0))
 

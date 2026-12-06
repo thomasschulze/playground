@@ -30,7 +30,7 @@ app ──► ui ──► gfx ──► sim (nur Read-Model: SimView, Entities,
 
 `gfx`/`audio` rufen nie `step`/`issue`/`drain_events` der Sim auf und kennen nur `SimView` (lesende Basis), nicht `SimulationApi`
 (`SimulationApi extends SimView` + `step`/`issue`/`drain_events`, gehalten nur von GameSession/GameScreenModel/ShotDirector/Tests); die UI gibt Befehle
-nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**`: kein `Node`,
+nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur app. `scripts/sim/**` und `scripts/data/**` (dort liegen außer den generierten Tabellen die handgepflegten Schlüsselkonstanten `SfxNames`/`VoiceLines`): kein `Node`,
 `Engine`, `OS`, `Time`, `FileAccess`, `randf/randi`, `print`, `load/preload`. Alles prüft `tests/test_architecture.gd` (auch, dass jeder Ordner unter `scripts/` eine Regel hat).
 
 ## Port-Regeln Simulation (Determinismus)
@@ -67,7 +67,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   **Planeten** werden nicht gebacken (96 Rotationsschritte × Größen × Seeds wären > 20 MiB): Phase 5 portiert `renderPlanet` als Shader
   und prüft ihn gegen die Referenzbilder in `tests/golden/planets/`. UiPainter (Panels, Buttons, Balken) wird in Phase 7 direkt in GDScript gezeichnet.
 
-- **Phase 5** (Laufzeit-Grafik): fertig. `scripts/gfx/`: `WorldView` (Node2D, Einstieg `setup(sim, bank, font)`, `handle_event`, `advance(dt)`,
+- **Phase 5** (Laufzeit-Grafik): fertig. `scripts/gfx/`: `WorldView` (Node2D, Einstieg `WorldView.create(sim, bank, font, view_size)`, `handle_event`, `advance(dt)`,
   `set_view(rect, options)`) zeichnet im Immediate-Mode in Kind-Layern: Gelände+Decals → Flüssigkeits-Shader → Objekte/Effekte → Nebel-Shader → Overlays.
   Dazu `SpriteBank` (Atlas-Zugriff), `DecalLayer` (Image-gestützt, gedrosselter Upload), `EffectsSystem`/`EventEffects`/`AmbientEmitters`,
   `FogLayer` (Ecken-Textur + Bayer-Dithering im Shader), `Minimap`, `PixelFont`, `UnitVisuals`, `GfxMath` (`hash2`/`bayer` wertgleich zum JS).
@@ -80,7 +80,7 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   (84 SFX-Dateien, 27 Chirps, 13 Musik-Tracks als Stems; OGG 5,2 MB gesamt, ≤ 6 MiB geprüft; Bake bitgleich, ~7,5 min). `manifest.json` hält
   Pfad/SHA256/Pegel je Datei. `scripts/audio/`: `AudioService` (Node; Busse Master/Music/SFX/Voice mit Ducking), `SfxPlayer` (24 Stimmen),
   `MusicPlayer` (Stems per `AudioStreamSynchronized`, Intensität blendet Drums/Lead), `VoiceAnnouncer` (deutsche Texte 1:1, TTS-Backend mit
-  Chirp-Fallback, Untertitel immer), `SoundDirector` (Port von `director.js`). Abweichungen: kein 4-Takt-Intro, feste Lead-Aufnahme je Track,
+  Chirp-Fallback, Untertitel immer), `SoundDirector` (Port von `director.js`, Datei `sound_director.gd`). Abweichungen: kein 4-Takt-Intro, feste Lead-Aufnahme je Track,
   Master-Lautstärke nach dem Kompressor. Test: `test_audio`. Ungetestet: echte TTS-Stimme, `AudioStreamSynchronized` im Web-Build.
 - **Phase 8 (Teil)**: `export_presets.cfg` (Web ohne Threads, Linux, Windows; `include_filter="*.json"`), `tools/export_web.sh` (gzip+Base64-Shim, je Datei < 32 MiB;
   aktuell .pck ≈ 12 MB), `tools/web_smoke.mjs` (Web-Build im headless Chromium, scheitert bei Konsolenfehlern).
@@ -113,6 +113,21 @@ nur über den `issue`-Callable des `GameController` aus; `App`/`Boot` kennt nur 
   wiederholter `def.get(...)`-Abfragen (OO-004); `StableSort.by_key` statt dreifachem decorated sort (OO-014); `sim_facade.gd` → `sim.gd`, `despawn` entfernt,
   `Sim.OPT_*` mit Warnung bei unbekannten Optionen; `BuildColumn.click_option` nimmt `issue` als Callable (ein Befehlsweg).
 
+  **Nacharbeit Paket 2** (gfx + audio, bildgleich: alle 11 Szenen, 16 Zusatzbilder, 2 Spiel-Shots und 7 Planeten pixelgleich zu vorher):
+  *gfx*: `WorldView` (225 statt 584 Zeilen) nur noch Ebenen, Culling, Y-Sortierung; `TerrainAssets` lädt/hält die Geländedateien (`TerrainAssets.load_mission`),
+  gezeichnet wird von Zeichnern mit gemeinsamer Schnittstelle `EntityRenderer.draw(canvas, entity, origin)` (`BuildingRenderer`, `UnitRenderer` mit
+  Zuordnung `drawer`-Name → `VehicleRenderer`/`InfantryRenderer`/`BeastRenderer`, `AirUnitRenderer`, `OverlayRenderer`) plus `CrystalFieldRenderer`/`ProjectileRenderer`;
+  gemeinsamer lesender Zustand `RenderContext`. `DrawLayerNode` (gfx) ersetzt `WorldView.Layer` und `ui/scenes/draw_layer.gd`. Fabriken statt Zweiphasen-Init:
+  `WorldView.create(...)`, `PlanetSprite.create(biome, size, opts)` (+ `place_at`, `quantize_rotation`, `diameter` nur lesbar). `draw_brackets`/`draw_health_bar` → `UiPainter`.
+  Enums statt Strings: `PixelFont` nutzt `HorizontalAlignment`, Schatten `Color` (`PixelFont.NO_SHADOW`), `UiPainter.PanelStyle`/`ButtonState`, `SpriteBank.SmokeTone`
+  (Atlas-Schlüssel unverändert), `UiCursors.Kind.*` (`StringName`); `UiPainter.col` → `color_named`. `team` → `team_color`. `SpriteAtlas.frame` liefert für unbekannte
+  Schlüssel einen magentafarbenen 8×8-Platzhalter und warnt einmal je Schlüssel (`missing_keys()` zum Prüfen).
+  *audio*: `DirectorSink` (Null-Objekt; `ServiceDirectorSink` im Spiel, Rekorder in Tests) statt acht Callables im `SoundDirector`; `VoiceAnnouncer.say` liefert `SayResult`
+  (`SPOKEN`, `QUEUED`, `COOLDOWN`, `DISABLED`, `NO_BACKEND`, `UNKNOWN_KEY`, `BUSY`) und warnt einmal bei unbekanntem Schlüssel, `SfxPlayer.play` ebenso; Namenskonstanten `SfxNames`/`VoiceLines`
+  (in `scripts/data/`, von Hand gepflegt und gegen `manifest.json` geprüft – nur dort dürfen auch ui/app sie nutzen); `Volumes` (master/music/sfx/voice, einzige Quelle der Standardwerte,
+  `Settings.DEFAULTS` verweist darauf) und `AudioService.apply_settings(volumes, voice_enabled)`; Dateien `director.gd` → `sound_director.gd`, `voice.gd` → `voice_announcer.gd`.
+  Bewusst unverändert: `EffectsSystem`-Partikelarten bleiben eine Tabelle/`match` (Hotpath, bis 1600 Partikel), `UiAudioPort.ui_*`/`AudioService.ui_*` (Paket 3), Musik-Schlüssel sind noch Literale.
+
 ## Offene Punkte
 
 Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Regeln oder Golden Traces):
@@ -120,11 +135,11 @@ Aus dem Abschluss-Review (bewusst nicht im Port erledigt; keine davon ändert Re
   innerhalb von `ui`; Zielbild: Unterpaket `ui/ports`. `Services` ist eine Sammeltasche (Service-Locator), `GameScreenModel` braucht echte Assets und eine echte Sim.
 - **`SimView`/`SimulationApi`**: die Getter liefern weiter LEBENDE Objekte (nur per Konvention schreibgeschützt; Kopien/Snapshots wären ein Tempoverlust).
 - **Typisierung**: Widget-`state`, `WorldView.set_view`-Optionen, `placement_overlay`, UI-Eingabeereignisse und Einstellungsschlüssel sind Dictionaries/Strings
-  (Enums/kleine Klassen wären sicherer); `align`/`style`/`state` in `PixelFont`/`UiPainter` sind Strings.
-- **Aufteilung**: `WorldView` (584 Zeilen) bündelt Laden, Culling, Sortierung und Zeichnen; `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen);
-  `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang.
-- **Benennung**: `team` (Farbe) vs. `PlayerState.team` (Bündnis) in gfx; `started()`/`complete()` ohne Prädikatsnamen; Dateinamen `director.gd`/`voice.gd` ≠ Klassennamen.
-- **Stiller Fehlschlag**: unbekannte Sprite-/SFX-/Ansage-Schlüssel liefern `null`/`false` ohne Meldung.
+  (Enums/kleine Klassen wären sicherer); die `UnitVisuals`-Felder (`drawer`, `box` …) sind Dictionaries; Musik-Schlüssel (`"menu"`, `"victory"` …) sind Literale.
+- **Aufteilung**: `InputMapper` und `GameController` haben mehrere Zuständigkeiten (Modusvergleiche per Namen); `UiAudioPort` mischt UI-Klänge, Musik und Missionsklang
+  (`AudioService.ui_*` entsprechend; Paket 3).
+- **Benennung**: `started()`/`complete()` ohne Prädikatsnamen.
+- **Stiller Fehlschlag**: `MusicPlayer.play` liefert bei unbekanntem Track weiter nur `false` ohne Meldung.
 - `ShotDirector` und `App.scene_params` (Demo-Daten) liegen im ausgelieferten app-Paket; besser unter `tools/` und per Export-Filter ausgeschlossen.
 
 Betrieb:

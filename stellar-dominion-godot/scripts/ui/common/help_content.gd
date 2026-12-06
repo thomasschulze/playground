@@ -55,8 +55,8 @@ static func draw(canvas: CanvasItem, painter: UiPainter, area: Rect2i) -> void:
 		for r in rows.size():
 			var row: Array = rows[r]
 			var ry := area.position.y + 14 + r * 11
-			painter.font.draw(canvas, String(row[0]), cx, ry, UiPainter.col("amber"))
-			painter.font.draw(canvas, String(row[1]), cx + 96, ry, UiPainter.col("text"))
+			painter.font.draw(canvas, String(row[0]), cx, ry, UiPainter.color_named("amber"))
+			painter.font.draw(canvas, String(row[1]), cx + 96, ry, UiPainter.color_named("text"))
 	var ty := area.position.y + 14 + 11 * 11 + 6
 	for tip in TIPS:
-		ty += 10 * painter.font.draw_wrapped(canvas, tip, area.position.x, ty, area.size.x, UiPainter.col("cyanDim")) + 2
+		ty += 10 * painter.font.draw_wrapped(canvas, tip, area.position.x, ty, area.size.x, UiPainter.color_named("cyanDim")) + 2

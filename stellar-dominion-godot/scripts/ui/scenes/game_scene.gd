@@ -13,16 +13,15 @@ var world_view: WorldView
 
 var _hud: HudView
 var _sidebar_view: SidebarView
-var _hud_layer: DrawLayer
-var _sidebar_layer: DrawLayer
-var _menu_layer: DrawLayer
+var _hud_layer: DrawLayerNode
+var _sidebar_layer: DrawLayerNode
+var _menu_layer: DrawLayerNode
 
 
 func _init(scene_services: Services, params: Dictionary) -> void:
 	super._init(scene_services)
 	model = GameScreenModel.new(scene_services, int(params["missionId"]))
-	world_view = WorldView.new()
-	world_view.setup(model.world, scene_services.sprites, scene_services.font)
+	world_view = WorldView.create(model.world, scene_services.sprites, scene_services.font)
 	add_child(world_view)
 	model.attach_view(world_view)
 	_hud = HudView.new(scene_services.painter)
@@ -33,8 +32,8 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	_refresh_view()
 
 
-func _add_layer(painter: Callable, z: int) -> DrawLayer:
-	var layer := DrawLayer.new()
+func _add_layer(painter: Callable, z: int) -> DrawLayerNode:
+	var layer := DrawLayerNode.new()
 	layer.painter = painter
 	layer.z_index = z
 	add_child(layer)

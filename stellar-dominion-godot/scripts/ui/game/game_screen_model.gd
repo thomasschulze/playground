@@ -114,7 +114,7 @@ func toggle_pause() -> void:
 ## Zeigerart für den Mauszeiger.
 func cursor() -> StringName:
 	if pause_menu.is_open or has_ended() or services.input.x >= Layout.VIEW_W:
-		return &"default"
+		return UiCursors.Kind.DEFAULT
 	return controller.cursor()
 
 
@@ -259,7 +259,7 @@ func _on_event(e: Dictionary) -> void:
 		Protocol.Event.DEPLOY_FAILED:
 			if owner == PLAYER:
 				message_log.add(_deploy_failed_text(), Protocol.MessageKind.WARNING)
-				services.audio.say_voice("cannot_place")
+				services.audio.say_voice(VoiceLines.CANNOT_PLACE)
 		Protocol.Event.DROPSHIP_LANDED:
 			if owner == PLAYER:
 				controller.note_alert(x, y)

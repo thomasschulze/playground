@@ -3,6 +3,11 @@ extends RefCounted
 ## Visuelle Regeln pro Einheiten-/Gebäudetyp (Port von gfx/world/unitVisuals.js).
 ## Alles, was nicht aufgeführt ist, wird aus den Daten abgeleitet.
 
+## Namen der Zeichner (Feld `drawer`); `UnitRenderer` ordnet jedem einen `EntityRenderer` zu.
+const DRAWER_VEHICLE := "vehicle"
+const DRAWER_INFANTRY := "infantry"
+const DRAWER_BEAST := "beast"
+
 const BOX_SMALL := { "w": 20, "h": 18, "top": 12 }
 const BOX_LARGE := { "w": 24, "h": 22, "top": 14 }
 
@@ -14,16 +19,16 @@ const OVERRIDES := {
 	"harvester": { "box": BOX_LARGE, "cargoGauge": true, "miningDust": true },
 	"mcv": { "box": BOX_LARGE },
 	"gunship": { "barrel": 9 },
-	"beast": { "drawer": "beast", "box": { "w": 26, "h": 26, "top": 14 }, "trailDust": false, "damageSmoke": false, "burrowDust": true },
+	"beast": { "drawer": DRAWER_BEAST, "box": { "w": 26, "h": 26, "top": 14 }, "trailDust": false, "damageSmoke": false, "burrowDust": true },
 	"dropship": { "box": { "w": 44, "h": 36, "top": 22 }, "damageSmoke": false, "thrusters": true },
 }
 
-const STRUCTURE_DEFAULT := { "barrel": 9, "glow": "", "chimney": "smoke", "smokeOnlyWhileProducing": false }
+const STRUCTURE_DEFAULT := { "barrel": 9, "glow": "", "chimney": SpriteBank.SmokeTone.SMOKE, "smokeOnlyWhileProducing": false }
 const STRUCTURE_OVERRIDES := {
 	"turret": { "barrel": 10 },
 	"rturret": { "barrel": 7 },
 	"citadel": { "barrel": 10 },
-	"power": { "glow": "#b4f6fc", "chimney": "concrete" },
+	"power": { "glow": "#b4f6fc", "chimney": SpriteBank.SmokeTone.CONCRETE },
 	"factory": { "smokeOnlyWhileProducing": true },
 }
 
@@ -31,7 +36,7 @@ static var _unit_cache: Dictionary = {}
 static var _structure_cache: Dictionary = {}
 
 
-## Felder: drawer ("vehicle"|"infantry"|"beast"), flying, barrel, box{w,h,top}, trailDust, damageSmoke,
+## Felder: drawer (`DRAWER_*`), flying, barrel, box{w,h,top}, trailDust, damageSmoke,
 ## cargoGauge, thrusters, burrowDust, miningDust.
 static func unit_visual(type: String) -> Dictionary:
 	if _unit_cache.has(type):
@@ -41,7 +46,7 @@ static func unit_visual(type: String) -> Dictionary:
 	var foot := move == "foot"
 	var air := move == "air"
 	var v := {
-		"drawer": "infantry" if foot else "vehicle",
+		"drawer": DRAWER_INFANTRY if foot else DRAWER_VEHICLE,
 		"flying": air,
 		"barrel": 8,
 		"box": { "w": 16, "h": 14, "top": 12 } if foot else BOX_SMALL,
@@ -57,7 +62,7 @@ static func unit_visual(type: String) -> Dictionary:
 	return v
 
 
-## Felder: barrel, glow ("" = keiner), chimney ("smoke"|"concrete"), smokeOnlyWhileProducing.
+## Felder: barrel, glow ("" = keiner), chimney (`SpriteBank.SmokeTone`), smokeOnlyWhileProducing.
 static func structure_visual(type: String) -> Dictionary:
 	if _structure_cache.has(type):
 		return _structure_cache[type]

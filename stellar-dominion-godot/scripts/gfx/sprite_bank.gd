@@ -1,11 +1,14 @@
 class_name SpriteBank
 extends RefCounted
 ## Zugriff auf die gebackenen Sprites mit derselben Aufrufform wie die JS-`SpriteBank`
-## (Schlüsselschema: tools/bake/sprites_page.js). Alle Methoden liefern `AtlasFrame` (oder `null`, wenn es ihn nicht gibt).
+## (Schlüsselschema: tools/bake/sprites_page.js). Alle Methoden liefern einen `AtlasFrame`; für einen unbekannten Schlüssel
+## den Platzhalter des Atlas (siehe `SpriteAtlas.frame`).
+## `team_color` ist der Farbname eines Spielers (`"blue"`, `"red"` …, siehe `GfxPalette.TEAM_RAMPS`) und nicht zu verwechseln
+## mit dem Bündnis (`PlayerState.team`); `crystal` ist die Kristallfarbe der Karte.
 
-const VEHICLE_FACINGS := 16
-const INFANTRY_FACINGS := 8
-## Quadratische Mauer-Maske: 1 = N, 2 = O, 4 = S, 8 = W (wie im JS).
+## Rauchton einer Wolke. `DUST` nimmt die Staubfarbe des Bioms (`set_biome`).
+enum SmokeTone { SMOKE, CONCRETE, DUST }
+
 var units: SpriteAtlas
 var buildings: SpriteAtlas
 var fx: SpriteAtlas
@@ -24,8 +27,8 @@ func set_biome(biome: String) -> void:
 	_biome = biome
 
 
-func vehicle(type: String, team: String, facing: int, frame: int = 0, variant: int = 0, crystal: String = "cyan") -> AtlasFrame:
-	var key := "v/%s/%s/%d/%d/%d" % [type, team, facing, frame, variant]
+func vehicle(type: String, team_color: String, facing: int, frame: int = 0, variant: int = 0, crystal: String = "cyan") -> AtlasFrame:
+	var key := "v/%s/%s/%d/%d/%d" % [type, team_color, facing, frame, variant]
 	if variant > 0:
 		key += "/" + crystal
 	return units.frame(key)
@@ -44,25 +47,26 @@ func turret_lift(type: String) -> int:
 	return int((units.meta.get("turretLift", {}) as Dictionary).get(type, 0))
 
 
-func turret(type: String, team: String, facing: int) -> AtlasFrame:
-	return units.frame("t/%s/%s/%d" % [type, team, facing])
+func turret(type: String, team_color: String, facing: int) -> AtlasFrame:
+	return units.frame("t/%s/%s/%d" % [type, team_color, facing])
 
 
-func infantry(type: String, team: String, dir: int, frame: int) -> AtlasFrame:
-	return units.frame("i/%s/%s/%d/%d" % [type, team, dir, frame])
+func infantry(type: String, team_color: String, dir: int, frame: int) -> AtlasFrame:
+	return units.frame("i/%s/%s/%d/%d" % [type, team_color, dir, frame])
 
 
-func building(type: String, team: String, damaged: bool = false, powered: bool = true, crystal: String = "cyan") -> AtlasFrame:
-	return buildings.frame("b/%s/%s/%d/%d/%s" % [type, team, 1 if damaged else 0, 1 if powered else 0, crystal])
+func building(type: String, team_color: String, damaged: bool = false, powered: bool = true, crystal: String = "cyan") -> AtlasFrame:
+	return buildings.frame("b/%s/%s/%d/%d/%s" % [type, team_color, 1 if damaged else 0, 1 if powered else 0, crystal])
 
 
 ## Drehende Gebäudeteile: turret, rturret, radar, citadel.
-func head(type: String, team: String, facing: int) -> AtlasFrame:
-	return buildings.frame("h/%s/%s/%d" % [type, team, facing])
+func head(type: String, team_color: String, facing: int) -> AtlasFrame:
+	return buildings.frame("h/%s/%s/%d" % [type, team_color, facing])
 
 
-func wall(team: String, mask: int, damaged: bool = false) -> AtlasFrame:
-	return buildings.frame("w/%s/%d/%d" % [team, mask, 1 if damaged else 0])
+## Mauer; `mask`: Nachbarn gleicher Besitzer als Bits, 1 = N, 2 = O, 4 = S, 8 = W (wie im JS).
+func wall(team_color: String, mask: int, damaged: bool = false) -> AtlasFrame:
+	return buildings.frame("w/%s/%d/%d" % [team_color, mask, 1 if damaged else 0])
 
 
 func crystal(key: String, level: int, variant: int) -> AtlasFrame:
@@ -91,10 +95,17 @@ func explosion(size: int) -> Array[AtlasFrame]:
 	return out
 
 
-## Rauchwolke mit Radius 1..10; Ton: "smoke", "concrete" oder "dust" (Biomfarbe).
-func smoke(radius: int, tone: String = "smoke") -> AtlasFrame:
-	var t := "dust_" + _biome if tone == "dust" else tone
-	return fx.frame("sm/%d/%s" % [clampi(radius, 1, 10), t])
+## Rauchwolke mit Radius 1..10 (Atlas-Schlüssel `sm/<radius>/<ton>`; Staub heißt dort `dust_<biom>`).
+func smoke(radius: int, tone: SmokeTone = SmokeTone.SMOKE) -> AtlasFrame:
+	var tone_key: String
+	match tone:
+		SmokeTone.CONCRETE:
+			tone_key = "concrete"
+		SmokeTone.DUST:
+			tone_key = "dust_" + _biome
+		_:
+			tone_key = "smoke"
+	return fx.frame("sm/%d/%s" % [clampi(radius, 1, 10), tone_key])
 
 
 func scorch(radius: int, variant: int = 0) -> AtlasFrame:

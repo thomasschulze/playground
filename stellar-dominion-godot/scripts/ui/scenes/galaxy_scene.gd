@@ -97,7 +97,7 @@ func update(dt: float) -> void:
 func _update_planets() -> void:
 	for n in nodes:
 		var span := PlanetSprite.span_for(n.size)
-		place_planet(n.planet, Vector2(GfxMath.js_round(n.x - span / 2.0), GfxMath.js_round(n.y - span / 2.0)), time * n.spin + int(n.mission["id"]))
+		n.planet.place_at(Vector2(GfxMath.js_round(n.x - span / 2.0), GfxMath.js_round(n.y - span / 2.0)), time * n.spin + int(n.mission["id"]))
 		n.planet.modulate.a = 1.0 if _is_unlocked(n) else 0.28
 
 
@@ -107,19 +107,19 @@ func _paint_background(canvas: CanvasItem) -> void:
 		var a := nodes[i - 1]
 		var b := nodes[i]
 		var open := progress.is_unlocked(int(b.mission["id"]))
-		Frames.draw_dashed_line(canvas, a.x, a.y, b.x, b.y, UiPainter.col("cyanDim") if open else Color("#262c36"), 3, 3, -time * 8.0 if open else 0.0)
+		Frames.draw_dashed_line(canvas, a.x, a.y, b.x, b.y, UiPainter.color_named("cyanDim") if open else Color("#262c36"), 3, 3, -time * 8.0 if open else 0.0)
 		if open and not progress.is_conquered(int(b.mission["id"])):
 			var t := fposmod(time * 0.4, 1.0)
-			canvas.draw_rect(Rect2(GfxMath.js_round(a.x + (b.x - a.x) * t) - 1, GfxMath.js_round(a.y + (b.y - a.y) * t) - 1, 3, 3), UiPainter.col("cyan"))
+			canvas.draw_rect(Rect2(GfxMath.js_round(a.x + (b.x - a.x) * t) - 1, GfxMath.js_round(a.y + (b.y - a.y) * t) - 1, 3, 3), UiPainter.color_named("cyan"))
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	for n in nodes:
 		_draw_node(canvas, n)
-	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, "dark")
-	painter.font.draw(canvas, "GALAXIEKARTE  ·  ORION-SEKTOR", 8, 7, UiPainter.col("amber"), "left", Frames.SHADOW)
-	painter.font.draw(canvas, "SCHWIERIGKEIT", 440, 7, UiPainter.col("grey"), "right")
+	painter.panel(canvas, 0, 0, Const.SCREEN_W, 22, UiPainter.PanelStyle.DARK)
+	painter.font.draw(canvas, "GALAXIEKARTE  ·  ORION-SEKTOR", 8, 7, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
+	painter.font.draw(canvas, "SCHWIERIGKEIT", 440, 7, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_RIGHT)
 	_draw_info(canvas)
 	ui.draw(canvas, painter)
 
@@ -143,35 +143,35 @@ func _draw_node(canvas: CanvasItem, n: MapNode) -> void:
 	if unlocked and not conquered and id == progress.next_target():
 		var pulse := int(floorf(time * 4.0)) % 2
 		var side := (r + 3 + pulse) * 2 + 1
-		Frames.draw_corner_brackets(canvas, n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side, UiPainter.col("amber"), 6)
+		Frames.draw_corner_brackets(canvas, n.x - r - 3 - pulse, n.y - r - 3 - pulse, side, side, UiPainter.color_named("amber"), 6)
 	if n == selected or n == hover:
-		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 3, UiPainter.col("white") if n == hover else UiPainter.col("amberDim"))
+		Frames.draw_pixel_circle(canvas, n.x, n.y, r + 3, UiPainter.color_named("white") if n == hover else UiPainter.color_named("amberDim"))
 	var label := String(n.mission["planet"]).to_upper() if unlocked else "???"
-	var label_color := Color("#a2cdfb") if conquered else UiPainter.col("text")
-	font.draw(canvas, label, n.x, n.y + r + 5, label_color if unlocked else UiPainter.col("grey"), "center", Frames.SHADOW)
+	var label_color := Color("#a2cdfb") if conquered else UiPainter.color_named("text")
+	font.draw(canvas, label, n.x, n.y + r + 5, label_color if unlocked else UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
 
 
 func _draw_info(canvas: CanvasItem) -> void:
 	var painter := services.painter
 	var font := services.font
 	var progress := services.progress
-	painter.panel(canvas, 0, INFO_Y, Const.SCREEN_W, 68, "plate")
+	painter.panel(canvas, 0, INFO_Y, Const.SCREEN_W, 68, UiPainter.PanelStyle.PLATE)
 	var n := hover if hover != null else selected
 	if n == null:
 		return
 	var m := n.mission
 	var id := int(m["id"])
-	painter.panel(canvas, 112, INFO_Y + 6, 386, 56, "screen")
+	painter.panel(canvas, 112, INFO_Y + 6, 386, 56, UiPainter.PanelStyle.SCREEN)
 	if not progress.is_unlocked(id):
-		font.draw(canvas, "UNBEKANNTE WELT", 122, INFO_Y + 12, UiPainter.col("grey"), "left", null, 2)
-		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", 122, INFO_Y + 38, UiPainter.col("grey"))
+		font.draw(canvas, "UNBEKANNTE WELT", 122, INFO_Y + 12, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, PixelFont.NO_SHADOW, 2)
+		font.draw(canvas, "Erobern Sie zuerst die vorherigen Planeten.", 122, INFO_Y + 38, UiPainter.color_named("grey"))
 		return
-	font.draw(canvas, String(m["planet"]).to_upper(), 122, INFO_Y + 11, UiPainter.col("amber"), "left", Frames.SHADOW, 2)
-	font.draw(canvas, "%s  ·  Mission %d" % [BiomeDefs.BIOMES[m["biome"]]["name"], id], 490, INFO_Y + 12, UiPainter.col("cyanDim"), "right")
-	font.draw(canvas, "\"%s\"" % m["title"], 122, INFO_Y + 33, UiPainter.col("text"))
+	font.draw(canvas, String(m["planet"]).to_upper(), 122, INFO_Y + 11, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW, 2)
+	font.draw(canvas, "%s  ·  Mission %d" % [BiomeDefs.BIOMES[m["biome"]]["name"], id], 490, INFO_Y + 12, UiPainter.color_named("cyanDim"), HORIZONTAL_ALIGNMENT_RIGHT)
+	font.draw(canvas, "\"%s\"" % m["title"], 122, INFO_Y + 33, UiPainter.color_named("text"))
 	var conquered := progress.is_conquered(id)
 	var status := "EROBERT" if conquered else "EINSATZ VERFÜGBAR"
-	font.draw(canvas, status, 122, INFO_Y + 47, Color("#5c9ee8") if conquered else UiPainter.col("green"))
+	font.draw(canvas, status, 122, INFO_Y + 47, Color("#5c9ee8") if conquered else UiPainter.color_named("green"))
 	if conquered:
 		_draw_stars(canvas, 122 + font.measure(status) + 8, INFO_Y + 47, progress.best_rating(id))
 
@@ -229,4 +229,4 @@ func on_event(ev: Dictionary) -> bool:
 
 
 func cursor() -> StringName:
-	return &"select" if hover != null and _is_unlocked(hover) else &"default"
+	return UiCursors.Kind.SELECT if hover != null and _is_unlocked(hover) else UiCursors.Kind.DEFAULT

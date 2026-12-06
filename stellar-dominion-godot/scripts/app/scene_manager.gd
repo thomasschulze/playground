@@ -67,7 +67,7 @@ func fade_alpha() -> float:
 
 
 func cursor() -> StringName:
-	return current.cursor() if current != null else &"default"
+	return current.cursor() if current != null else UiCursors.Kind.DEFAULT
 
 
 ## Zeit der aktiven Szene (Cursor-Animation).

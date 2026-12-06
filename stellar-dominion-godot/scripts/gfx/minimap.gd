@@ -10,7 +10,7 @@ var _base: Image
 var _image: Image
 var _texture: ImageTexture
 var _crystal: Color
-var _team_px: Dictionary = {}
+var _marker_colors: Dictionary = {}
 var _neutral := Color("#d8c8a0")
 var _t := REFRESH
 var _noise_image: Image
@@ -28,25 +28,17 @@ func _init(world: SimView, base_colors: Image, crystal_key: String) -> void:
 	_crystal = Color(String(ramp[4]))
 	for key: String in GfxPalette.TEAM_RAMPS:
 		var r: Array = GfxPalette.TEAM_RAMPS[key]
-		_team_px[key] = [Color(String(r[3])), Color(String(r[5]))]
+		_marker_colors[key] = [Color(String(r[3])), Color(String(r[5]))]
 
 
-func _team_of(owner: int) -> Array:
+func _markers_of(owner: int) -> Array:
 	if owner >= 0 and owner < _world.players.size():
-		return _team_px.get(_world.players[owner].color, _team_px["yellow"])
-	return _team_px["yellow"]
+		return _marker_colors.get(_world.players[owner].color, _marker_colors["yellow"])
+	return _marker_colors["yellow"]
 
 
 func update(dt: float) -> void:
 	_t += dt
-
-
-func _allied(owner: int, player: int) -> bool:
-	if owner == player:
-		return true
-	if owner < 0 or owner >= _world.players.size():
-		return false
-	return _world.players[owner].team == _world.players[player].team
 
 
 ## Baut das Bild aus dem Read-Model neu auf.
@@ -67,10 +59,10 @@ func refresh(player: int) -> void:
 			c = Color(float(int(c.r8) >> 1) / 255.0, float(int(c.g8) >> 1) / 255.0, float(int(c.b8) >> 1) / 255.0)
 		_image.set_pixel(x, y, c)
 	for b in _world.buildings:
-		var vis := _allied(b.owner, player) or (fog != null and fog.explored[b.ty * map.w + b.tx] != 0)
+		var vis := not _world.are_enemies(b.owner, player) or (fog != null and fog.explored[b.ty * map.w + b.tx] != 0)
 		if not vis:
 			continue
-		var col: Color = _team_of(b.owner)[0]
+		var col: Color = _markers_of(b.owner)[0]
 		for y in range(b.ty, b.ty + b.h):
 			for x in range(b.tx, b.tx + b.w):
 				_image.set_pixel(x, y, col)
@@ -80,9 +72,9 @@ func refresh(player: int) -> void:
 		if tx < 0 or ty < 0 or tx >= map.w or ty >= map.h:
 			continue
 		var i := ty * map.w + tx
-		if not _allied(u.owner, player) and (fog == null or fog.visible[i] == 0 or u.submerged):
+		if _world.are_enemies(u.owner, player) and (fog == null or fog.visible[i] == 0 or u.submerged):
 			continue
-		_image.set_pixel(tx, ty, _neutral if u.owner < 0 else _team_of(u.owner)[1])
+		_image.set_pixel(tx, ty, _neutral if u.owner < 0 else _markers_of(u.owner)[1])
 	_texture.update(_image)
 
 

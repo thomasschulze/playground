@@ -21,11 +21,11 @@ func draw(canvas: CanvasItem, model: GameScreenModel, time: float) -> void:
 	_draw_timer(canvas, mission, time)
 	_draw_selection(canvas, model.selection.live_entities())
 	if model.paused and not model.pause_menu.is_open:
-		_painter.font.draw(canvas, "PAUSE", VIEW_W / 2.0, VIEW_H / 2.0 - 20, UiPainter.col("amber"), "center", Frames.SHADOW, 3)
+		_painter.font.draw(canvas, "PAUSE", VIEW_W / 2.0, VIEW_H / 2.0 - 20, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
 	else:
 		var speed := float(model.services.settings.get_value("gameSpeed"))
 		if not is_equal_approx(speed, 1.0):
-			_painter.font.draw(canvas, "TEMPO: %s" % OptionsPanel.speed_label(speed), VIEW_W - 6, 6, UiPainter.col("yellow"), "right", Frames.SHADOW)
+			_painter.font.draw(canvas, "TEMPO: %s" % OptionsPanel.speed_label(speed), VIEW_W - 6, 6, UiPainter.color_named("yellow"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
 	draw_message_log(canvas, model.message_log, 8, VIEW_H - 8)
 	draw_drag_box(canvas, model.controller.drag_rect())
 	if model.has_ended():
@@ -49,10 +49,10 @@ func _draw_objective(canvas: CanvasItem, mission: MissionState) -> void:
 		w = maxi(w, _painter.font.measure(l))
 	var box_h := lines.size() * 10 + 5
 	canvas.draw_rect(Rect2(3, 3, w + 34, box_h), Color(BACKDROP_SHADE, 0.6))
-	canvas.draw_rect(Rect2(3, 3, 1, box_h), UiPainter.col("amber"))
-	_painter.font.draw(canvas, "ZIEL", 7, 6, UiPainter.col("amberDim"))
+	canvas.draw_rect(Rect2(3, 3, 1, box_h), UiPainter.color_named("amber"))
+	_painter.font.draw(canvas, "ZIEL", 7, 6, UiPainter.color_named("amberDim"))
 	for i in lines.size():
-		_painter.font.draw(canvas, lines[i], 31, 6 + i * 10, UiPainter.col("text") if has_open else UiPainter.col("green"), "left", Frames.SHADOW)
+		_painter.font.draw(canvas, lines[i], 31, 6 + i * 10, UiPainter.color_named("text") if has_open else UiPainter.color_named("green"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
 
 
 func _draw_timer(canvas: CanvasItem, mission: MissionState, time: float) -> void:
@@ -63,7 +63,7 @@ func _draw_timer(canvas: CanvasItem, mission: MissionState, time: float) -> void
 		var w := _painter.font.measure(label) + 12
 		canvas.draw_rect(Rect2(VIEW_W / 2.0 - w / 2.0, 22, w, 13), Color(BACKDROP_SHADE, 0.65))
 		var red := urgent and int(floorf(time * 2.0)) % 2 == 1
-		_painter.font.draw(canvas, label, VIEW_W / 2.0, 25, UiPainter.col("red") if red else UiPainter.col("amber"), "center")
+		_painter.font.draw(canvas, label, VIEW_W / 2.0, 25, UiPainter.color_named("red") if red else UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER)
 	var p := mission.progress
 	if not p.is_empty() and float(p.get("goal", 0.0)) > 0.0:
 		var y := 38 if has_timer else 24
@@ -71,8 +71,8 @@ func _draw_timer(canvas: CanvasItem, mission: MissionState, time: float) -> void
 		var goal := float(p["goal"])
 		canvas.draw_rect(Rect2(VIEW_W / 2.0 - 70, y, 140, 22), Color(BACKDROP_SHADE, 0.65))
 		_painter.font.draw(canvas, "XENIT %s / %s" % [Frames.format_number(harvested), Frames.format_number(goal)],
-				VIEW_W / 2.0, y + 2, UiPainter.col("cyan"), "center")
-		_painter.bar(canvas, VIEW_W / 2.0 - 64, y + 13, 128, 6, harvested / goal, UiPainter.col("cyan"))
+				VIEW_W / 2.0, y + 2, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER)
+		_painter.bar(canvas, VIEW_W / 2.0 - 64, y + 13, 128, 6, harvested / goal, UiPainter.color_named("cyan"))
 
 
 func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:
@@ -98,8 +98,8 @@ func _draw_selection(canvas: CanvasItem, list: Array[Entity]) -> void:
 	var x := VIEW_W - w - 4
 	var y := VIEW_H - 22
 	canvas.draw_rect(Rect2(x, y, w, 18), Color(BACKDROP_SHADE, 0.62))
-	_painter.font.draw(canvas, text, x + 5, y + 2, UiPainter.col("text"))
-	var color := UiPainter.col("green") if ratio > 0.6 else (UiPainter.col("yellow") if ratio > 0.3 else UiPainter.col("red"))
+	_painter.font.draw(canvas, text, x + 5, y + 2, UiPainter.color_named("text"))
+	var color := UiPainter.color_named("green") if ratio > 0.6 else (UiPainter.color_named("yellow") if ratio > 0.3 else UiPainter.color_named("red"))
 	_painter.bar(canvas, x + 5, y + 12, w - 10, 4, ratio, color, 0)
 
 
@@ -120,7 +120,7 @@ func draw_message_log(canvas: CanvasItem, messages: MessageLog, x: float, bottom
 		canvas.draw_rect(Rect2(x - 3, y - 2, w + 6, h), Color(BACKDROP_SHADE, 0.62 * alpha))
 		canvas.draw_rect(Rect2(x - 3, y - 2, 1, h), Color(color, alpha))
 		for k in lines.size():
-			_painter.font.draw(canvas, lines[k], x, y + k * 10, Color(color, alpha), "left", Color(Frames.SHADOW, alpha))
+			_painter.font.draw(canvas, lines[k], x, y + k * 10, Color(color, alpha), HORIZONTAL_ALIGNMENT_LEFT, Color(Frames.SHADOW, alpha))
 		y -= 2
 
 
@@ -133,7 +133,7 @@ func draw_drag_box(canvas: CanvasItem, rect: Rect2i) -> void:
 	var w := float(rect.size.x)
 	var h := float(rect.size.y)
 	canvas.draw_rect(Rect2(x, y, w, h), Color(110.0 / 255.0, 226.0 / 255.0, 106.0 / 255.0, 0.08))
-	var green := UiPainter.col("green")
+	var green := UiPainter.color_named("green")
 	canvas.draw_rect(Rect2(x, y, w, 1), green)
 	canvas.draw_rect(Rect2(x, y + h, w + 1, 1), green)
 	canvas.draw_rect(Rect2(x, y, 1, h), green)
@@ -145,9 +145,9 @@ func _draw_end_banner(canvas: CanvasItem, status: StringName, t: float) -> void:
 	var k := minf(1.0, t / 0.6)
 	canvas.draw_rect(Rect2(0, 0, VIEW_W, VIEW_H), Color(4.0 / 255.0, 5.0 / 255.0, 8.0 / 255.0, 0.35 * k))
 	var h := roundf(46.0 * k)
-	var color := UiPainter.col("amber") if won else UiPainter.col("red")
+	var color := UiPainter.color_named("amber") if won else UiPainter.color_named("red")
 	canvas.draw_rect(Rect2(0, VIEW_H / 2.0 - h / 2.0, VIEW_W, h), Color(BACKDROP_SHADE, 0.85))
 	canvas.draw_rect(Rect2(0, VIEW_H / 2.0 - h / 2.0, VIEW_W, 1), color)
 	canvas.draw_rect(Rect2(0, VIEW_H / 2.0 + h / 2.0, VIEW_W, 1), color)
 	if k >= 1.0:
-		_painter.font.draw(canvas, "MISSION ERFÜLLT" if won else "MISSION GESCHEITERT", VIEW_W / 2.0, VIEW_H / 2.0 - 13, color, "center", Frames.SHADOW, 3)
+		_painter.font.draw(canvas, "MISSION ERFÜLLT" if won else "MISSION GESCHEITERT", VIEW_W / 2.0, VIEW_H / 2.0 - 13, color, HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)

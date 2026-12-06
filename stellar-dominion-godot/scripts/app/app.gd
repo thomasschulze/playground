@@ -126,8 +126,6 @@ func _on_setting_changed(key: String, _value: Variant) -> void:
 
 
 func _apply_audio_settings() -> void:
-	audio.set_volumes({
-		"master": settings.get_value("master"), "music": settings.get_value("music"),
-		"sfx": settings.get_value("sfx"), "voice": settings.get_value("voice"),
-	})
-	audio.voice.set_enabled(bool(settings.get_value("voiceEnabled")))
+	var volumes := Volumes.new(float(settings.get_value("master")), float(settings.get_value("music")),
+			float(settings.get_value("sfx")), float(settings.get_value("voice")))
+	audio.apply_settings(volumes, bool(settings.get_value("voiceEnabled")))

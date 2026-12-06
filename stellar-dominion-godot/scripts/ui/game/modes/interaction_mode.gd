@@ -16,7 +16,7 @@ func mode_name() -> StringName:
 
 
 func cursor(_hover: HoverInfo) -> StringName:
-	return &"default"
+	return UiCursors.Kind.DEFAULT
 
 
 func click(_hover: HoverInfo) -> void:

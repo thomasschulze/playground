@@ -4,7 +4,7 @@ extends RefCounted
 ## (Heißt nicht `Order`: dieser Name gehört dem Read-Model der Sim.)
 
 ## Zeigerart (`default`, `move`, `attack`, `select`, `enter`, `deploy`, `harvest`, `sell`, `repair`, `place`, `nope`, `scroll-n` …)
-var cursor: StringName = &"default"
+var cursor: StringName = UiCursors.Kind.DEFAULT
 ## Sim-Befehle (Dictionaries wie in CONTRACT_GODOT.md), die beim Klick ausgegeben werden
 var commands: Array[Dictionary] = []
 ## Bestätigungston: `&"move"`, `&"attack"` oder `&""`
@@ -13,7 +13,7 @@ var ack: StringName = &""
 var select: Entity = null
 
 
-static func none(cursor_kind: StringName = &"default") -> ContextOrder:
+static func none(cursor_kind: StringName = UiCursors.Kind.DEFAULT) -> ContextOrder:
 	var o := ContextOrder.new()
 	o.cursor = cursor_kind
 	return o
@@ -21,7 +21,7 @@ static func none(cursor_kind: StringName = &"default") -> ContextOrder:
 
 static func select_entity(e: Entity) -> ContextOrder:
 	var o := ContextOrder.new()
-	o.cursor = &"select"
+	o.cursor = UiCursors.Kind.SELECT
 	o.select = e
 	return o
 

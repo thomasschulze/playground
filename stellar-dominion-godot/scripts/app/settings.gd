@@ -7,12 +7,12 @@ extends SettingsPort
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "settings"
 
-## Standardwerte (Schlüssel wie im JS).
+## Standardwerte (Schlüssel wie im JS); die Lautstärken stammen aus `Volumes` (einzige Quelle).
 const DEFAULTS := {
-	"master": 0.8,
-	"music": 0.6,
-	"sfx": 0.8,
-	"voice": 0.9,
+	"master": Volumes.DEFAULT_MASTER,
+	"music": Volumes.DEFAULT_MUSIC,
+	"sfx": Volumes.DEFAULT_SFX,
+	"voice": Volumes.DEFAULT_VOICE,
 	"voiceEnabled": true,
 	"scrollSpeed": 1.0, ## Faktor 0.5 .. 2
 	"gameSpeed": 1.0, ## einer von OptionDefs.GAME_SPEEDS

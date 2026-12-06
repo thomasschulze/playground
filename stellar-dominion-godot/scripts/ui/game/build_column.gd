@@ -99,7 +99,7 @@ static func click_option(option: BuildOption, button: int, issue: Callable, audi
 	if button == 2:
 		if option.is_queued():
 			issue.call({ "type": Protocol.Command.CANCEL, "item": item })
-			audio.say_voice("cancelled")
+			audio.say_voice(VoiceLines.CANCELLED)
 			return CLICK_CANCEL
 		return CLICK_NONE
 	if button != 0:

@@ -23,8 +23,6 @@ func size() -> Vector2i:
 
 ## Legt einen Sprite so auf, dass sein Anker auf (x, y) liegt (Quelle-über-Ziel wie `drawImage`).
 func blit(frame: AtlasFrame, x: float, y: float) -> void:
-	if frame == null:
-		return
 	var tex := frame.texture
 	var page := tex.atlas
 	var src: Image = _page_images.get(page.get_instance_id())

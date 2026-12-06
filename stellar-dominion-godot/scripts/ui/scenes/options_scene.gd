@@ -17,4 +17,4 @@ func _paint_background(canvas: CanvasItem) -> void:
 func _paint_foreground(canvas: CanvasItem) -> void:
 	ui.draw(canvas, services.painter)
 	if not services.storage_persistent:
-		services.font.draw(canvas, "Hinweis: Einstellungen werden nur für diese Sitzung gespeichert.", 320, 300, UiPainter.col("amberDim"), "center")
+		services.font.draw(canvas, "Hinweis: Einstellungen werden nur für diese Sitzung gespeichert.", 320, 300, UiPainter.color_named("amberDim"), HORIZONTAL_ALIGNMENT_CENTER)

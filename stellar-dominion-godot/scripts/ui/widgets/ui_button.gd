@@ -7,7 +7,7 @@ var label: String = ""
 var on_click: Callable
 ## Optional: `() -> bool`, ob der Knopf als eingerastet (aktiv) gezeichnet wird
 var active_when: Callable
-## Optional: Symbolmaler `(canvas: CanvasItem, cx: int, cy: int, state: String) -> void` statt Beschriftung
+## Optional: Symbolmaler `(canvas: CanvasItem, cx: int, cy: int, state: UiPainter.ButtonState) -> void` statt Beschriftung
 var icon_painter: Callable
 var text_scale: int = 1
 
@@ -29,19 +29,19 @@ func is_active() -> bool:
 
 func draw(canvas: CanvasItem, painter: UiPainter, state: Dictionary) -> void:
 	var s := visual_state(state)
-	painter.button(canvas, x, y, w, h, "" if icon_painter.is_valid() else label, s, null, text_scale)
+	painter.button(canvas, x, y, w, h, "" if icon_painter.is_valid() else label, s, UiPainter.STATE_TEXT_COLOR, text_scale)
 	if icon_painter.is_valid():
 		icon_painter.call(canvas, x + (w >> 1), y + (h >> 1), s)
 
 
-## `"disabled"`, `"pressed"`, `"active"`, `"hover"` oder `"normal"` (Reihenfolge wie im JS).
-func visual_state(state: Dictionary) -> String:
+## Darstellungszustand in der Reihenfolge des JS: gesperrt, gedrückt, eingerastet, überfahren/fokussiert, normal.
+func visual_state(state: Dictionary) -> UiPainter.ButtonState:
 	if not is_enabled():
-		return "disabled"
+		return UiPainter.ButtonState.DISABLED
 	if bool(state.get("pressed", false)):
-		return "pressed"
+		return UiPainter.ButtonState.PRESSED
 	if is_active():
-		return "active"
+		return UiPainter.ButtonState.ACTIVE
 	if bool(state.get("hover", false)) or bool(state.get("focus", false)):
-		return "hover"
-	return "normal"
+		return UiPainter.ButtonState.HOVER
+	return UiPainter.ButtonState.NORMAL

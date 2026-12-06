@@ -8,37 +8,56 @@ extends RefCounted
 ## Wird für jede angenommene Ansage gesendet (Untertitel). `priority`: 0 Geplauder, 1 Info, 2 wichtig, 3 kritisch.
 signal line_spoken(key: String, text: String, priority: int)
 
+## Ergebnis von `say`: warum (oder ob) eine Zeile ausgegeben wurde.
+enum SayResult {
+	## Die Zeile wird jetzt gesprochen.
+	SPOKEN,
+	## Eine Ansage läuft; die Zeile wartet (Untertitel sofort).
+	QUEUED,
+	## Dieselbe Zeile wurde zu kürzlich gesagt (kein Untertitel).
+	COOLDOWN,
+	## Die Stimme ist ausgeschaltet; nur der Untertitel erscheint.
+	DISABLED,
+	## Kein Ausgabeweg konnte sprechen; der Untertitel erscheint trotzdem.
+	NO_BACKEND,
+	## Der Schlüssel steht nicht in `LINES` (Programmierfehler, einmalige Warnung je Schlüssel).
+	UNKNOWN_KEY,
+	## Eine Ansage läuft und die Zeile hat zu geringe Priorität (Geplauder wird verworfen; kein Untertitel).
+	BUSY,
+}
+
 const DEFAULT_COOLDOWN := 4.0
 const PENDING_MAX_AGE := 4.0
 
 ## Texte 1:1 aus voice.js. `text` ist ein String oder eine Liste von Varianten, `cooldown` in Sekunden.
 const LINES := {
-	"construction_complete": { "text": "Bau abgeschlossen", "priority": 2 },
-	"unit_ready": { "text": "Einheit bereit", "priority": 1 },
-	"unit_lost": { "text": "Einheit verloren", "priority": 1, "cooldown": 6.0 },
-	"building_lost": { "text": "Gebäude verloren", "priority": 2, "cooldown": 5.0 },
-	"base_under_attack": { "text": "Basis wird angegriffen", "priority": 3, "cooldown": 15.0 },
-	"harvester_under_attack": { "text": "Erntefahrzeug wird angegriffen", "priority": 2, "cooldown": 15.0 },
-	"low_power": { "text": "Energie niedrig", "priority": 2, "cooldown": 20.0 },
-	"silos_needed": { "text": "Silos benötigt", "priority": 2, "cooldown": 20.0 },
-	"insufficient_funds": { "text": "Nicht genug Credits", "priority": 1, "cooldown": 5.0 },
-	"cannot_place": { "text": "Bau hier nicht möglich", "priority": 1, "cooldown": 2.0 },
-	"building": { "text": "Baue", "priority": 0, "cooldown": 1.5 },
-	"training": { "text": "Bilde aus", "priority": 0, "cooldown": 1.5 },
-	"on_hold": { "text": "Angehalten", "priority": 1, "cooldown": 1.5 },
-	"cancelled": { "text": "Abgebrochen", "priority": 1, "cooldown": 1.5 },
-	"mission_accomplished": { "text": "Mission erfüllt", "priority": 3, "cooldown": 10.0 },
-	"mission_failed": { "text": "Mission gescheitert", "priority": 3, "cooldown": 10.0 },
-	"reinforcements": { "text": "Verstärkung eingetroffen", "priority": 2, "cooldown": 8.0 },
-	"landing": { "text": "Landung eingeleitet", "priority": 2, "cooldown": 8.0 },
-	"enemy_structure_destroyed": { "text": "Feindliches Gebäude zerstört", "priority": 1, "cooldown": 8.0 },
-	"building_captured": { "text": "Gebäude erobert", "priority": 2, "cooldown": 4.0 },
-	"beast_sighted": { "text": "Warnung: Lebensform entdeckt", "priority": 3, "cooldown": 30.0 },
-	"select": { "text": ["Bereit", "Zu Befehl", "Kommandant?"], "priority": 0, "cooldown": 2.5 },
-	"ack": { "text": ["Bestätigt", "Wird erledigt", "Unterwegs"], "priority": 0, "cooldown": 2.5 },
+	VoiceLines.CONSTRUCTION_COMPLETE: { "text": "Bau abgeschlossen", "priority": 2 },
+	VoiceLines.UNIT_READY: { "text": "Einheit bereit", "priority": 1 },
+	VoiceLines.UNIT_LOST: { "text": "Einheit verloren", "priority": 1, "cooldown": 6.0 },
+	VoiceLines.BUILDING_LOST: { "text": "Gebäude verloren", "priority": 2, "cooldown": 5.0 },
+	VoiceLines.BASE_UNDER_ATTACK: { "text": "Basis wird angegriffen", "priority": 3, "cooldown": 15.0 },
+	VoiceLines.HARVESTER_UNDER_ATTACK: { "text": "Erntefahrzeug wird angegriffen", "priority": 2, "cooldown": 15.0 },
+	VoiceLines.LOW_POWER: { "text": "Energie niedrig", "priority": 2, "cooldown": 20.0 },
+	VoiceLines.SILOS_NEEDED: { "text": "Silos benötigt", "priority": 2, "cooldown": 20.0 },
+	VoiceLines.INSUFFICIENT_FUNDS: { "text": "Nicht genug Credits", "priority": 1, "cooldown": 5.0 },
+	VoiceLines.CANNOT_PLACE: { "text": "Bau hier nicht möglich", "priority": 1, "cooldown": 2.0 },
+	VoiceLines.BUILDING: { "text": "Baue", "priority": 0, "cooldown": 1.5 },
+	VoiceLines.TRAINING: { "text": "Bilde aus", "priority": 0, "cooldown": 1.5 },
+	VoiceLines.ON_HOLD: { "text": "Angehalten", "priority": 1, "cooldown": 1.5 },
+	VoiceLines.CANCELLED: { "text": "Abgebrochen", "priority": 1, "cooldown": 1.5 },
+	VoiceLines.MISSION_ACCOMPLISHED: { "text": "Mission erfüllt", "priority": 3, "cooldown": 10.0 },
+	VoiceLines.MISSION_FAILED: { "text": "Mission gescheitert", "priority": 3, "cooldown": 10.0 },
+	VoiceLines.REINFORCEMENTS: { "text": "Verstärkung eingetroffen", "priority": 2, "cooldown": 8.0 },
+	VoiceLines.LANDING: { "text": "Landung eingeleitet", "priority": 2, "cooldown": 8.0 },
+	VoiceLines.ENEMY_STRUCTURE_DESTROYED: { "text": "Feindliches Gebäude zerstört", "priority": 1, "cooldown": 8.0 },
+	VoiceLines.BUILDING_CAPTURED: { "text": "Gebäude erobert", "priority": 2, "cooldown": 4.0 },
+	VoiceLines.BEAST_SIGHTED: { "text": "Warnung: Lebensform entdeckt", "priority": 3, "cooldown": 30.0 },
+	VoiceLines.SELECT: { "text": ["Bereit", "Zu Befehl", "Kommandant?"], "priority": 0, "cooldown": 2.5 },
+	VoiceLines.ACK: { "text": ["Bestätigt", "Wird erledigt", "Unterwegs"], "priority": 0, "cooldown": 2.5 },
 }
 
 var _backends: Array[VoiceBackend]
+var _warned_keys: Dictionary = {}
 var _now: Callable
 var _volume: Callable
 var _on_speak_start: Callable
@@ -64,6 +83,11 @@ func _init(backends: Array[VoiceBackend], now: Callable, volume: Callable = Call
 	_rng.randomize()
 
 
+## Schlüssel, die angefragt wurden, aber nicht in `LINES` stehen (je einmal; für Tests und Diagnose).
+func unknown_keys() -> Array:
+	return _warned_keys.keys()
+
+
 static func keys() -> PackedStringArray:
 	return PackedStringArray(LINES.keys())
 
@@ -86,21 +110,29 @@ func set_enabled(value: bool) -> void:
 		_interrupt()
 
 
-## Sagt eine Zeile an. Gibt zurück, ob sie gesprochen oder eingereiht wurde (false u. a. bei Cooldown, ausgeschalteter Stimme
-## oder fehlendem Backend; der Untertitel-Signalweg `line_spoken` feuert trotzdem für jede angenommene Zeile).
-func say(key: String) -> bool:
+## Wurde die Zeile angenommen und wird (jetzt oder gleich) gesprochen?
+static func is_accepted(result: SayResult) -> bool:
+	return result == SayResult.SPOKEN or result == SayResult.QUEUED
+
+
+## Sagt eine Zeile (`VoiceLines.*`) an; das Ergebnis nennt den Grund. Der Untertitel-Weg `line_spoken` feuert für jede angenommene
+## Zeile, auch bei `DISABLED` und `NO_BACKEND`.
+func say(key: String) -> SayResult:
 	if not LINES.has(key):
-		return false
+		if not _warned_keys.has(key):
+			_warned_keys[key] = true
+			push_warning("VoiceAnnouncer: unbekannte Ansage '%s'" % key)
+		return SayResult.UNKNOWN_KEY
 	var line: Dictionary = LINES[key]
 	var t: float = float(_now.call())
 	var cooldown: float = float(line.get("cooldown", DEFAULT_COOLDOWN))
 	if t - float(_last_said.get(key, -INF)) < cooldown:
-		return false
+		return SayResult.COOLDOWN
 	var priority: int = int(line["priority"])
 	if not _enabled:
 		_last_said[key] = t
 		line_spoken.emit(key, _pick_text(line), priority)
-		return false
+		return SayResult.DISABLED
 
 	if not _current.is_empty():
 		if priority > int(_current["priority"]):
@@ -115,10 +147,10 @@ func say(key: String) -> bool:
 				_pending = { "key": key, "text": text, "at": t }
 			_last_said[key] = t
 			line_spoken.emit(key, text, priority)
-			return true
+			return SayResult.QUEUED
 		else:
-			return false
-	return _speak(key, _pick_text(line), t, false)
+			return SayResult.BUSY
+	return SayResult.SPOKEN if _speak(key, _pick_text(line), t, false) else SayResult.NO_BACKEND
 
 
 ## Einmal pro Frame aufrufen: beendet hängende Ansagen (Sicherheitsfrist), startet wartende.

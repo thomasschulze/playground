@@ -2,12 +2,34 @@ class_name PixelFont
 extends RefCounted
 ## Proportionaler Pixel-Font (Port von gfx/font.js) auf dem gebackenen Glyphen-Atlas `assets/fonts/pixel_font.*`.
 ## Zeichnet auf ein beliebiges `CanvasItem`; Farbe über Modulate, ganzzahlige Skalierung.
+## Ausrichtung mit Godots `HorizontalAlignment` (links/Mitte/rechts; `FILL` verhält sich wie links).
 
+## Schattenfarbe „kein Schatten“ (voll transparent). Ein Schatten mit Alpha 0 wird ebenfalls nicht gezeichnet.
+const NO_SHADOW := Color.TRANSPARENT
 const ALIASES := { "–": "-", "—": "-", "„": "\"", "“": "\"", "”": "\"", "‚": "'", "‘": "'", "’": "'", "×": "x", " ": " " }
 
-var line_height := 10
-var cell_h := 7
-var space_advance := 3
+## Zeilenabstand in Pixeln (nur lesbar, kommt aus der gebackenen Font-Beschreibung).
+var line_height: int:
+	get:
+		return _line_height
+	set(_value):
+		push_error("PixelFont.line_height ist schreibgeschützt")
+## Höhe einer Glyphenzelle in Pixeln (nur lesbar).
+var cell_h: int:
+	get:
+		return _cell_h
+	set(_value):
+		push_error("PixelFont.cell_h ist schreibgeschützt")
+## Breite eines Leerzeichens in Pixeln (nur lesbar).
+var space_advance: int:
+	get:
+		return _space_advance
+	set(_value):
+		push_error("PixelFont.space_advance ist schreibgeschützt")
+
+var _line_height := 10
+var _cell_h := 7
+var _space_advance := 3
 var _glyphs: Dictionary = {}
 var _atlas: Texture2D
 var _atlas_image: Image
@@ -16,9 +38,9 @@ var _atlas_image: Image
 func _init() -> void:
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/fonts/pixel_font.json"))
 	_glyphs = meta["glyphs"]
-	line_height = int(meta["lineHeight"])
-	cell_h = int(meta["cellH"])
-	space_advance = int(meta["spaceAdvance"])
+	_line_height = int(meta["lineHeight"])
+	_cell_h = int(meta["cellH"])
+	_space_advance = int(meta["spaceAdvance"])
 	_atlas = load("res://assets/fonts/pixel_font.png") as Texture2D
 
 
@@ -45,10 +67,10 @@ func measure(text: String, scale: int = 1) -> int:
 	return maxi(0, w - 1) * scale
 
 
-## Zeichnet Text (mehrere Zeilen mit `\n`). `align`: "left" | "center" | "right". `shadow`: Schattenfarbe oder `null`.
+## Zeichnet Text (mehrere Zeilen mit `\n`). `align`: Ausrichtung an `x`. `shadow`: Schattenfarbe, `NO_SHADOW` = keiner.
 ## Gibt die Breite der breitesten Zeile zurück.
 func draw(canvas: CanvasItem, text: String, x: float, y: float, color: Color = Color("#f2f4f0"),
-		align: String = "left", shadow: Variant = null, scale: int = 1) -> int:
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, shadow: Color = NO_SHADOW, scale: int = 1) -> int:
 	var max_w := 0
 	var lines := text.split("\n")
 	for i in lines.size():
@@ -57,12 +79,12 @@ func draw(canvas: CanvasItem, text: String, x: float, y: float, color: Color = C
 		var w := measure(line, scale)
 		max_w = maxi(max_w, w)
 		var lx := x
-		if align == "center":
+		if align == HORIZONTAL_ALIGNMENT_CENTER:
 			lx = x - floorf(float(w) / 2.0)
-		elif align == "right":
+		elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 			lx = x - float(w)
-		if shadow != null:
-			_draw_line(canvas, line, lx + scale, ly + scale, shadow as Color, scale)
+		if shadow.a > 0.0:
+			_draw_line(canvas, line, lx + scale, ly + scale, shadow, scale)
 		_draw_line(canvas, line, lx, ly, color, scale)
 	return max_w
 
@@ -119,7 +141,7 @@ func wrap_text(text: String, max_width: int, scale: int = 1) -> PackedStringArra
 
 ## Umgebrochener Text; gibt die Zeilenzahl zurück.
 func draw_wrapped(canvas: CanvasItem, text: String, x: float, y: float, max_width: int, color: Color = Color("#f2f4f0"),
-		align: String = "left", shadow: Variant = null, scale: int = 1) -> int:
+		align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, shadow: Color = NO_SHADOW, scale: int = 1) -> int:
 	var lines := wrap_text(text, max_width, scale)
 	draw(canvas, "\n".join(lines), x, y, color, align, shadow, scale)
 	return lines.size()

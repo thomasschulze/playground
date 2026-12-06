@@ -5,6 +5,8 @@ extends RefCounted
 ## Zufall: eigener LCG (nur Optik, nie die Sim).
 
 const MAX_PARTICLES := 1600
+## „Keine eigene Farbe“ für `sparks`.
+const NO_COLOR := Color.TRANSPARENT
 
 
 class Particle extends RefCounted:
@@ -100,7 +102,7 @@ func explosion(x: float, y: float, size: int = 2) -> void:
 		ring(x, y, size * 7.0, Color("#ffd890"))
 
 
-func smoke(x: float, y: float, r: float = 3.0, life: float = 1.6, tone: String = "smoke", rise: float = 9.0) -> void:
+func smoke(x: float, y: float, r: float = 3.0, life: float = 1.6, tone: SpriteBank.SmokeTone = SpriteBank.SmokeTone.SMOKE, rise: float = 9.0) -> void:
 	var rr := clampi(GfxMath.js_round(r), 2, 9)
 	var p := _new(&"smoke", x, y, 0.0, life * (0.8 + _rand() * 0.4))
 	p.moving = true
@@ -120,7 +122,8 @@ func fire(x: float, y: float, z: float = 0.0) -> void:
 	_add(p)
 
 
-func sparks(x: float, y: float, n: int = 6, color: Variant = null) -> void:
+## `color` mit Alpha 0 (`NO_COLOR`) = Standardfarbe aus der Feuerrampe.
+func sparks(x: float, y: float, n: int = 6, color: Color = NO_COLOR) -> void:
 	for i in n:
 		var a := _rand() * TAU
 		var sp := 20.0 + _rand() * 50.0
@@ -129,8 +132,8 @@ func sparks(x: float, y: float, n: int = 6, color: Variant = null) -> void:
 		p.vx = cos(a) * sp
 		p.vy = sin(a) * sp * 0.7
 		p.vz = 20.0 + _rand() * 40.0
-		if color != null:
-			p.color = Color(String(color)) if color is String else color as Color
+		if color.a > 0.0:
+			p.color = color
 			p.has_color = true
 		_add(p)
 
@@ -148,22 +151,23 @@ func debris(x: float, y: float, n: int = 4) -> void:
 		_add(p)
 
 
-func dust(x: float, y: float, tone: String = "dust", r: int = 3) -> void:
+## Staubwolke in der Biomfarbe mit Radius `r` (Sprite-Radius 1..10).
+func dust(x: float, y: float, r: int = 3) -> void:
 	var p := _new(&"smoke", x + (_rand() - 0.5) * 6.0, y + (_rand() - 0.5) * 4.0, 0.0, 0.7 + _rand() * 0.5)
 	p.moving = true
 	p.vx = (_rand() - 0.5) * 8.0
 	p.vy = (_rand() - 0.5) * 4.0
 	p.vz = 3.0
-	p.sprite = sprites.smoke(r, tone)
-	p.sprite2 = sprites.smoke(r + 1, tone)
+	p.sprite = sprites.smoke(r, SpriteBank.SmokeTone.DUST)
+	p.sprite2 = sprites.smoke(r + 1, SpriteBank.SmokeTone.DUST)
 	_add(p)
 
 
-func tracer(x0: float, y0: float, x1: float, y1: float, color: String = "#ffe890") -> void:
+func tracer(x0: float, y0: float, x1: float, y1: float, color: Color = Color("#ffe890")) -> void:
 	var p := _new(&"tracer", x0, y0, 0.0, 0.07)
 	p.x1 = x1
 	p.y1 = y1
-	p.color = Color(color)
+	p.color = color
 	_add(p)
 	var s := _new(&"spark", x1, y1, 1.0, 0.15)
 	s.moving = true
@@ -174,7 +178,7 @@ func tracer(x0: float, y0: float, x1: float, y1: float, color: String = "#ffe890
 	s.has_color = true
 	_add(s)
 	if _rand() < 0.5:
-		dust(x1, y1, "dust", 2)
+		dust(x1, y1, 2)
 
 
 func muzzle(x: float, y: float, angle: float, size: int = 1) -> void:
@@ -193,7 +197,7 @@ func ring(x: float, y: float, radius: float, color: Color) -> void:
 
 func plasma_burst(x: float, y: float) -> void:
 	ring(x, y, 14.0, Color("#ff6ec4"))
-	sparks(x, y, 10, "#ffc4ea")
+	sparks(x, y, 10, Color("#ffc4ea"))
 	var p := _new(&"boom", x, y, 0.0, 0.3)
 	p.frames = sprites.explosion(1)
 	_add(p)
@@ -309,7 +313,7 @@ func draw(canvas: CanvasItem, view: Rect2, viewer_player: int = 0) -> void:
 			&"text":
 				if p.owner >= 0 and p.owner != viewer_player:
 					continue
-				font.draw(canvas, p.text, sx, sy, p.color, "center", Color.BLACK)
+				font.draw(canvas, p.text, sx, sy, p.color, HORIZONTAL_ALIGNMENT_CENTER, Color.BLACK)
 			_:
 				pass
 

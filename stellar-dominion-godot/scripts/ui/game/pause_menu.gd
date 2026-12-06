@@ -142,18 +142,18 @@ func draw(canvas: CanvasItem) -> void:
 			HelpContent.draw(canvas, _painter, Frames.draw_window(canvas, _painter, 60, 30, 520, 296, "STEUERUNG"))
 		PAGE_CONFIRM:
 			var r := Frames.draw_window(canvas, _painter, 200, 140, 240, 84, "NEU STARTEN" if confirm_action == &"restart" else "AUFGEBEN")
-			_painter.font.draw(canvas, "Sind Sie sicher, Kommandant?", 320, r.position.y + 4, UiPainter.col("text"), "center")
+			_painter.font.draw(canvas, "Sind Sie sicher, Kommandant?", 320, r.position.y + 4, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
 	current_widgets().draw(canvas, _painter)
 
 
 func _draw_objectives(canvas: CanvasItem, r: Rect2i) -> void:
 	var mission: MissionState = _mission.call()
-	_painter.font.draw(canvas, mission.title.to_upper(), r.position.x, r.position.y, UiPainter.col("amber"))
+	_painter.font.draw(canvas, mission.title.to_upper(), r.position.x, r.position.y, UiPainter.color_named("amber"))
 	var y := r.position.y + 18
 	for o in mission.objectives:
 		var done := bool(o["done"])
-		canvas.draw_rect(Rect2(r.position.x, y + 1, 6, 6), UiPainter.col("green") if done else UiPainter.col("amberDim"))
+		canvas.draw_rect(Rect2(r.position.x, y + 1, 6, 6), UiPainter.color_named("green") if done else UiPainter.color_named("amberDim"))
 		if done:
 			canvas.draw_rect(Rect2(r.position.x + 1, y + 3, 4, 2), Frames.SHADOW)
 		y += 11 * _painter.font.draw_wrapped(canvas, String(o["text"]), r.position.x + 12, y, r.size.x - 12,
-				UiPainter.col("green") if done else UiPainter.col("text")) + 4
+				UiPainter.color_named("green") if done else UiPainter.color_named("text")) + 4

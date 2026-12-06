@@ -38,10 +38,10 @@ func activate() -> void:
 
 
 func draw(canvas: CanvasItem, painter: UiPainter, state: Dictionary) -> void:
-	painter.panel(canvas, x, y, w, h, "screen")
+	painter.panel(canvas, x, y, w, h, UiPainter.PanelStyle.SCREEN)
 	var focus := bool(state.get("focus", false))
 	var text := value if value != "" else ("" if focus else placeholder)
-	painter.font.draw(canvas, text, x + 6, y + 4, UiPainter.col("cyan") if value != "" else UiPainter.col("cyanDim"))
+	painter.font.draw(canvas, text, x + 6, y + 4, UiPainter.color_named("cyan") if value != "" else UiPainter.color_named("cyanDim"))
 	if focus and int(floorf(float(state.get("time", 0.0)) * 2.0)) % 2 == 0:
 		var cx := x + 6 + painter.font.measure(value) + 2
-		canvas.draw_rect(Rect2(cx, y + 3, 4, 9), UiPainter.col("cyan"))
+		canvas.draw_rect(Rect2(cx, y + 3, 4, 9), UiPainter.color_named("cyan"))

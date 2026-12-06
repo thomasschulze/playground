@@ -1,108 +1,113 @@
 class_name UiPainter
 extends RefCounted
-## Sci-Fi-Militär-UI-Primitive (Port von gfx/ui.js): Platten, Bildschirme, Knöpfe, LED-Balken. Zustandslos – zeichnet sofort auf
-## ein `CanvasItem`. Cursor sind gebacken (`assets/sprites/cursors`) und werden über `UiCursors` gezeichnet.
+## Sci-Fi-Militär-UI-Primitive (Port von gfx/ui.js): Platten, Bildschirme, Knöpfe, LED-Balken, dazu die Spielfeld-Zeichen
+## (Auswahlklammern, Lebensbalken). Zeichnet sofort auf ein `CanvasItem` und hat keinen Zeichenzustand; gehalten wird nur der
+## Pixel-Font und ein unveränderlicher, einmalig aufgebauter Cache der UI-Palette (`_palette_cache`).
+## Cursor sind gebacken (`assets/sprites/cursors`) und werden über `UiCursors` gezeichnet.
 
-static var _c: Dictionary = {}
+## Plattenart von `panel`.
+enum PanelStyle { PLATE, INSET, SCREEN, HEADER, DARK }
+## Zustand eines Knopfes für `button`.
+enum ButtonState { NORMAL, HOVER, PRESSED, DISABLED, ACTIVE }
+
+## Als `text_color` von `button`: „Textfarbe aus dem Zustand ableiten“.
+const STATE_TEXT_COLOR := Color.TRANSPARENT
+
+static var _palette_cache: Dictionary = {}
 
 var font: PixelFont
 
 
 func _init(pixel_font: PixelFont) -> void:
 	font = pixel_font
-	if _c.is_empty():
-		for k: String in GfxPalette.UI:
-			_c[k] = Color(String(GfxPalette.UI[k]))
 
 
-## Farbe aus der UI-Palette (`"amber"`, `"cyan"`, …).
-static func col(name: String) -> Color:
-	if _c.is_empty():
+## Farbe aus der UI-Palette (`"amber"`, `"cyan"`, …; Schlüssel siehe `GfxPalette.UI`).
+static func color_named(color_name: String) -> Color:
+	if _palette_cache.is_empty():
 		for k: String in GfxPalette.UI:
-			_c[k] = Color(String(GfxPalette.UI[k]))
-	return _c[name]
+			_palette_cache[k] = Color(String(GfxPalette.UI[k]))
+	return _palette_cache[color_name]
 
 
 static func _r(canvas: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
 	canvas.draw_rect(Rect2(x, y, w, h), color)
 
 
-## style: "plate" | "inset" | "screen" | "header" | "dark"
-func panel(canvas: CanvasItem, px: float, py: float, pw: float, ph: float, style: String = "plate") -> void:
+func panel(canvas: CanvasItem, px: float, py: float, pw: float, ph: float, style: PanelStyle = PanelStyle.PLATE) -> void:
 	var x := roundf(px)
 	var y := roundf(py)
 	var w := roundf(pw)
 	var h := roundf(ph)
-	if style == "screen" or style == "inset":
-		_r(canvas, x, y, w, h, col("edgeDark"))
-		_r(canvas, x + 1, y + 1, w - 2, h - 2, col("screen") if style == "screen" else col("plateDark"))
-		if style == "screen":
+	if style == PanelStyle.SCREEN or style == PanelStyle.INSET:
+		_r(canvas, x, y, w, h, color_named("edgeDark"))
+		_r(canvas, x + 1, y + 1, w - 2, h - 2, color_named("screen") if style == PanelStyle.SCREEN else color_named("plateDark"))
+		if style == PanelStyle.SCREEN:
 			var yy := y + 2
 			while yy < y + h - 1:
-				_r(canvas, x + 1, yy, w - 2, 1, col("screenLine"))
+				_r(canvas, x + 1, yy, w - 2, 1, color_named("screenLine"))
 				yy += 2
-		_r(canvas, x + 1, y + h - 1, w - 1, 1, col("plateLight"))
-		_r(canvas, x + w - 1, y + 1, 1, h - 1, col("plateLight"))
+		_r(canvas, x + 1, y + h - 1, w - 1, 1, color_named("plateLight"))
+		_r(canvas, x + w - 1, y + 1, 1, h - 1, color_named("plateLight"))
 		return
-	var fill := col("plateMid") if style == "header" else (col("plateDark") if style == "dark" else col("plate"))
-	_r(canvas, x, y, w, h, col("edgeDark"))
+	var fill := color_named("plateMid") if style == PanelStyle.HEADER else (color_named("plateDark") if style == PanelStyle.DARK else color_named("plate"))
+	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, fill)
 	var brushed := Color(1, 1, 1, 0.025)
 	var by := y + 3
 	while by < y + h - 2:
 		_r(canvas, x + 2, by, w - 4, 1, brushed)
 		by += 3
-	_r(canvas, x + 1, y + 1, w - 2, 1, col("edgeLight"))
-	_r(canvas, x + 1, y + 1, 1, h - 2, col("edgeLight"))
+	_r(canvas, x + 1, y + 1, w - 2, 1, color_named("edgeLight"))
+	_r(canvas, x + 1, y + 1, 1, h - 2, color_named("edgeLight"))
 	var shade := Color("#12161c")
 	_r(canvas, x + 1, y + h - 2, w - 2, 1, shade)
 	_r(canvas, x + w - 2, y + 1, 1, h - 2, shade)
 	if w >= 16 and h >= 12:
 		for p: Vector2 in [Vector2(x + 3, y + 3), Vector2(x + w - 5, y + 3), Vector2(x + 3, y + h - 5), Vector2(x + w - 5, y + h - 5)]:
-			_r(canvas, p.x, p.y, 2, 2, col("edgeDark"))
-			_r(canvas, p.x, p.y, 1, 1, col("edgeLight"))
+			_r(canvas, p.x, p.y, 2, 2, color_named("edgeDark"))
+			_r(canvas, p.x, p.y, 1, 1, color_named("edgeLight"))
 
 
-## state: "normal" | "hover" | "pressed" | "disabled" | "active"; `color` überschreibt die Textfarbe, `scale` die Schriftgröße.
-func button(canvas: CanvasItem, bx: float, by: float, w: float, h: float, label: String, state: String = "normal",
-		color: Variant = null, scale: int = 1) -> void:
+## `text_color` überschreibt die Textfarbe (`STATE_TEXT_COLOR` = nach Zustand), `scale` die Schriftgröße.
+func button(canvas: CanvasItem, bx: float, by: float, w: float, h: float, label: String, state: ButtonState = ButtonState.NORMAL,
+		text_color: Color = STATE_TEXT_COLOR, scale: int = 1) -> void:
 	var x := roundf(bx)
 	var y := roundf(by)
-	var pressed := state == "pressed" or state == "active"
-	_r(canvas, x, y, w, h, col("edgeDark"))
-	var fill := col("plateMid")
+	var pressed := state == ButtonState.PRESSED or state == ButtonState.ACTIVE
+	_r(canvas, x, y, w, h, color_named("edgeDark"))
+	var fill := color_named("plateMid")
 	match state:
-		"hover": fill = col("plateLight")
-		"active": fill = Color("#3a3020")
-		"disabled": fill = col("plateDark")
+		ButtonState.HOVER: fill = color_named("plateLight")
+		ButtonState.ACTIVE: fill = Color("#3a3020")
+		ButtonState.DISABLED: fill = color_named("plateDark")
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, fill)
-	var hi := Color("#0e1116") if pressed else col("edgeLight")
-	var lo := col("edgeLight") if pressed else Color("#12161c")
+	var hi := Color("#0e1116") if pressed else color_named("edgeLight")
+	var lo := color_named("edgeLight") if pressed else Color("#12161c")
 	_r(canvas, x + 1, y + 1, w - 2, 1, hi)
 	_r(canvas, x + 1, y + 1, 1, h - 2, hi)
 	_r(canvas, x + 1, y + h - 2, w - 2, 1, lo)
 	_r(canvas, x + w - 2, y + 1, 1, h - 2, lo)
-	if state == "active":
-		_r(canvas, x + 2, y + h - 3, w - 4, 1, col("amber"))
+	if state == ButtonState.ACTIVE:
+		_r(canvas, x + 2, y + h - 3, w - 4, 1, color_named("amber"))
 	if label != "":
-		var text_color: Color
-		if color != null:
-			text_color = color as Color
-		elif state == "disabled":
-			text_color = col("grey")
-		elif state == "hover" or state == "active":
-			text_color = col("white")
-		else:
-			text_color = col("amber")
+		var label_color := text_color
+		if label_color.a <= 0.0:
+			if state == ButtonState.DISABLED:
+				label_color = color_named("grey")
+			elif state == ButtonState.HOVER or state == ButtonState.ACTIVE:
+				label_color = color_named("white")
+			else:
+				label_color = color_named("amber")
 		var off := 1.0 if pressed else 0.0
 		var ty := y + floorf((h - 7.0) / 2.0) + off
-		font.draw(canvas, label, x + floorf(w / 2.0) + off, ty, text_color, "center", Color("#05070a"), scale)
+		font.draw(canvas, label, x + floorf(w / 2.0) + off, ty, label_color, HORIZONTAL_ALIGNMENT_CENTER, Color("#05070a"), scale)
 
 
 ## Segmentierter LED-Balken, `ratio` 0..1. `segment` = 0 schaltet die Segmentierung ab.
 func bar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: float, color: Color = Color("#6ee26a"),
 		segment: int = 3) -> void:
-	_r(canvas, x, y, w, h, col("edgeDark"))
+	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, Color("#0b0f12"))
 	var inner := w - 2.0
 	var fill := GfxMath.js_round(inner * clampf(ratio, 0.0, 1.0))
@@ -118,7 +123,7 @@ func bar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: floa
 ## Senkrechter LED-Balken (z. B. Energieanzeige); `marker` (0..1) zeichnet eine weiße Marke, `-1` = keine.
 func vbar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: float, color: Color = Color("#6ee26a"),
 		marker: float = -1.0) -> void:
-	_r(canvas, x, y, w, h, col("edgeDark"))
+	_r(canvas, x, y, w, h, color_named("edgeDark"))
 	_r(canvas, x + 1, y + 1, w - 2, h - 2, Color("#0b0f12"))
 	var inner := h - 2.0
 	var fill := GfxMath.js_round(inner * clampf(ratio, 0.0, 1.0))
@@ -129,11 +134,47 @@ func vbar(canvas: CanvasItem, x: float, y: float, w: float, h: float, ratio: flo
 		i += 3
 	if marker >= 0.0:
 		var my := y + 1 + inner - GfxMath.js_round(inner * clampf(marker, 0.0, 1.0))
-		_r(canvas, x - 1, my, w + 2, 1, col("white"))
+		_r(canvas, x - 1, my, w + 2, 1, color_named("white"))
 
 
 ## Kleine bernsteinfarbene Überschrift mit Trennlinie (Panel-Kopf).
 func caption(canvas: CanvasItem, x: float, y: float, w: float, text: String) -> void:
-	font.draw(canvas, text, x, y, col("amber"), "left", Color("#05070a"))
+	font.draw(canvas, text, x, y, color_named("amber"), HORIZONTAL_ALIGNMENT_LEFT, Color("#05070a"))
 	var tw := font.measure(text) + 3
-	_r(canvas, x + tw, y + 4, maxf(0.0, w - tw), 1, col("amberDark"))
+	_r(canvas, x + tw, y + 4, maxf(0.0, w - tw), 1, color_named("amberDark"))
+
+
+# ------------------------------------------------------------ Spielfeld-Zeichen
+
+## Auswahlklammern um das Rechteck (x, y, w, h) mit zwei Pixeln Schatten.
+static func draw_brackets(canvas: CanvasItem, x: float, y: float, w: float, h: float, color: Color) -> void:
+	var l := minf(5.0, floorf(minf(w, h) / 3.0))
+	var shadow := Color("#0a0b10")
+	var seg := func(sx: float, sy: float, dx: float, dy: float) -> void:
+		var rw := dx if dx != 0.0 else 1.0
+		var rh := dy if dy != 0.0 else 1.0
+		canvas.draw_rect(Rect2(sx + 1, sy + 1, rw, rh), shadow)
+		canvas.draw_rect(Rect2(sx, sy, rw, rh), color)
+	seg.call(x, y, l, 0.0)
+	seg.call(x, y, 0.0, l)
+	seg.call(x + w - l, y, l, 0.0)
+	seg.call(x + w - 1.0, y, 0.0, l)
+	seg.call(x, y + h - 1.0, l, 0.0)
+	seg.call(x, y + h - l, 0.0, l)
+	seg.call(x + w - l, y + h - 1.0, l, 0.0)
+	seg.call(x + w - 1.0, y + h - l, 0.0, l)
+
+
+## Lebensbalken über Einheiten und Gebäuden (grün > 60 %, gelb > 30 %, sonst rot), `ratio` 0..1.
+static func draw_health_bar(canvas: CanvasItem, x: float, y: float, w: float, ratio: float) -> void:
+	var r := clampf(ratio, 0.0, 1.0)
+	canvas.draw_rect(Rect2(x - 1, y - 1, w + 2, 4), Color("#0a0b10"))
+	canvas.draw_rect(Rect2(x, y, w, 2), Color("#2a1414"))
+	var col := color_named("green") if r > 0.6 else (color_named("yellow") if r > 0.3 else color_named("red"))
+	var fill := maxf(1.0, roundf(w * r))
+	canvas.draw_rect(Rect2(x, y, fill, 2), col)
+	canvas.draw_rect(Rect2(x, y, fill, 1), Color(1, 1, 1, 0.35))
+	var i := 3
+	while i < w:
+		canvas.draw_rect(Rect2(x + i, y, 1, 2), Color("#0a0b10"))
+		i += 4

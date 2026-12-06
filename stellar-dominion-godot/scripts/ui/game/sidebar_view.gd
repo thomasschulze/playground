@@ -12,22 +12,22 @@ func _init(painter: UiPainter, icons: SpriteAtlas, cursors: UiCursors, sidebar: 
 	_painter = painter
 	_cursors = cursors
 	_column_view = BuildColumnView.new(painter, icons)
-	sidebar.repair_button.icon_painter = _cursor_icon(&"repair")
-	sidebar.sell_button.icon_painter = _cursor_icon(&"sell")
+	sidebar.repair_button.icon_painter = _cursor_icon(UiCursors.Kind.REPAIR)
+	sidebar.sell_button.icon_painter = _cursor_icon(UiCursors.Kind.SELL)
 	for pair in sidebar.scroll_buttons:
 		(pair[0] as UiButton).icon_painter = _arrow_icon(-1)
 		(pair[1] as UiButton).icon_painter = _arrow_icon(1)
 
 
 func _cursor_icon(kind: StringName) -> Callable:
-	return func(canvas: CanvasItem, cx: int, cy: int, _state: String) -> void:
-		_cursors.draw(canvas, String(kind), Vector2(cx - 1, cy - 1), 0.0)
+	return func(canvas: CanvasItem, cx: int, cy: int, _state: UiPainter.ButtonState) -> void:
+		_cursors.draw(canvas, kind, Vector2(cx - 1, cy - 1), 0.0)
 
 
 ## Kleiner Pfeil (Chevron) im Knopf; `dir` -1 = hoch, 1 = runter.
 func _arrow_icon(dir: int) -> Callable:
-	return func(canvas: CanvasItem, cx: int, cy: int, state: String) -> void:
-		var color := UiPainter.col("grey") if state == "disabled" else UiPainter.col("amber")
+	return func(canvas: CanvasItem, cx: int, cy: int, state: UiPainter.ButtonState) -> void:
+		var color := UiPainter.color_named("grey") if state == UiPainter.ButtonState.DISABLED else UiPainter.color_named("amber")
 		for i in 4:
 			var y := cy - 2 + i if dir < 0 else cy + 1 - i
 			canvas.draw_rect(Rect2(cx - i, y, i * 2 + 1, 1), color)
@@ -36,18 +36,18 @@ func _arrow_icon(dir: int) -> Callable:
 func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	var p := sb.world.players[sb.player]
 	var font := _painter.font
-	_painter.panel(canvas, Layout.SIDEBAR_X, 0, Layout.SIDEBAR_W, Const.SCREEN_H, "plate")
+	_painter.panel(canvas, Layout.SIDEBAR_X, 0, Layout.SIDEBAR_W, Const.SCREEN_H, UiPainter.PanelStyle.PLATE)
 	# Credits
 	var hd := Layout.HEADER
-	_painter.panel(canvas, hd.position.x + 3, hd.position.y + 2, hd.size.x - 6, hd.size.y - 3, "screen")
-	font.draw(canvas, "CR", hd.position.x + 8, hd.position.y + 6, UiPainter.col("amberDim"))
+	_painter.panel(canvas, hd.position.x + 3, hd.position.y + 2, hd.size.x - 6, hd.size.y - 3, UiPainter.PanelStyle.SCREEN)
+	font.draw(canvas, "CR", hd.position.x + 8, hd.position.y + 6, UiPainter.color_named("amberDim"))
 	var full := p.storage > 0.0 and p.credits >= p.storage - 1.0
 	var blink_red := full and int(floorf(sb.time * 2.0)) % 2 == 1
 	font.draw(canvas, Frames.format_number(sb.shown_credits), hd.position.x + hd.size.x - 8, hd.position.y + 6,
-			UiPainter.col("red") if blink_red else UiPainter.col("amber"), "right")
+			UiPainter.color_named("red") if blink_red else UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT)
 	# Radar
 	var r := Layout.RADAR
-	_painter.panel(canvas, r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4, "inset")
+	_painter.panel(canvas, r.position.x - 2, r.position.y - 2, r.size.x + 4, r.size.y + 4, UiPainter.PanelStyle.INSET)
 	var radar_on := sb.radar_on()
 	sb.minimap.draw(canvas, Rect2(r), sb.player, Rect2(sb.camera.view_pixels()), radar_on)
 	if radar_on:
@@ -55,16 +55,16 @@ func draw(canvas: CanvasItem, sb: Sidebar) -> void:
 	else:
 		canvas.draw_rect(Rect2(r.position.x + 18, r.position.y + r.size.y / 2.0 - 8, r.size.x - 36, 15), Color(4.0 / 255.0, 6.0 / 255.0, 10.0 / 255.0, 0.6))
 		font.draw(canvas, "RADAR OFFLINE", r.position.x + r.size.x / 2.0, r.position.y + r.size.y / 2.0 - 4,
-				UiPainter.col("red") if int(floorf(sb.time * 1.5)) % 2 == 1 else UiPainter.col("redDim"), "center")
+				UiPainter.color_named("red") if int(floorf(sb.time * 1.5)) % 2 == 1 else UiPainter.color_named("redDim"), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_power(canvas, p, sb.time)
 	for col in sb.columns:
 		_column_view.draw(canvas, col, p.color, sb.time, sb.hover_option)
 	sb.widgets.draw(canvas, _painter)
 	# Fußzeile
-	_painter.panel(canvas, Layout.SIDEBAR_X + 3, Layout.FOOTER_Y, Layout.SIDEBAR_W - 6, Layout.FOOTER_H - 3, "inset")
+	_painter.panel(canvas, Layout.SIDEBAR_X + 3, Layout.FOOTER_Y, Layout.SIDEBAR_W - 6, Layout.FOOTER_H - 3, UiPainter.PanelStyle.INSET)
 	var deficit := p.power_used > p.power_produced
 	font.draw(canvas, "ENERGIE %d/%d" % [int(p.power_used), int(p.power_produced)], Layout.SIDEBAR_X + 8, Layout.FOOTER_Y + 5,
-			UiPainter.col("red") if deficit else UiPainter.col("green"))
+			UiPainter.color_named("red") if deficit else UiPainter.color_named("green"))
 
 
 func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
@@ -73,11 +73,11 @@ func _draw_power(canvas: CanvasItem, p: PlayerState, time: float) -> void:
 	var deficit := p.power_used > p.power_produced
 	var color: Color
 	if deficit:
-		color = UiPainter.col("red") if int(floorf(time * 3.0)) % 2 == 1 else UiPainter.col("redDim")
+		color = UiPainter.color_named("red") if int(floorf(time * 3.0)) % 2 == 1 else UiPainter.color_named("redDim")
 	elif p.power_used > p.power_produced * 0.85:
-		color = UiPainter.col("yellow")
+		color = UiPainter.color_named("yellow")
 	else:
-		color = UiPainter.col("green")
+		color = UiPainter.color_named("green")
 	_painter.vbar(canvas, pw.position.x, pw.position.y, pw.size.x, pw.size.y, p.power_produced / scale, color, p.power_used / scale)
 
 
@@ -110,11 +110,11 @@ func draw_tooltip(canvas: CanvasItem, sb: Sidebar) -> void:
 	var h := 8 + 11 + lines_total * 10 + 4
 	var x := Layout.SIDEBAR_X - w - 4
 	var ty := maxi(4, mini(Const.SCREEN_H - h - 4, int(tip["y"])))
-	_painter.panel(canvas, x, ty, w, h, "dark")
+	_painter.panel(canvas, x, ty, w, h, UiPainter.PanelStyle.DARK)
 	var yy := ty + 5
-	font.draw(canvas, String(tip["title"]), x + 6, yy, UiPainter.col("amber"))
+	font.draw(canvas, String(tip["title"]), x + 6, yy, UiPainter.color_named("amber"))
 	yy += 11
 	for e in wrapped:
 		for line in e["lines"]:
-			font.draw(canvas, String(line), x + 6, yy, UiPainter.col(String(e["color"])))
+			font.draw(canvas, String(line), x + 6, yy, UiPainter.color_named(String(e["color"])))
 			yy += 10

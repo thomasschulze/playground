@@ -29,14 +29,14 @@ func placement(hover: HoverInfo) -> Dictionary:
 
 
 func cursor(hover: HoverInfo) -> StringName:
-	return &"place" if placement(hover)["valid"] else &"nope"
+	return UiCursors.Kind.PLACE if placement(hover)["valid"] else UiCursors.Kind.NOPE
 
 
 func click(hover: HoverInfo) -> void:
 	var p := placement(hover)
 	if not p["valid"]:
 		ctx.audio.ui_error()
-		ctx.audio.say_voice("cannot_place")
+		ctx.audio.say_voice(VoiceLines.CANNOT_PLACE)
 		return
 	ctx.issue.call({ "type": Protocol.Command.PLACE, "item": item, "tx": p["tx"], "ty": p["ty"] })
 	ctx.set_mode.call(NormalMode.new(ctx))

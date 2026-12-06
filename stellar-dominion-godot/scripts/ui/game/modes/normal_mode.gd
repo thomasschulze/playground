@@ -26,7 +26,7 @@ func click(hover: HoverInfo) -> void:
 		ctx.select_entities.call([order.select])
 		return
 	if order.commands.is_empty():
-		if order.cursor == &"nope":
+		if order.cursor == UiCursors.Kind.NOPE:
 			ctx.audio.ui_error()
 		return
 	for cmd in order.commands:

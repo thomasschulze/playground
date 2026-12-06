@@ -22,7 +22,7 @@ func _valid(target: Entity) -> bool:
 
 
 func cursor(hover: HoverInfo) -> StringName:
-	return tool if _valid(hover.target) else &"nope"
+	return tool if _valid(hover.target) else UiCursors.Kind.NOPE
 
 
 func click(hover: HoverInfo) -> void:

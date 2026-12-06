@@ -212,11 +212,11 @@ func hover_id() -> int:
 ## Zeigerart für den Mauszeiger.
 func cursor() -> StringName:
 	if _edge_dir != "":
-		return StringName("scroll-" + _edge_dir)
+		return StringName("scroll-" + _edge_dir) # `UiCursors.Kind.SCROLL_*`
 	if not camera.contains_screen(input.x, input.y):
-		return &"default"
+		return UiCursors.Kind.DEFAULT
 	if drag != null and drag.active:
-		return &"select"
+		return UiCursors.Kind.SELECT
 	return mode.cursor(hover)
 
 

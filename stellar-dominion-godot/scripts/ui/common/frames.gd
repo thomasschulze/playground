@@ -13,18 +13,18 @@ static func dim_screen(canvas: CanvasItem, alpha: float = 0.6) -> void:
 
 ## Fenster mit Plattenrahmen und Kopfleiste; liefert das innere Inhaltsrechteck.
 static func draw_window(canvas: CanvasItem, painter: UiPainter, x: float, y: float, w: float, h: float, title: String) -> Rect2i:
-	painter.panel(canvas, x, y, w, h, "plate")
-	painter.panel(canvas, x + 4, y + 4, w - 8, 16, "header")
-	painter.font.draw(canvas, title, x + w / 2.0, y + 8, UiPainter.col("amber"), "center", SHADOW)
-	painter.panel(canvas, x + 4, y + 22, w - 8, h - 26, "inset")
+	painter.panel(canvas, x, y, w, h, UiPainter.PanelStyle.PLATE)
+	painter.panel(canvas, x + 4, y + 4, w - 8, 16, UiPainter.PanelStyle.HEADER)
+	painter.font.draw(canvas, title, x + w / 2.0, y + 8, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, SHADOW)
+	painter.panel(canvas, x + 4, y + 22, w - 8, h - 26, UiPainter.PanelStyle.INSET)
 	return Rect2i(int(x) + 10, int(y) + 28, int(w) - 20, int(h) - 36)
 
 
 ## Kurze zentrierte Überschrift in Bernstein mit Linie darunter.
 static func draw_heading(canvas: CanvasItem, painter: UiPainter, text: String, cx: float, y: float, text_scale: int = 2) -> void:
-	painter.font.draw(canvas, text, cx, y, UiPainter.col("amber"), "center", SHADOW, text_scale)
+	painter.font.draw(canvas, text, cx, y, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, SHADOW, text_scale)
 	var w := painter.font.measure(text, text_scale)
-	canvas.draw_rect(Rect2(roundf(cx - w / 2.0), y + 9 * text_scale + 2, w, 1), UiPainter.col("amberDark"))
+	canvas.draw_rect(Rect2(roundf(cx - w / 2.0), y + 9 * text_scale + 2, w, 1), UiPainter.color_named("amberDark"))
 
 
 ## Sekunden als `m:ss` oder `h:mm:ss`.

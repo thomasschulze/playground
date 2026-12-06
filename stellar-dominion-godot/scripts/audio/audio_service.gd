@@ -7,7 +7,8 @@ extends Node
 ##   Stimme ┘
 ##
 ## Nutzung (Composition Root): `var audio := AudioService.new(); add_child(audio)`, danach `audio.music.play("menu")`,
-## `audio.sfx.play("click")`, `audio.voice.say("select")`, `audio.create_director(...)`. Nach `_ready()` ist alles einsatzbereit.
+## `audio.sfx.play(SfxNames.CLICK)`, `audio.voice.say(VoiceLines.SELECT)`, `audio.create_director(...)`. Nach `_ready()` ist alles einsatzbereit.
+## Lautstärken und Ansage-Schalter setzt `apply_settings(Volumes, voice_enabled)`; die Standardwerte stehen in `Volumes`.
 
 ## Jede angenommene Ansage (Untertitel), auch bei ausgeschalteter Stimme oder ohne Sprachausgabe.
 signal line_spoken(key: String, text: String, priority: int)
@@ -16,7 +17,6 @@ const BUS_MASTER := &"Master"
 const BUS_MUSIC := &"Music"
 const BUS_SFX := &"SFX"
 const BUS_VOICE := &"Voice"
-const DEFAULT_VOLUMES := { "master": 0.8, "music": 0.55, "sfx": 0.8, "voice": 1.0 }
 ## Faktor der Musiklautstärke, während der Ansager spricht.
 const DUCK_LEVEL := 0.45
 const DUCK_RAMP_SEC := 0.15
@@ -26,7 +26,7 @@ var sfx: SfxPlayer
 var music: MusicPlayer
 var voice: VoiceAnnouncer
 
-var _volumes: Dictionary = DEFAULT_VOLUMES.duplicate()
+var _volumes := Volumes.defaults()
 var _muted := false
 var _duck_target := 1.0
 var _duck_current := 1.0
@@ -56,7 +56,7 @@ func setup() -> void:
 	_chirp_player.bus = BUS_VOICE
 	add_child(_chirp_player)
 	var backends: Array[VoiceBackend] = [TtsVoiceBackend.new(), ChirpVoiceBackend.new(manifest, _chirp_player)]
-	voice = VoiceAnnouncer.new(backends, _clock, _voice_tts_volume, _on_speak_start, _on_speak_end)
+	voice = VoiceAnnouncer.new(backends, now, _voice_tts_volume, _on_speak_start, _on_speak_end)
 	voice.line_spoken.connect(_on_line)
 	_apply_volumes()
 
@@ -92,16 +92,21 @@ static func setup_buses() -> void:
 		AudioServer.add_bus_effect(master, limiter)
 
 
-## Setzt Lautstärken (linear 0..1) einzelner Busse: `{ "master": 0.8, "music": 0.6, "sfx": ..., "voice": ... }`.
-func set_volumes(volumes: Dictionary) -> void:
-	for key: String in DEFAULT_VOLUMES:
-		if volumes.has(key):
-			_volumes[key] = clampf(float(volumes[key]), 0.0, 1.0)
+## Übernimmt die Lautstärken (Kopie; spätere Änderungen an `volumes` wirken nicht).
+func set_volumes(volumes: Volumes) -> void:
+	_volumes = volumes.copy()
 	_apply_volumes()
 
 
-func get_volumes() -> Dictionary:
-	return _volumes.duplicate()
+## Übernimmt Lautstärken und Ansage-Schalter der Einstellungen in einem Schritt.
+func apply_settings(volumes: Volumes, voice_enabled: bool) -> void:
+	set_volumes(volumes)
+	voice.set_enabled(voice_enabled)
+
+
+## Die aktuellen Lautstärken (Kopie).
+func get_volumes() -> Volumes:
+	return _volumes.copy()
 
 
 func set_muted(muted: bool) -> void:
@@ -113,11 +118,13 @@ func is_muted() -> bool:
 	return _muted
 
 
-## Effektive lineare Lautstärke eines Busses inklusive Master (für TTS). Stumm = 0.
-func effective_volume(bus_key: String) -> float:
+## Effektive lineare Lautstärke eines Kanals; Musik/SFX/Stimme inklusive Master (für TTS), Master allein. Stumm = 0.
+func effective_volume(channel: Volumes.Channel) -> float:
 	if _muted:
 		return 0.0
-	return float(_volumes["master"]) * float(_volumes.get(bus_key, 1.0))
+	if channel == Volumes.Channel.MASTER:
+		return _volumes.master
+	return _volumes.master * _volumes.of(channel)
 
 
 ## Musik leiser, solange der Ansager spricht.
@@ -128,55 +135,57 @@ func set_ducked(ducked: bool) -> void:
 ## Ereignis-Mapper für ein Spiel. `get_view_tiles() -> Rect2` liefert den Kameraausschnitt in Tile-Einheiten,
 ## `player` ist der hörende Spieler. Pro Frame `director.update()` und pro Sim-Schritt `director.handle_events(...)`.
 func create_director(player: int, get_view_tiles: Callable, adaptive_music: bool = true) -> SoundDirector:
-	return SoundDirector.new(player, get_view_tiles, _clock, sfx.play, voice.say, music.play, music.set_intensity, adaptive_music)
+	var sink := ServiceDirectorSink.new(sfx, voice, music, now, get_view_tiles)
+	return SoundDirector.new(player, sink, adaptive_music)
+
+
+## Uhr des Audiodienstes in Sekunden (Cooldowns, Feuerdrosselung, Kampfhaltezeit).
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 # ---------------------------------------------------------------- Oberflächen-Helfer
 
 func ui_click() -> void:
-	sfx.play("click")
+	sfx.play(SfxNames.CLICK)
 
 
 func ui_hover() -> void:
-	sfx.play("menu_hover")
+	sfx.play(SfxNames.MENU_HOVER)
 
 
 func ui_confirm() -> void:
-	sfx.play("menu_confirm")
+	sfx.play(SfxNames.MENU_CONFIRM)
 
 
 func ui_error() -> void:
-	sfx.play("error")
+	sfx.play(SfxNames.ERROR)
 
 
 func ui_typing() -> void:
-	sfx.play("typing")
+	sfx.play(SfxNames.TYPING)
 
 
 ## Auswahl-Rückmeldung: Blip plus gelegentlich „Zu Befehl“.
 func ui_select() -> void:
-	sfx.play("select")
-	voice.say("select")
+	sfx.play(SfxNames.SELECT)
+	voice.say(VoiceLines.SELECT)
 
 
 func ui_ack_move() -> void:
-	sfx.play("ack_move")
-	voice.say("ack")
+	sfx.play(SfxNames.ACK_MOVE)
+	voice.say(VoiceLines.ACK)
 
 
 func ui_ack_attack() -> void:
-	sfx.play("ack_attack")
-	voice.say("ack")
+	sfx.play(SfxNames.ACK_ATTACK)
+	voice.say(VoiceLines.ACK)
 
 
 # ---------------------------------------------------------------- intern
 
-func _clock() -> float:
-	return Time.get_ticks_msec() / 1000.0
-
-
 func _voice_tts_volume() -> float:
-	return effective_volume("voice")
+	return effective_volume(Volumes.Channel.VOICE)
 
 
 func _on_speak_start() -> void:
@@ -194,10 +203,10 @@ func _on_line(key: String, text: String, priority: int) -> void:
 func _apply_volumes() -> void:
 	var master := AudioServer.get_bus_index(BUS_MASTER)
 	AudioServer.set_bus_mute(master, _muted)
-	AudioServer.set_bus_volume_db(master, _db(float(_volumes["master"])))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIC), _db(float(_volumes["music"]) * _duck_current))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_SFX), _db(float(_volumes["sfx"])))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_VOICE), _db(float(_volumes["voice"])))
+	AudioServer.set_bus_volume_db(master, _db(_volumes.master))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_MUSIC), _db(_volumes.music * _duck_current))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_SFX), _db(_volumes.sfx))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS_VOICE), _db(_volumes.voice))
 
 
 static func _db(linear: float) -> float:

@@ -36,7 +36,7 @@ func ui_ack_attack() -> void:
 	pass
 
 
-## Ansagen-Schlüssel (z. B. "cannot_place", "cancelled").
+## Ansagen-Schlüssel (`VoiceLines.*`, z. B. `VoiceLines.CANNOT_PLACE`).
 func say_voice(_key: String) -> void:
 	pass
 

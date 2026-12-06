@@ -17,6 +17,7 @@ var _last_start: Dictionary = {}
 var _streams: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _clock: Callable = Callable()
+var _unknown_warned: Dictionary = {}
 
 
 ## `target_bus` muss existieren; `clock` liefert Sekunden (Standard: Engine-Zeit), austauschbar für Tests.
@@ -55,10 +56,17 @@ func _exit_tree() -> void:
 			AudioServer.remove_bus(idx)
 
 
-## Spielt einen Effekt. `volume` 0..1 (linear), `pan` -1..1, `rate` Tonhöhenfaktor. Gibt zurück, ob etwas gestartet wurde.
+## Spielt einen Effekt (`SfxNames.*`). `volume` 0..1 (linear), `pan` -1..1, `rate` Tonhöhenfaktor. Gibt zurück, ob etwas gestartet
+## wurde (false auch bei Mindestabstand, zu leise oder fehlendem Baum). Ein Name, den das Manifest nicht kennt, ist ein
+## Programmierfehler und meldet einmal je Name eine Warnung.
 func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float = 1.0) -> bool:
 	var entry: Dictionary = _manifest.sfx_entry(sfx_name) if _manifest != null else {}
-	if entry.is_empty() or volume <= 0.001 or _slots.is_empty() or not is_inside_tree():
+	if entry.is_empty():
+		if _manifest != null and not _unknown_warned.has(sfx_name):
+			_unknown_warned[sfx_name] = true
+			push_warning("SfxPlayer: unbekannter Effekt '%s'" % sfx_name)
+		return false
+	if volume <= 0.001 or _slots.is_empty() or not is_inside_tree():
 		return false
 	var files: Array = entry["files"]
 	if files.is_empty():
@@ -102,6 +110,11 @@ func play(sfx_name: String, volume: float = 1.0, pan: float = 0.0, rate: float =
 	_slot_started[slot] = now
 	_last_start[sfx_name] = now
 	return true
+
+
+## Namen, die angefragt wurden, dem Manifest aber fehlen (je einmal; für Tests und Diagnose).
+func unknown_names() -> Array:
+	return _unknown_warned.keys()
 
 
 ## Anzahl gerade klingender Effekte (für Tests und Diagnose).

@@ -5,10 +5,11 @@ extends TestCase
 
 ## Effekte, die Director, Oberfläche und Waffendaten referenzieren.
 const REFERENCED_SFX: Array[String] = [
-	"click", "menu_hover", "menu_confirm", "error", "typing", "select", "ack_move", "ack_attack", "impact_small",
-	"explosion_small", "explosion_medium", "explosion_large", "unit_death_infantry", "building_collapse", "build_place",
-	"construct_tick", "ready", "alarm", "power_down", "credits", "deploy", "sell", "capture", "beast_roar", "beast_rumble",
-	"dropship_engine", "dropship_land",
+	SfxNames.CLICK, SfxNames.MENU_HOVER, SfxNames.MENU_CONFIRM, SfxNames.ERROR, SfxNames.TYPING, SfxNames.SELECT,
+	SfxNames.ACK_MOVE, SfxNames.ACK_ATTACK, SfxNames.IMPACT_SMALL, SfxNames.EXPLOSION_SMALL, SfxNames.EXPLOSION_MEDIUM,
+	SfxNames.EXPLOSION_LARGE, SfxNames.UNIT_DEATH_INFANTRY, SfxNames.BUILDING_COLLAPSE, SfxNames.BUILD_PLACE,
+	SfxNames.CONSTRUCT_TICK, SfxNames.READY, SfxNames.ALARM, SfxNames.POWER_DOWN, SfxNames.CREDITS, SfxNames.DEPLOY,
+	SfxNames.SELL, SfxNames.CAPTURE, SfxNames.BEAST_ROAR, SfxNames.BEAST_RUMBLE, SfxNames.DROPSHIP_ENGINE, SfxNames.DROPSHIP_LAND,
 ]
 const BATTLE_THRESHOLD := 0.6
 
@@ -42,6 +43,34 @@ func test_every_sfx_key_has_files() -> void:
 			check(ResourceLoader.exists(p), "%s: Datei %s nicht importiert/vorhanden" % [sfx_name, p])
 		var entry := m.sfx_entry(sfx_name)
 		check(float(entry["gain"]) > 0.0 and int(entry["max_voices"]) >= 1, "%s: Mix-Parameter" % sfx_name)
+
+
+func _constant_values(script: GDScript) -> Array:
+	var out: Array = []
+	var constants := script.get_script_constant_map()
+	for name_key: String in constants:
+		if constants[name_key] is String:
+			out.append(constants[name_key])
+	return out
+
+
+func test_sfx_names_match_manifest() -> void:
+	var m := _load()
+	var names := _constant_values(SfxNames)
+	check_equal(names.size(), m.sfx.size(), "eine Konstante je Effekt im Manifest")
+	for sfx_name: String in names:
+		check(m.has_sfx(sfx_name), "SfxNames: %s fehlt im Manifest" % sfx_name)
+	for sfx_name: String in m.sfx:
+		check(names.has(sfx_name), "Manifest-Effekt %s hat keine Konstante in SfxNames" % sfx_name)
+
+
+func test_voice_line_keys_match_table_and_manifest() -> void:
+	var m := _load()
+	var keys := _constant_values(VoiceLines)
+	check_equal(keys.size(), VoiceAnnouncer.LINES.size(), "eine Konstante je Ansage")
+	for key: String in keys:
+		check(VoiceAnnouncer.LINES.has(key), "VoiceLines: %s fehlt in LINES" % key)
+		check(m.voice.has(key), "VoiceLines: %s fehlt im Manifest" % key)
 
 
 func test_voice_lines_match_baked_texts() -> void:
@@ -147,36 +176,96 @@ func test_total_size_within_budget() -> void:
 	check(total > 100000, "Audio-Assets vorhanden")
 
 
+# ---------------------------------------------------------------- Lautstärken
+
+func test_volumes_defaults_are_the_single_source() -> void:
+	var v := Volumes.defaults()
+	check_equal(v.master, Volumes.DEFAULT_MASTER, "Master")
+	check_equal(Settings.DEFAULTS["master"], Volumes.DEFAULT_MASTER, "Einstellungen: Master")
+	check_equal(Settings.DEFAULTS["music"], Volumes.DEFAULT_MUSIC, "Einstellungen: Musik")
+	check_equal(Settings.DEFAULTS["sfx"], Volumes.DEFAULT_SFX, "Einstellungen: SFX")
+	check_equal(Settings.DEFAULTS["voice"], Volumes.DEFAULT_VOICE, "Einstellungen: Stimme")
+	for channel: Volumes.Channel in [Volumes.Channel.MASTER, Volumes.Channel.MUSIC, Volumes.Channel.SFX, Volumes.Channel.VOICE]:
+		check(v.of(channel) > 0.0 and v.of(channel) <= 1.0, "Standard im Bereich (%s)" % channel)
+
+
+func test_volumes_clamp_and_copy() -> void:
+	var v := Volumes.new(2.0, -1.0, 0.5, 0.25)
+	check_equal(v.master, 1.0, "über 1 wird begrenzt")
+	check_equal(v.music, 0.0, "unter 0 wird begrenzt")
+	var c := v.copy()
+	c.sfx = 0.9
+	check_equal(v.sfx, 0.5, "Kopie ist unabhängig")
+	check(not v.is_equal_to(c) and v.is_equal_to(v.copy()), "Vergleich")
+
+
+func test_null_sink_does_nothing() -> void:
+	var sink := DirectorSink.new()
+	var director := SoundDirector.new(0, sink)
+	director.handle_event({ "type": "exploded", "x": 1.0, "y": 1.0, "size": 2, "owner": 0 })
+	director.update()
+	check(not sink.say(VoiceLines.UNIT_LOST) and not sink.play_sfx_at(SfxNames.CLICK, 1.0, 0.0), "Null-Objekt: nichts passiert")
+
+
 # ---------------------------------------------------------------- Director
 
-class Rig:
-	extends RefCounted
+## Aufzeichnender Sink: merkt sich alle Aufrufe des Directors; Uhr (`clock[0]`) und Ausschnitt sind frei einstellbar.
+class RecordingSink:
+	extends DirectorSink
 	var sfx_calls: Array = []
 	var says: Array = []
 	var music_calls: Array = []
 	var intensities: Array = []
 	var clock: Array = [100.0]
+	var view := Rect2(0, 0, 20, 15)
+
+	func now() -> float:
+		return clock[0]
+
+	func view_tiles() -> Rect2:
+		return view
+
+	func play_sfx_at(sfx_name: String, volume: float, pan: float) -> bool:
+		sfx_calls.append([sfx_name, volume, pan])
+		return true
+
+	func say(key: String) -> bool:
+		says.append(key)
+		return true
+
+	func music_play(key: String, fade: float) -> void:
+		music_calls.append([key, fade])
+
+	func music_set_intensity(level: float) -> void:
+		intensities.append(level)
+
+
+class Rig:
+	extends RefCounted
+	var sink := RecordingSink.new()
 	var director: SoundDirector
+	var sfx_calls: Array:
+		get:
+			return sink.sfx_calls
+	var says: Array:
+		get:
+			return sink.says
+	var music_calls: Array:
+		get:
+			return sink.music_calls
+	var intensities: Array:
+		get:
+			return sink.intensities
+	var clock: Array:
+		get:
+			return sink.clock
 
 	func _init(view: Rect2 = Rect2(0, 0, 20, 15), player: int = 0) -> void:
-		var self_sfx := func(sfx_name: String, volume: float, pan: float) -> bool:
-			sfx_calls.append([sfx_name, volume, pan])
-			return true
-		var self_say := func(key: String) -> bool:
-			says.append(key)
-			return true
-		var self_music := func(key: String, fade: float) -> void:
-			music_calls.append([key, fade])
-		var self_intensity := func(level: float) -> void:
-			intensities.append(level)
-		var self_view := func() -> Rect2:
-			return view
-		var self_now := func() -> float:
-			return clock[0]
-		director = SoundDirector.new(player, self_view, self_now, self_sfx, self_say, self_music, self_intensity)
+		sink.view = view
+		director = SoundDirector.new(player, sink)
 
 	func names() -> Array:
-		return sfx_calls.map(func(c: Array) -> String: return c[0])
+		return sink.sfx_calls.map(func(c: Array) -> String: return c[0])
 
 
 func test_director_throttles_fire_rate() -> void:
@@ -283,14 +372,17 @@ func test_voice_line_signal_fires_without_backend() -> void:
 	var v := _announcer(_backends([]), clock)
 	var lines: Array = []
 	v.line_spoken.connect(func(key: String, text: String, priority: int) -> void: lines.append([key, text, priority]))
-	check(not v.say("low_power"), "ohne Backend wird nicht gesprochen")
+	check_equal(v.say(VoiceLines.LOW_POWER), VoiceAnnouncer.SayResult.NO_BACKEND, "ohne Backend wird nicht gesprochen")
 	check_equal(lines, [["low_power", "Energie niedrig", 2]], "Untertitel trotzdem")
-	check(not v.say("low_power"), "Cooldown gilt auch ohne Backend")
+	check_equal(v.say(VoiceLines.LOW_POWER), VoiceAnnouncer.SayResult.COOLDOWN, "Cooldown gilt auch ohne Backend")
 	check_equal(lines.size(), 1, "keine doppelte Zeile im Cooldown")
 	clock[0] = 40.0
-	v.say("low_power")
+	v.say(VoiceLines.LOW_POWER)
 	check_equal(lines.size(), 2, "nach dem Cooldown wieder")
-	check(not v.say("gibt_es_nicht"), "unbekannter Schlüssel")
+	check_equal(v.say("gibt_es_nicht"), VoiceAnnouncer.SayResult.UNKNOWN_KEY, "unbekannter Schlüssel")
+	check_equal(v.say("gibt_es_nicht"), VoiceAnnouncer.SayResult.UNKNOWN_KEY, "unbekannter Schlüssel (zweites Mal)")
+	check_equal(v.unknown_keys(), ["gibt_es_nicht"], "unbekannter Schlüssel wird einmal gemeldet")
+	check_equal(lines.size(), 2, "unbekannter Schlüssel erzeugt keinen Untertitel")
 
 
 func test_voice_disabled_still_emits_subtitles() -> void:
@@ -300,7 +392,7 @@ func test_voice_disabled_still_emits_subtitles() -> void:
 	var lines: Array = []
 	v.line_spoken.connect(func(key: String, _text: String, _priority: int) -> void: lines.append(key))
 	v.enabled = false
-	v.say("unit_ready")
+	check_equal(v.say(VoiceLines.UNIT_READY), VoiceAnnouncer.SayResult.DISABLED, "ausgeschaltet")
 	check_equal(lines, ["unit_ready"], "Untertitel bei ausgeschalteter Stimme")
 	check(backend.spoken.is_empty(), "kein Sprechen bei ausgeschalteter Stimme")
 
@@ -311,12 +403,14 @@ func test_voice_priorities_and_queue() -> void:
 	var ducks: Array = []
 	var v := VoiceAnnouncer.new(_backends([backend]), func() -> float: return clock[0], Callable(),
 		func() -> void: ducks.append(true), func() -> void: ducks.append(false))
-	check(v.say("unit_ready"), "Info wird gesprochen")
+	check_equal(v.say(VoiceLines.UNIT_READY), VoiceAnnouncer.SayResult.SPOKEN, "Info wird gesprochen")
 	check(v.speaking, "spricht")
-	check(not v.say("building"), "Geplauder (0) wird während einer Ansage verworfen")
-	check(v.say("construction_complete"), "Wichtiges (2) unterbricht Info (1)")
+	check_equal(v.say(VoiceLines.BUILDING), VoiceAnnouncer.SayResult.BUSY, "Geplauder (0) wird während einer Ansage verworfen")
+	check_equal(v.say(VoiceLines.CONSTRUCTION_COMPLETE), VoiceAnnouncer.SayResult.SPOKEN, "Wichtiges (2) unterbricht Info (1)")
 	check_equal(backend.cancelled, 1, "Unterbrechung bricht das Backend ab")
-	check(v.say("insufficient_funds"), "Info (1) wird eingereiht")
+	check_equal(v.say(VoiceLines.INSUFFICIENT_FUNDS), VoiceAnnouncer.SayResult.QUEUED, "Info (1) wird eingereiht")
+	check(VoiceAnnouncer.is_accepted(VoiceAnnouncer.SayResult.QUEUED) and not VoiceAnnouncer.is_accepted(VoiceAnnouncer.SayResult.COOLDOWN),
+		"is_accepted: gesprochen/eingereiht ja, Cooldown nein")
 	check_equal(backend.spoken.size(), 2, "eingereihte Zeile noch nicht gesprochen")
 	backend.on_end.call()
 	check_equal(backend.spoken.back(), ["insufficient_funds", "Nicht genug Credits"], "eingereihte Zeile folgt")
@@ -336,10 +430,10 @@ func test_voice_texts_are_german_with_variants() -> void:
 	var clock: Array = [0.0]
 	var backend := FakeBackend.new()
 	var v := _announcer(_backends([backend]), clock)
-	v.say("select")
+	v.say(VoiceLines.SELECT)
 	var text := String((backend.spoken[0] as Array)[1])
 	check(["Bereit", "Zu Befehl", "Kommandant?"].has(text), "Variante aus der Liste (%s)" % text)
-	check_equal((VoiceAnnouncer.LINES["building_lost"] as Dictionary)["text"], "Gebäude verloren", "Umlaute 1:1")
+	check_equal((VoiceAnnouncer.LINES[VoiceLines.BUILDING_LOST] as Dictionary)["text"], "Gebäude verloren", "Umlaute 1:1")
 
 
 func test_tts_backend_degrades_without_voices() -> void:
@@ -360,24 +454,31 @@ func test_service_sfx_music_and_buses() -> void:
 		check(AudioServer.get_bus_index(bus_name) >= 0, "Bus %s existiert" % bus_name)
 	check(AudioServer.get_bus_effect_count(AudioServer.get_bus_index("Master")) >= 2, "Master mit Kompressor und Limiter")
 
-	service.set_volumes({ "music": 0.3, "sfx": 0.5 })
-	check_equal(service.get_volumes()["music"], 0.3, "Musiklautstärke")
+	service.set_volumes(Volumes.new(0.8, 0.3, 0.5, 0.9))
+	check_equal(service.get_volumes().music, 0.3, "Musiklautstärke")
 	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), linear_to_db(0.5)), "SFX-Bus-Pegel")
 	service.set_muted(true)
-	check_equal(service.effective_volume("voice"), 0.0, "stumm = 0")
+	check_equal(service.effective_volume(Volumes.Channel.VOICE), 0.0, "stumm = 0")
 	service.set_muted(false)
+	check(is_equal_approx(service.effective_volume(Volumes.Channel.VOICE), 0.8 * 0.9), "Stimme = Master × Stimme")
+	check(is_equal_approx(service.effective_volume(Volumes.Channel.MASTER), 0.8), "Master allein")
+	service.apply_settings(Volumes.new(0.5, 0.5, 0.5, 0.5), false)
+	check_equal(service.voice.enabled, false, "apply_settings schaltet die Stimme")
+	check_equal(service.get_volumes().master, 0.5, "apply_settings setzt die Lautstärken")
 
 	check(not service.sfx.play("gibt_es_nicht"), "unbekannter Effekt")
+	check(not service.sfx.play("gibt_es_nicht"), "unbekannter Effekt (zweites Mal)")
+	check_equal(service.sfx.unknown_names(), ["gibt_es_nicht"], "unbekannter Effekt wird einmal gemeldet")
 	# Wiedergabe braucht einen laufenden Szenenbaum (im Test-Runner ist die Wurzel in `_initialize` noch nicht im Baum);
 	# dort greifen Mindestabstand und Stimmenbegrenzung.
 	if service.sfx.is_inside_tree():
-		check(service.sfx.play("click"), "Effekt startet")
-		check(not service.sfx.play("click"), "Mindestabstand: zweiter Start sofort")
-		check(service.sfx.play("rifle", 1.0, -0.5), "Effekt mit Pan")
+		check(service.sfx.play(SfxNames.CLICK), "Effekt startet")
+		check(not service.sfx.play(SfxNames.CLICK), "Mindestabstand: zweiter Start sofort")
+		check(service.sfx.play(SfxNames.RIFLE, 1.0, -0.5), "Effekt mit Pan")
 		check(service.sfx.active_count() >= 1, "Effekte klingen")
 		service.sfx.stop_all()
 	else:
-		check(not service.sfx.play("click"), "ohne Szenenbaum bleibt der Effekt stumm statt Fehler zu melden")
+		check(not service.sfx.play(SfxNames.CLICK), "ohne Szenenbaum bleibt der Effekt stumm statt Fehler zu melden")
 
 	check(service.music.play("desert", 0.1, 0.35), "Musik startet")
 	check_equal(service.music.current_key, "desert", "laufender Track")
@@ -396,7 +497,7 @@ func test_service_sfx_music_and_buses() -> void:
 
 	var heard: Array = []
 	service.line_spoken.connect(func(key: String, _text: String, _priority: int) -> void: heard.append(key))
-	service.voice.say("mission_accomplished")
+	service.voice.say(VoiceLines.MISSION_ACCOMPLISHED)
 	check_equal(heard, ["mission_accomplished"], "Dienst reicht line_spoken durch (Untertitel)")
 	var director := service.create_director(0, func() -> Rect2: return Rect2(0, 0, 20, 15))
 	director.handle_event({ "type": "missionLost" })

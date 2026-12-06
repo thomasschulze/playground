@@ -20,7 +20,7 @@ func _init(scene_services: Services, params: Dictionary) -> void:
 	var last: Dictionary = services.missions[services.missions.size() - 1]
 	is_final = won and int(mission["id"]) == int(last["id"])
 	_planet = add_planet(String(mission["biome"]), 110, { "seed": int(mission["id"]) * 13 })
-	place_planet(_planet, Vector2(54, 70), 0.0)
+	_planet.place_at(Vector2(54, 70), 0.0)
 	var scenes := services.scenes
 	if won:
 		add_button(Rect2i(482, 330, 150, 22), "Epilog" if is_final else "Zur Galaxiekarte",
@@ -38,7 +38,7 @@ func enter() -> void:
 
 func update(dt: float) -> void:
 	super.update(dt)
-	place_planet(_planet, Vector2(54, 70), time * 0.06)
+	_planet.place_at(Vector2(54, 70), time * 0.06)
 
 
 func _paint_foreground(canvas: CanvasItem) -> void:
@@ -47,12 +47,12 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	var won := bool(result["won"])
 	var stats: Dictionary = result["stats"]
 	var rating := int(result["rating"])
-	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", 320, 18, UiPainter.col("amber") if won else UiPainter.col("red"), "center", Frames.SHADOW, 3)
-	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], 320, 50, UiPainter.col("cyan"), "center")
+	font.draw(canvas, "SIEG" if won else "NIEDERLAGE", 320, 18, UiPainter.color_named("amber") if won else UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
+	font.draw(canvas, "%s  ·  %s" % [String(mission["planet"]).to_upper(), mission["title"]], 320, 50, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER)
 	if won:
-		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], 112, 200, Color("#a2cdfb"), "center")
+		font.draw(canvas, "%s gehört nun der Allianz." % mission["planet"], 112, 200, Color("#a2cdfb"), HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		font.draw(canvas, "Ihre Streitkräfte wurden vernichtet.", 112, 200, UiPainter.col("red"), "center")
+		font.draw(canvas, "Ihre Streitkräfte wurden vernichtet.", 112, 200, UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_CENTER)
 	var r := Frames.draw_window(canvas, painter, 232, 70, 380, 236, "EINSATZBERICHT")
 	var k := minf(1.0, time / COUNT_UP_TIME)
 	var rows: Array[Array] = [
@@ -67,21 +67,21 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	]
 	for i in rows.size():
 		var y := r.position.y + 4 + i * 16
-		font.draw(canvas, String(rows[i][0]), r.position.x + 4, y, UiPainter.col("text"))
+		font.draw(canvas, String(rows[i][0]), r.position.x + 4, y, UiPainter.color_named("text"))
 		var value: Variant = rows[i][1]
 		var shown := str(GfxMath.js_round(float(value) * k)) if typeof(value) == TYPE_INT else String(value)
-		font.draw(canvas, shown, r.position.x + r.size.x - 4, y, UiPainter.col("amber"), "right")
+		font.draw(canvas, shown, r.position.x + r.size.x - 4, y, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_RIGHT)
 		canvas.draw_rect(Rect2(r.position.x, y + 12, r.size.x, 1), Color("#1b2129"))
 	var ry := r.position.y + 4 + rows.size() * 16 + 10
-	font.draw(canvas, "BEWERTUNG", r.position.x + 4, ry + 4, UiPainter.col("grey"))
+	font.draw(canvas, "BEWERTUNG", r.position.x + 4, ry + 4, UiPainter.color_named("grey"))
 	for i in 3:
 		_draw_star(canvas, r.position.x + 90 + i * 22, ry, i < rating and time > COUNT_UP_TIME + i * 0.3)
 	font.draw(canvas, MissionRating.rank_title(rating).to_upper(), r.position.x + r.size.x - 4, ry + 4,
-			UiPainter.col("green") if won else UiPainter.col("red"), "right")
+			UiPainter.color_named("green") if won else UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_RIGHT)
 	if won and not is_final:
 		var next := services.mission(int(mission["id"]) + 1)
 		if not next.is_empty():
-			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.progress.code_for(int(next["id"]))], 320, 316, UiPainter.col("cyanDim"), "center")
+			font.draw(canvas, "Nächstes Ziel: %s  ·  Code %s" % [next["planet"], services.progress.code_for(int(next["id"]))], 320, 316, UiPainter.color_named("cyanDim"), HORIZONTAL_ALIGNMENT_CENTER)
 	ui.draw(canvas, painter)
 
 

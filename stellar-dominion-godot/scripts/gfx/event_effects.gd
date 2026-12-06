@@ -29,7 +29,7 @@ func handle(ev: Dictionary) -> void:
 			_fx.text(_px(ev["x"]), _px(ev["y"]) - 10.0, "+%d" % GfxMath.js_round(float(ev["amount"])), Color(GfxPalette.UI["green"]), int(ev["owner"]))
 		Protocol.Event.DEPLOYED: _deployed(ev)
 		Protocol.Event.SOLD:
-			_fx.sparks(_px(float(ev["tx"]) + float(ev.get("w", 1)) / 2.0), _px(float(ev["ty"]) + float(ev.get("h", 1)) / 2.0), 10, "#f2dc4a")
+			_fx.sparks(_px(float(ev["tx"]) + float(ev.get("w", 1)) / 2.0), _px(float(ev["ty"]) + float(ev.get("h", 1)) / 2.0), 10, Color("#f2dc4a"))
 		Protocol.Event.CAPTURED: _captured(ev)
 		Protocol.Event.BEAST_SURFACED:
 			_dust_cloud(ev, 12, 1, 30.0, 20.0, 5)
@@ -80,7 +80,7 @@ func _weapon_fired(ev: Dictionary) -> void:
 		_fx.tracer(x + cos(angle) * 5.0, y + sin(angle) * 5.0 - 3.0,
 			_px(ev["targetX"]) + (GfxMath.hash2(src, tick, 1) - 0.5) * 6.0,
 			_px(ev["targetY"]) + (GfxMath.hash2(tick, src, 2) - 0.5) * 6.0 - 2.0,
-			String(w.get("tracer", "#ffe070")))
+			Color(String(w.get("tracer", "#ffe070"))))
 	elif w["projectile"] == "missile":
 		_fx.smoke(x, y, 3.0, 1.0)
 
@@ -107,7 +107,7 @@ func _unit_died(ev: Dictionary) -> void:
 	var y := _px(ev["y"])
 	var move: String = def.get("move", "")
 	if move == "foot":
-		_fx.sparks(x, y, 4, "#b02020")
+		_fx.sparks(x, y, 4, Color("#b02020"))
 		_fx.dust(x, y)
 		_fx.scorch(x, y, 3.0)
 	elif move == "beast":
@@ -139,13 +139,13 @@ func _building_placed(ev: Dictionary) -> void:
 	var w := int(ev.get("w", 1))
 	var h := int(ev.get("h", 1))
 	for i in w * h * 2:
-		_fx.dust(_px(ev["tx"]) + GfxMath.hash2(i, 1, 2) * w * TILE, _px(ev["ty"]) + h * TILE - 2.0, "dust", 3)
+		_fx.dust(_px(ev["tx"]) + GfxMath.hash2(i, 1, 2) * w * TILE, _px(ev["ty"]) + h * TILE - 2.0, 3)
 
 
 func _deployed(ev: Dictionary) -> void:
 	_fx.ring(_px(ev["x"]), _px(ev["y"]), 30.0, Color("#f2dc4a"))
 	for i in 10:
-		_fx.dust(_px(ev["x"]) + (GfxMath.hash2(i, 9, 9) - 0.5) * 50.0, _px(ev["y"]) + (GfxMath.hash2(9, i, 9) - 0.5) * 40.0, "dust", 4)
+		_fx.dust(_px(ev["x"]) + (GfxMath.hash2(i, 9, 9) - 0.5) * 50.0, _px(ev["y"]) + (GfxMath.hash2(9, i, 9) - 0.5) * 40.0, 4)
 
 
 func _captured(ev: Dictionary) -> void:
@@ -157,4 +157,4 @@ func _captured(ev: Dictionary) -> void:
 
 func _dust_cloud(ev: Dictionary, count: int, salt: int, spread_x: float, spread_y: float, radius: int) -> void:
 	for i in count:
-		_fx.dust(_px(ev["x"]) + (GfxMath.hash2(i, salt, 5) - 0.5) * spread_x, _px(ev["y"]) + (GfxMath.hash2(salt, i, 5) - 0.5) * spread_y, "dust", radius)
+		_fx.dust(_px(ev["x"]) + (GfxMath.hash2(i, salt, 5) - 0.5) * spread_x, _px(ev["y"]) + (GfxMath.hash2(salt, i, 5) - 0.5) * spread_y, radius)

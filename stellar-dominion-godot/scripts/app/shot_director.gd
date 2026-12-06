@@ -32,8 +32,7 @@ func _shot_game() -> void:
 	var mission := int(_args.get("mission", 1))
 	var ticks := int(_args.get("tick", 600))
 	var sim := Sim.create_world(MissionDefs.mission_by_id(mission), { "difficulty": "normal", "aiForHuman": true })
-	var view := WorldView.new()
-	view.setup(sim, SpriteBank.new(), PixelFont.new())
+	var view := WorldView.create(sim, SpriteBank.new(), PixelFont.new())
 	add_child(view)
 	for i in ticks:
 		sim.step()
@@ -62,10 +61,9 @@ func _shot_planet() -> void:
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
-	var planet := PlanetSprite.new()
+	var planet := PlanetSprite.create(biome, 64, { "seed": 13 })
 	planet.position = Vector2(span / 2, span / 2)
 	planet.rotation_angle = 0.7
-	planet.configure(biome, 64, { "seed": 13 })
 	vp.add_child(planet)
 	await get_tree().process_frame
 	await get_tree().process_frame

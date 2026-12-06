@@ -35,7 +35,7 @@ func on_event(_ev: Dictionary) -> bool:
 
 ## Cursor-Art am Mauszeiger (siehe `UiCursors`).
 func cursor() -> StringName:
-	return &"default"
+	return UiCursors.Kind.DEFAULT
 
 
 ## Verbindet die Szene mit dem Eingabeübersetzer der App. Standard: Ereignisse laufen an `on_event`, ohne Spielsteuerung

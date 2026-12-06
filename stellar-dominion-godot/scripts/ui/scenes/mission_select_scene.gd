@@ -53,7 +53,7 @@ func _update_planets() -> void:
 		var m: Dictionary = e["mission"]
 		var planet: PlanetSprite = e["planet"]
 		var span := PlanetSprite.span_for(28)
-		place_planet(planet, Vector2(b.x + 6, b.y + 20 - span / 2.0), time * 0.1 + int(m["id"]))
+		planet.place_at(Vector2(b.x + 6, b.y + 20 - span / 2.0), time * 0.1 + int(m["id"]))
 		planet.modulate.a = 1.0 if b.is_enabled() else 0.3
 
 
@@ -67,9 +67,9 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	Frames.draw_heading(canvas, services.painter, "MISSIONSWAHL", 320, 18)
 	for e in _entries:
 		_draw_entry_text(canvas, e["mission"], e["button"])
-	font.draw(canvas, "Missionscode:", 244, 278, UiPainter.col("text"), "right")
+	font.draw(canvas, "Missionscode:", 244, 278, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_RIGHT)
 	if feedback != "":
-		font.draw(canvas, feedback, 320, 298, UiPainter.col("green") if feedback_ok else UiPainter.col("red"), "center")
+		font.draw(canvas, feedback, 320, 298, UiPainter.color_named("green") if feedback_ok else UiPainter.color_named("red"), HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
@@ -77,11 +77,11 @@ func _draw_entry_text(canvas: CanvasItem, m: Dictionary, b: UiButton) -> void:
 	var unlocked := b.is_enabled()
 	var id := int(m["id"])
 	font.draw(canvas, "%d. %s" % [id, String(m["planet"]).to_upper()] if unlocked else "%d. ???" % id, b.x + 44, b.y + 8,
-			UiPainter.col("amber") if unlocked else UiPainter.col("grey"))
+			UiPainter.color_named("amber") if unlocked else UiPainter.color_named("grey"))
 	font.draw(canvas, "%s · %s" % [m["title"], BiomeDefs.BIOMES[m["biome"]]["name"]] if unlocked else "Gesperrt", b.x + 44, b.y + 22,
-			UiPainter.col("text") if unlocked else UiPainter.col("grey"))
+			UiPainter.color_named("text") if unlocked else UiPainter.color_named("grey"))
 	if services.progress.is_conquered(id):
-		font.draw(canvas, "EROBERT", b.x + 250, b.y + 8, Color("#5c9ee8"), "right")
+		font.draw(canvas, "EROBERT", b.x + 250, b.y + 8, Color("#5c9ee8"), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func on_unhandled_event(ev: Dictionary) -> bool:

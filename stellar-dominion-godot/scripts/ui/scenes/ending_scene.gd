@@ -42,7 +42,7 @@ func _update_planets() -> void:
 	for i in _planets.size():
 		var x := 50.0 + i * 77.0
 		var y := 70.0 + sin(time + i) * 4.0
-		place_planet(_planets[i], Vector2(GfxMath.js_round(x - span / 2.0), GfxMath.js_round(y - span / 2.0)), time * 0.2 + i)
+		_planets[i].place_at(Vector2(GfxMath.js_round(x - span / 2.0), GfxMath.js_round(y - span / 2.0)), time * 0.2 + i)
 		_planets[i].visible = time < TEXT_TIME
 
 
@@ -51,12 +51,12 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 	if time < TEXT_TIME:
 		for i in _planets.size():
 			Frames.draw_pixel_circle(canvas, 50.0 + i * 77.0, 70.0 + sin(time + i) * 4.0, 21, Color("#3674c6"))
-		font.draw(canvas, "SIEG DER ALLIANZ", 320, 120, UiPainter.col("amber"), "center", Frames.SHADOW, 3)
+		font.draw(canvas, "SIEG DER ALLIANZ", 320, 120, UiPainter.color_named("amber"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 3)
 		var left := floori(time * 40.0)
 		for i in lines.size():
 			if left <= 0:
 				break
-			font.draw(canvas, lines[i].substr(0, left), 80, 170 + i * 12, UiPainter.col("text"))
+			font.draw(canvas, lines[i].substr(0, left), 80, 170 + i * 12, UiPainter.color_named("text"))
 			left -= lines[i].length()
 	else:
 		_credits_height = CreditsBlock.draw(canvas, services.painter, Const.SCREEN_H - (time - TEXT_TIME) * 22.0)

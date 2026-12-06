@@ -90,8 +90,8 @@ func update(dt: float) -> void:
 
 func _update_planets() -> void:
 	var span := PlanetSprite.span_for(240)
-	place_planet(_planet, Vector2(Const.SCREEN_W - span * 0.72, Const.SCREEN_H - span * 0.62), time * 0.05)
-	place_planet(_moon, Vector2(78, 250), time * 0.12)
+	_planet.place_at(Vector2(Const.SCREEN_W - span * 0.72, Const.SCREEN_H - span * 0.62), time * 0.05)
+	_moon.place_at(Vector2(78, 250), time * 0.12)
 
 
 func _menu_height() -> int:
@@ -110,20 +110,20 @@ func _paint_foreground(canvas: CanvasItem) -> void:
 		var frame := services.sprites.vehicle("dropship", "blue", facing, int(floorf(time * 10.0)) % 2)
 		if frame != null:
 			frame.draw(canvas, Vector2(float(s["x"]), float(s["y"])))
-	font.draw(canvas, "DIE EROBERUNG DER RANDWELTEN", 320, 138, UiPainter.col("cyan"), "center", Frames.SHADOW)
+	font.draw(canvas, "DIE EROBERUNG DER RANDWELTEN", 320, 138, UiPainter.color_named("cyan"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW)
 	if gate:
 		if int(floorf(time * 1.6)) % 2 == 0:
-			font.draw(canvas, "KLICKEN ODER TASTE DRÜCKEN", 320, 230, UiPainter.col("white"), "center", Frames.SHADOW, 2)
+			font.draw(canvas, "KLICKEN ODER TASTE DRÜCKEN", 320, 230, UiPainter.color_named("white"), HORIZONTAL_ALIGNMENT_CENTER, Frames.SHADOW, 2)
 	else:
-		painter.panel(canvas, 320 - (MENU_W >> 1) - 8, 168, MENU_W + 16, _menu_height() + 12, "dark")
+		painter.panel(canvas, 320 - (MENU_W >> 1) - 8, 168, MENU_W + 16, _menu_height() + 12, UiPainter.PanelStyle.DARK)
 		ui.draw(canvas, painter)
-	font.draw(canvas, "V1.0  ·  INSPIRIERT VON DUNE II UND COMMAND & CONQUER", 6, 349, UiPainter.col("grey"), "left", Frames.SHADOW)
+	font.draw(canvas, "V1.0  ·  INSPIRIERT VON DUNE II UND COMMAND & CONQUER", 6, 349, UiPainter.color_named("grey"), HORIZONTAL_ALIGNMENT_LEFT, Frames.SHADOW)
 	if not services.storage_persistent:
-		font.draw(canvas, "Speicher nicht verfügbar – Missionscodes notieren!", 634, 349, UiPainter.col("amberDim"), "right", Frames.SHADOW)
+		font.draw(canvas, "Speicher nicht verfügbar – Missionscodes notieren!", 634, 349, UiPainter.color_named("amberDim"), HORIZONTAL_ALIGNMENT_RIGHT, Frames.SHADOW)
 	if confirm_reset:
 		Frames.dim_screen(canvas, 0.55)
 		var r := Frames.draw_window(canvas, painter, 200, 140, 240, 84, "NEUE KAMPAGNE")
-		font.draw(canvas, "Bisherigen Fortschritt verwerfen?", 320, r.position.y + 4, UiPainter.col("text"), "center")
+		font.draw(canvas, "Bisherigen Fortschritt verwerfen?", 320, r.position.y + 4, UiPainter.color_named("text"), HORIZONTAL_ALIGNMENT_CENTER)
 		_confirm.draw(canvas, painter)
 
 

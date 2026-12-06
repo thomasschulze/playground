@@ -2,18 +2,25 @@ class_name PlanetSprite
 extends Node2D
 ## Rotierender Pixel-Planet (Port von `gfx.planet`). Zeichnet ein Quadrat mit dem Planeten-Shader; `rotation_angle` und
 ## Größe wirken über Shader-Parameter, es gibt keine gebackenen Planetenbilder. Position = Mittelpunkt des Planeten.
+## Erzeugung über `PlanetSprite.create(biome, size, opts)`; `place_at` setzt die linke obere Ecke des Bildes.
 
 const SHADER := preload("res://scripts/gfx/shaders/planet.gdshader")
 const BIOME_SEED := { "desert": 11, "ice": 23, "jungle": 37, "moon": 41, "lava": 53, "toxic": 67, "ashen": 79 }
 const RAMP_SLOTS := 8
 
-var diameter := 64
+## Durchmesser der Planetenscheibe in Pixeln (nur lesbar).
+var diameter: int:
+	get:
+		return _diameter
+	set(_value):
+		push_error("PlanetSprite.diameter ist schreibgeschützt")
 var rotation_angle: float = 0.0:
 	set(v):
 		rotation_angle = v
 		if _material != null:
 			_material.set_shader_parameter("rot", v)
 
+var _diameter := 64
 var _material: ShaderMaterial
 var _white: Texture2D
 var _span := 80
@@ -24,12 +31,32 @@ static func span_for(size: int) -> int:
 	return size + (ceili(float(size) * 0.08) + 2) * 2
 
 
-## Erzeugt den Planeten. `opts`: `seed` (int), `clouds` (bool), `atmosphere` (bool).
-func configure(biome: String, size: int, opts: Dictionary = {}) -> void:
+## Rasterung der Drehung wie `gfx.planet` im JS (96 Schritte je Umdrehung).
+static func quantize_rotation(rotation: float) -> float:
+	var step := GfxMath.js_round(fposmod(rotation, TAU) / TAU * 96.0)
+	return float(step) / 96.0 * TAU
+
+
+## Erzeugt einen fertig eingerichteten Planeten. `opts`: `seed` (int), `clouds` (bool), `atmosphere` (bool).
+static func create(biome: String, size: int, opts: Dictionary = {}) -> PlanetSprite:
+	var planet := PlanetSprite.new()
+	planet._configure(biome, size, opts)
+	return planet
+
+
+## Legt den Planeten so, dass die linke obere Ecke seines Bildes (Scheibe plus Atmosphärenrand, wie `gfx.planet` im JS)
+## auf `top_left` liegt, und dreht ihn auf `rotation` (in 96 Schritten gerastert).
+func place_at(top_left: Vector2, rotation: float) -> void:
+	var span := float(_span)
+	position = top_left + Vector2(span, span) / 2.0
+	rotation_angle = quantize_rotation(rotation)
+
+
+func _configure(biome: String, size: int, opts: Dictionary) -> void:
 	var key := biome if GfxPalette.BIOME_PALETTES.has(biome) else "desert"
 	var pal: Dictionary = GfxPalette.BIOME_PALETTES[key]
 	var bio: Dictionary = BiomeDefs.BIOMES[key]
-	diameter = size
+	_diameter = size
 	_span = span_for(size)
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
