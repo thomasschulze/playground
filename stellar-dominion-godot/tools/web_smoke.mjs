@@ -27,6 +27,18 @@ await page.goto(url);
 await page.waitForSelector('canvas', { timeout: 60000 });
 await page.waitForTimeout(8000);
 if (process.argv.includes('--click')) { await page.mouse.click(640, 360); await page.waitForTimeout(3000); }
+// --play: Neue Kampagne → Galaxie → Briefing → Landung → Spiel (Klicks in Fensterkoordinaten 1280×720, Faktor 2)
+const shots = [];
+if (process.argv.includes('--play')) {
+  const step = async (name, x, y, wait = 2500) => { await page.mouse.click(x, y); await page.waitForTimeout(wait); const f = out.replace(/\.png$/, `_${name}.png`); await page.screenshot({ path: f }); shots.push(f); };
+  await step('start', 640, 369, 3000);      // erster Klick schaltet Audio frei und löst die Szene aus
+  await step('galaxy', 640, 369, 5000);
+  await step('briefing', 1135, 683, 4000);  // Einsatzbesprechung
+  await page.waitForTimeout(8000);          // Lauftext
+  await step('landing', 1120, 685, 8000);   // Landung starten
+  await step('game', 640, 180, 15000);      // Landung überspringen → Spiel
+  await step('game2', 900, 500, 4000);
+}
 await page.screenshot({ path: out });
 await browser.close();
 server.close();

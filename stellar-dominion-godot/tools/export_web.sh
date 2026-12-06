@@ -23,6 +23,7 @@ fi
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp "$SRC"/index.* "$OUT"/
+rm -f "$OUT"/*.import
 for f in index.wasm index.pck; do
 	gzip -9 -n -c "$OUT/$f" | base64 -w 0 > "$OUT/$f.b64.txt"
 	rm "$OUT/$f"
