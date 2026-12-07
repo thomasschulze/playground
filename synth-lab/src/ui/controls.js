@@ -209,8 +209,8 @@ export function createParamSlider(def, { value, format, onChange, label = def.la
 }
 
 /**
- * A vertical fader for a range definition (`reset`, the double-click value, is the definition's default unless given).
- * @param {ParamDef} def
+ * A vertical fader for a range definition (`reset` is the double-click value, 0 unless given).
+ * @param {{min: number, max: number, label: string}} def
  * @param {{label?: string, value: number, format: (value: number) => string, onChange: (value: number) => void, reset?: number}} options
  */
 export function createParamFader(def, { label = def.label, value, format, onChange, reset = 0 }) {

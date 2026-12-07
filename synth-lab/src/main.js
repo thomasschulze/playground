@@ -37,7 +37,7 @@ function bootstrap(root) {
   const meters = createMeterLoop(() => controller.levels());
   const shell = createAppShell({ controller, meters });
   root.append(shell.element);
-  controller.restore();
+  controller.restore().catch((error) => controller.reportError(error));
 
   const onPageHide = (event) => {
     store.flush();

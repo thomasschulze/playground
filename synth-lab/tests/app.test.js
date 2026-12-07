@@ -1074,7 +1074,7 @@ test('AppController.snapshot is a complete session and dispose stops listening a
   assert.equal(saves.length, 1, 'one step edit is one save request');
   controller.dispose();
   tracks.bass.editStep(2, { on: true });
-  player.emit({ type: 'position', step: 0, bar: 0 });
+  player.emit({ type: 'step', step: 0, bar: 0 });
   assert.equal(saves.length, 1);
-  assert.ok(!events.some((e) => e.type === 'position'), 'a disposed controller no longer republishes the player');
+  assert.ok(!events.some((e) => e.type === 'playhead'), 'a disposed controller no longer republishes the player');
 });
