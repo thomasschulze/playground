@@ -230,6 +230,7 @@ const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
  * @returns {{element: HTMLElement, set: (value: any) => void}}
  */
 export function createParamField(def, { value, onChange, format = percent }) {
+  if (def.kind === 'toggle') throw new RangeError(`createParamField has no control for the toggle "${def.id}"`);
   if (def.kind === 'select') {
     const field = createSelect({ label: def.label, compact: true, options: def.options.map((o) => ({ id: String(o), label: optionLabel(def, o) })),
       value: String(value), onChange: (v) => onChange(typeof def.options[0] === 'number' ? Number(v) : v) });

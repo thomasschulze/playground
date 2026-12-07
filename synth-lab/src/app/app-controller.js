@@ -7,7 +7,7 @@
 // saves it). All collaborators are injected, so it is unit-tested with fakes; its audio-facing ones are the types in ports.js.
 
 import { createEmitter } from '../shared/emitter.js';
-import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
+import { INSTRUMENT_IDS, isInstrumentId } from '../domain/instrument-definitions.js';
 import { PatchFormatError } from '../domain/patch.js';
 import { STRUDEL_SOURCE } from '../domain/instrument-state.js';
 
@@ -121,7 +121,7 @@ export class AppController {
 
   /** The Track of instrument `id`: its state and all its workflows. @param {InstrumentId} id @throws {RangeError} for an unknown instrument */
   track(id) {
-    const track = this._tracks[id];
+    const track = isInstrumentId(id) ? this._tracks[id] : undefined;
     if (!track) throw new RangeError(`Unknown instrument: ${id}`);
     return track;
   }
