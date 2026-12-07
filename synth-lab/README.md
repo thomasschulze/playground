@@ -20,16 +20,16 @@ Audio starts after your first click or key press (Play, Space, a step): browsers
 - **Three instruments** — *Bass*, *Lead*, *Arp* — each with its own pattern, key options, sound, effects and channel strip. Select one in the sidebar (`1` `2` `3`), open the **Song** form (`4`) or the **Mixer** (`5`).
 - **Sequencer face**: *bar tabs* (Bar 1 … Bar N, with the chord of each bar, a marker on the bar that plays and a dot on a bar you edited by hand), the TB-303 grid for the bar you view (per step: pitch ▲ ▼ within the key, click the note to hear it, gate, **ACC**ent, **SLD** slide; the steps a long note is held through are tinted), the **chord progression** as chips, and the compact **Generate** panel. While playing, *Follow* keeps the view on the playing bar; clicking a tab turns Follow off.
 - **Generative control, per instrument** (ported from Music Lab, logic in `domain/music-generators.js` and `domain/pattern-generation.js`; Music Lab itself is not imported):
-  - **Seed, Generate, Lock.** *Generate* (`G`, or the dice next to the seed) draws a new random seed and regenerates; typing a seed regenerates from it; the same seed + options + key + progression always gives the same pattern. *Lock* (`L`) freezes the pattern against Generate, Evolve and per-cycle variation.
-  - **Mode.** *Pattern* — a bass rhythm that follows the chord root of every bar (whole, half, eighths, octave jumps, sixteenth pulse, offbeat, gallop, syncopated). *Arpeggio* — up/up-down/broken/random/sparse patterns over two octaves of the bar's triad. *Phrase* — a melodic phrase that spans the whole progression, chord tones on the strong beats (low/high degree in Advanced).
+  - **Seed, Generate, Lock.** *Generate* (`G`, or the dice next to the seed) draws a new random seed and regenerates; typing a seed regenerates from it; the same seed + options + key + progression always gives the same pattern. *Lock* (`L`) freezes the pattern against Generate, Evolve and per-pass variation.
+  - **Mode.** *Bass* — a bass rhythm that follows the chord root of every bar (whole, half, eighths, octave jumps, sixteenth pulse, offbeat, gallop, syncopated). *Arpeggio* — up/up-down/broken/random/sparse patterns over two octaves of the bar's triad. *Phrase* — a melodic phrase that spans the whole progression, chord tones on the strong beats (low/high degree in Advanced).
   - **303 layer.** *Accents* is the chance that a note on a strong step (1, 5, 9, 13) is accented, *Slides* the chance that a note glides into a note that follows it directly; both are seeded. *Density* thins Pattern and Arpeggio (each bar keeps its first note) and is Music Lab's density in Phrase mode. *Octave* −3…+3 moves the instrument.
   - **Key and chords.** All ten Music Lab scales plus root. *Link to song* (on by default) makes the instrument follow the song's key, scale and chord progression; switching it off gives the instrument its own root, scale and progression (starting from the song's). Progressions are 1–8 bars (`−` `+`, and ‹ › per bar); **the pattern is as long as its progression: bars × 16 steps**.
-  - **Hand edits.** Editing a step marks that bar *edited*: generation (option changes, key or progression changes, per-cycle variation, Evolve) leaves it alone until you press *Generate* again, which replaces everything. *Clear* marks all bars as edited.
+  - **Hand edits.** Editing a step marks that bar *edited*: generation (option changes, key or progression changes, per-pass variation, Evolve) leaves it alone until you press *Generate* again, which replaces everything. *Clear* marks all bars as edited.
   - **Intensity.** *From intensity* (0 = always) is the threshold of the instrument; the header's **Intensity** slider (0–100 %, live) silences every instrument whose threshold is above it. The gate sits in the note source, not in the mixer, so mute/solo are unaffected. Defaults: Bass 0, Arp 30 %, Lead 60 %.
   - **Evolve** (`E`) mutates the pattern every 1/2/4/8 bars by an adjustable amount; edited bars and locked instruments are left alone.
-  - **Advanced** adds: *Variation* (*Fresh each cycle*, *Vary every other cycle* keeps the first half and renews the second, *Keep (static)*), *Humanize* (random velocity variation at playback), phrase *Low/High degree*, Evolve every/amount, and the *Steps | Strudel* source switch.
+  - **Advanced** adds: *Variation* (*Fresh each pass*, *Vary every other pass* keeps the first half and renews the second, *Keep (static)*; a *pass* is one run through the chord progression), *Humanize* (random velocity variation at playback), phrase *Low/High degree*, Evolve every/amount, and the *Steps | Strudel* source switch.
 - **Song view** (`4`): the song's root, scale and chord progression, and the **form**: sections of 1–16 bars with a switch per instrument (an instrument plays in a section only when switched on there *and* its intensity threshold passes), move up/down, add/remove, *Standard form* (Music Lab's 4 / 8 / 8 / 4 / 8 bars: Bass opens, the Arp joins, the Lead comes in for the third section, a breakdown with the Arp only, a closing part with Bass and Lead), *Loop from* a section, and *Loop* on/off (off: playback stops at the end). While playing the header shows `Section x/y · Bar n/m` and the row of the playing section is highlighted. Swing (0–50 %, delays every second sixteenth) is global, next to Intensity in the header.
-- **Synth face**: the classic 303 controls only — waveform (saw/square), tuning, cutoff, resonance, env mod, decay, accent, slide — plus delay and reverb. The **Advanced** switch (per instrument, remembered) adds oscillator detune, filter type and slope, filter and amp envelopes, drive, LFO (vibrato) rate and depth, the portamento mode. With Strudel selected as the source, Strudel code plays the voice instead of the grid (`gain` 1 is an accent; `Ctrl+Enter` evaluates; a broken pattern keeps the last good one playing; *From steps* writes a multi-bar pattern as `cat(...)`, one cycle per bar).
+- **Synth face**: the classic 303 controls only — waveform (saw/square), tuning, cutoff, resonance, env mod, decay, accent, slide — plus delay and reverb. The **Advanced** switch (per instrument, remembered) adds oscillator detune, filter type and slope, filter and amp envelopes, drive, LFO (vibrato) rate and depth, the portamento mode. With Strudel selected as the source, Strudel code plays the voice instead of the grid (`gain` 1 is a full accent, `.7` none, in between a partial one; `Ctrl+Enter` evaluates; a broken pattern keeps the last good one playing; *From steps* writes a multi-bar pattern as `cat(...)`, one cycle per bar).
 - **Effects with tempo sync**: each instrument has its own delay and reverb. With *Sync to tempo* on, the delay time is a note division (1/2 … 1/16 triplets) and the reverb length and pre-delay are musical values of the header BPM; the card shows the seconds they currently come to. Change the BPM and every synced value follows.
 - **Mixer** (`5`): a strip per instrument with delay send, reverb send, pan, vertical fader (dB readout), mute, solo and a level meter, plus the master strip. It shows the same state as the instrument header, so a fader moved in either place moves in both.
 - **Header**: transport (`Space`), BPM (type, ± steppers, or drag the "BPM" label; 40–200), the song's key, **Intensity**, **Swing**, the song position, master volume and meter. (On narrow screens Intensity and Swing live at the top of the Song view.)
@@ -58,73 +58,89 @@ Shortcuts are ignored while you type in a text field or select, and with Ctrl/Cm
 ```
 src/
   domain/    pure logic: no DOM, no Tone, no Strudel (Tonal only in theory.js)
-    timing.js (cycle/step/bpm model)  math.js  rng.js (seeded, variationSeed)  theory.js (10 scales, degrees, chords)  note-event.js
-    step-pattern.js        N bars x 16 steps {on, note, accent, slide, len}; heldSteps(), glides()
-    music-generators.js    Music Lab's bass patterns, arpeggio patterns, generatePhrase / varyPhrase (degrees and steps)
-    pattern-generation.js  generatePattern(key, progression, options): modes, 303 layer, variation, edited bars; options schema
-    progression.js         chord progression (1-8 bars of degrees)    evolve.js  evolvePattern, shiftNote
-    form.js                song form: sections, positionAt, loop, immutable edits    song.js  intensity / swing rules
-    tempo-sync.js          divisions -> seconds, reverb length -> decay
-    param-def.js           ParamDef schema: sanitise / defaults / knob mapping
-    synth-params.js        the voice schema (basic + advanced)    fx-params.js   the effects schema
-    instrument-defaults.js default Bass/Lead/Arp, hydrate/serialize one instrument
-    mixer-state.js         audibleChannels(): mute/solo rules
-  sources/   anything with eventsBetween(fromCycle, toCycle) -> NoteEvents
-    step-source.js (multi-bar pattern -> events, held notes, slide chains, humanize)  strudel-source.js (the only Strudel import)
-    cycle-source.js (decorator: tells the generator when a pass through the progression starts)
-    evolving-source.js (decorator: changes the pattern every N bars)  switching-source.js (Steps | Strudel)
-    gated-source.js (decorator: silences the instrument outside its sections / below its intensity threshold)
-    strudel-notation.js  strudel-examples.js
+    timing.js (cycle/step/bpm model, barOf)  math.js (clamp, require*)  rng.js (seeded)  theory.js (10 scales, degrees, chords, shiftNote)
+    note-event.js          NoteEvent, PlayableNote, the NoteSource contract (a pure query)
+    step-pattern.js        N bars x 16 steps {on, note, accent, slide, lengthSteps}; heldSteps(), glides(), readOnly() view
+    param-def.js           ParamDef (range | select | toggle): the one schema for defaults, sanitising, strict patching, knob mapping
+    synth-params.js  fx-params.js (+ toFxSettings: params + bpm -> concrete times)  mixer-state.js (mute/solo rules, faderToDb)
+    music-generators.js    Music Lab's bass / arpeggio tables, generatePhrase / varyPhrase
+    pattern-generation.js  MODES registry, generatorDef options, generatePattern({key, progression, options}, {passIndex, previous, frozen})
+    progression.js  evolve.js  form.js (song form, with* edits, standardForm derived from the registry)  song.js (intensity/swing rules)
+    tempo-sync.js  strudel-examples.js  patch.js (the patch-file format)
+    instrument-definitions.js  THE registry: id, name, voice, generator defaults, minIntensity, fx, mixer, form plan; INSTRUMENT_IDS derives from it
+    instrument-state.js    SOURCE_KINDS, default/hydrate/serialize of one instrument's state
+  sources/   NoteSources: eventsBetween(fromCycle, toCycle) -> NoteEvents, all PURE queries
+    step-source.js  strudel-source.js (the only Strudel import)  strudel-notation.js (ACCENT_GAIN / NORMAL_GAIN)
+    switching-source.js (Steps | Strudel)  gated-source.js (form + intensity)
+  shared/    emitter.js (listener errors isolated)  timers.js (injectable schedule / cancelTimer)
   audio/     Tone lives here only; Tone is injected, so tests use a fake
-    acid-voice.js     MonoSynth (saw/square, 24 dB LP, filter env) -> vibrato -> drive; slide = legato setNote
-    channel-strip.js  voice -> delay send + reverb send -> pan -> fader -> mute/solo gate -> master, meter
-    channel.js        InstrumentChannel = voice + strip      master-bus.js  volume -> limiter -> soft clip -> out
-    voice-mapping.js  fx-mapping.js  (params -> Tone options)    player.js  Transport tick, one track per instrument
-    sound-engine.js   the Channel / Master contracts (typedefs)
+    player.js         Transport tick; lanes {source, engine, onBar}; publishes position and errors
+    acid-voice.js  channel-strip.js  channel.js (InstrumentChannel = voice + strip)  master-bus.js  voice-mapping.js
   app/       application logic without audio or DOM, all collaborators injected
-    instrument.js      THE instrument model: pattern + params + fx + mixer + generator + evolve + face; setters announce parts
-    track.js           an instrument with its generator, evolve policy and note sources (gate -> switch -> evolve -> cycle -> steps)
-    pattern-generator.js  when the pattern is generated (Generate, option/key/progression change, each cycle)   evolve-policy.js  how it mutates
-    song-state.js      key, progression, intensity, swing, form (one object shared by the tracks and the controller)
-    pattern-store.js   owner of one step pattern     session-store.js  persisted schema + debounced writer
-    app-controller.js  transport, tempo, song settings, views, master; applies instrument changes to the audio; AppEvents
+    ports.js           the contracts audio/ implements: SoundEngine, Channel, Master (types only)
+    instrument.js      one instrument's state (strict setters, announces the changed part); pattern-store.js owns pattern + edited
+    track.js           an instrument + its generator, evolve policy and note source; every workflow (generate, link, edit, patch, code)
+    pattern-generator.js  evolve-policy.js
+    channel-binding.js instrument changes -> audio channel (and the cross-channel mute/solo)
+    session-state.js   tempo, key, progression, intensity, swing, form, master (one object shared by tracks and controller)
+    ui-state.js        selected view, face and advanced per instrument       views.js  the one table of views and shortcuts
+    session-store.js   persisted schema (synth-lab:v2) + debounced writer
+    app-controller.js  transport, song settings, views; the only listener of the Player; AppEvents
   infra/     local-store.js: localStorage adapter
-  ui/        one small view per file: app-shell (routes events), header, sidebar, instrument-view
+  ui/        one small view per file: app-shell (routes events, coalesces redraws), header, sidebar, instrument-view
              (sequencer-face + synth-face + fx-section + strudel-editor), song-view, progression-editor, mixer-view,
-             knob/controls (SVG knob, segmented, switch, fader, meter), shortcuts, toast, meter-loop (display only)
-  main.js    composition root: constructs, wires, appends
+             knob/controls, shortcuts, toast, meter-loop, instrument-theme (colours)
+  main.js    composition root
 ```
 
-Dependencies point one way: `ui -> app -> sources/audio -> domain`; `main.js` wires them.
+Dependencies point one way: `ui -> app -> sources/audio -> domain`; `shared/` is below all of them; `audio/` takes only *types* from `app/ports.js`; `main.js` wires everything.
 
-**Time model.** One cycle is one 4/4 bar = 16 steps (`domain/timing.js`); step `i` is cycle position `i/16`, Strudel's cycles line up with it. Sources are asked for absolute cycle numbers counted from the start of playback; a pattern of `bars` bars repeats every `bars` cycles, and the song form maps the absolute bar to a section. The `Player` runs one Transport tick per step and, for each track `{id, source, engine}`, asks the source for the events of that slice and plays them on that track's channel. `NoteEvent` carries `accent` (0..1) and `slide`.
+**Time model.** One *cycle* is one 4/4 bar = 16 steps (`domain/timing.js`); step `i` is cycle position `i/16`, Strudel's cycles line up with it. One run through the chord progression is a *pass* (`passIndex`); "cycle" never means that. Sources are asked for absolute cycle numbers counted from the start of playback; a pattern of `bars` bars repeats every `bars` cycles, and the song form maps the absolute bar to a section.
 
-**Instrument model.** `Instrument` is the single owner of an instrument's state (`pattern`, `edited`, `params`, `fx`, `mixer`, `generator`, `evolve`, `linked`, `key`, `progression`, `minIntensity`, `face`, `advanced`, `source`, `locked`, `code`). Every change goes through a setter that sanitises, then announces the changed part; the controller applies `params`/`fx`/`mixer` to the audio and schedules a save, and the views redraw from the controller's state. Mute and solo of all channels are evaluated together (`audibleChannels`: a solo overrides mute, several solos play together).
+**The audio clock drives the sound and nothing else.** The `Player` ticks once per step. For each lane it (1) at the first step of a bar calls the lane's `onBar(bar)`, (2) asks the lane's source for the events of the slice (a pure query), (3) plays them on the lane's channel. `onBar` is the one place where the music changes by itself: a new pass varies the pattern, then Evolve lands on top (`Track.onBar` states the order). The Player publishes what the screen needs (`position`, and per-lane `error`s) through `subscribe`; listeners are isolated by the emitter, so a throwing view can never cost a note. The `AppController` is the only listener; it republishes `position` and `error` as controller events, and `app-shell` only *marks* what is out of date and redraws in one animation frame — the audio callback never waits for the DOM.
 
-**Generation.** `generatePattern` is a pure function of key, progression, options and the cycle number. The notes, the thinning by density and the 303 layer each draw from their own seeded stream, so changing, say, the accent probability never changes which notes are generated. Cycle 0 is the seed's own music; with *Fresh* every later pass through the progression is generated from a derived seed (`variationSeed`), with *Vary* every second pass keeps the first half of the bars and renews the rest. Playing starts again from the seed's pattern (`PatternGenerator.reset`), so a run is repeatable. The `PatternGenerator` regenerates when you press Generate, change an option, the key, the progression or the link, and at the start of each pass while the variation is not *Keep*; it carries over the *edited* bars and never touches a locked instrument (which is only stretched or cut to the progression's length).
+**State ownership.**
 
-**Slide.** The step source turns a run of slid steps into one long gate (the first note of the chain is sized to cover it) and the following notes of the chain carry `slide: true`; the voice does not retrigger them but `setNote`s the new pitch with portamento. Notes that do not slide retrigger the gate (and the accent adds velocity plus extra filter-envelope depth).
+| State | Owner | Changed through | Announced as |
+| --- | --- | --- | --- |
+| Step pattern + which bars were edited by hand | `PatternStore` (inside `Instrument`) | `editStep`, `replace`, `clear`, `resize` — one operation, one announcement | `pattern` |
+| Voice, effects, mixer, generator options, evolve settings, source, lock, link, own key and progression, from-intensity, humanize, Strudel text | `Instrument` | strict setters (`setParams`, `setFx`, …) | the part name |
+| Workflows across those (generate, link/unlink, edit a step, steps → code, load a patch) | `Track` | its methods | via the instrument |
+| Tempo, song key and progression, intensity, swing, form, master volume | `SessionState` | the `AppController` | `bpm`, `key`, … |
+| Selected view, face and Advanced per instrument | `UiState` | its setters (`controller.ui`) | `view`, `face`, `advanced` |
+| Instrument → audio channel wiring, cross-channel mute/solo | `ChannelBinding` | listens to the instruments | — |
+| Saved copy of all of the above | `SessionStore` | `scheduleSave` after every change | — |
 
-**Tempo sync.** `domain/tempo-sync.js` converts a division or a reverb length to seconds for a BPM; `audio/fx-mapping.js` turns an instrument's `fx` plus the BPM into Tone values, and `AppController.setBpm` re-applies it to every channel, so synced values follow the tempo live. Tone's convolution reverb rebuilds its impulse response whenever its decay or pre-delay is set, so reverb changes are debounced (250 ms after the last change, only when the values really differ); the old tail keeps sounding until the new one is ready. Delay times ramp.
+Every piece of state has exactly one owner; the controller reads them and republishes events, it keeps no copy. `controller.track(id)` gives a view its instrument; `controller.instrumentState(id)` a read-only snapshot of it.
 
-**Adding a parameter** means adding one `ParamDef` line in `synth-params.js` (or `fx-params.js`) and one mapping line in `audio/voice-mapping.js` (or `fx-mapping.js`); the knob, sanitising, defaults and persistence follow.
+**Generation.** `generatePattern` is a pure function of key, progression, options and the pass index. The notes, the thinning by density and the 303 layer each draw from their own seeded stream, so changing, say, the accent probability never changes which notes are generated. Pass 0 is the seed's own music; with *Fresh* every later pass is generated from a derived seed (`variationSeed`), with *Vary* every second pass keeps the first half of the bars and renews the rest. Playback starts again from the seed's pattern (`Track.reset`). The `PatternGenerator` regenerates on Generate, on an option / key / progression / link change and at the start of a pass; it carries over the *edited* bars and never touches a locked instrument (only stretched or cut to the progression's length). Humanize is a playback setting of the step source, so changing it never regenerates anything.
+
+**Slide.** The step source turns a run of slid steps into one long gate and the following notes carry `glideFromPrevious: true`; the voice does not retrigger them but `setNote`s the new pitch with portamento. Notes that do not slide retrigger the gate (the accent adds velocity plus extra filter-envelope depth).
+
+**Tempo sync.** `domain/tempo-sync.js` converts a division or a reverb length to seconds for a BPM; `toFxSettings` (domain) turns an instrument's `fx` plus the BPM into seconds, the UI shows the same numbers, and `ChannelBinding.applyTempo` re-applies them to every channel on a BPM change. Tone's convolution reverb rebuilds its impulse response whenever its decay or pre-delay is set, so reverb changes are debounced (250 ms, only when the values really differ).
+
+**Adding an instrument** means one entry in `domain/instrument-definitions.js` (and a colour in `ui/instrument-theme.js`); ids, defaults, the standard form, tracks, channels, sidebar, shortcuts, mixer strips and saved state follow from it. **Adding a parameter** means one `ParamDef` line in `synth-params.js` / `fx-params.js` / `pattern-generation.js` plus its mapping in `audio/voice-mapping.js` for a voice parameter; the knob or select, sanitising, strict patching and persistence follow (the Generate panel is derived from the definitions).
 
 ### UI conventions
 
-Callbacks are named `onXChange` / `onXRequest` and fire **only for user input**. Programmatic methods (`set`, `refresh`, `setPlayhead`) never fire them, so state can be pushed into a control without feedback loops. Views read state from the controller and redraw in `refresh()`; anything with window listeners returns `dispose()`.
+- Callbacks are named `onXChange` / `onXRequest` and fire **only for user input**. Programmatic methods named `set*` (`setPlayhead`, `setActive`, …) are **silent** — they never fire those callbacks — so state can be pushed into a control without feedback loops; the same goes for `refresh()`. (Domain functions that return a changed copy are named `with*`.)
+- Views read state from the controller and redraw in `refresh()`; the shell calls it from one animation frame, never from an event. Anything with window listeners, subscriptions or timers returns `dispose()`.
+- Units are in the name wherever a number leaves the domain (`delayTimeMs`, `reverbDecaySeconds`, `slideSeconds`, `unisonSpreadCents`, `durationSeconds`); a `*Send` is a 0..1 level.
+
+**A trade-off we accepted (CA-002).** The selected view and each instrument's face / Advanced switch are *UI state*, kept in `app/ui-state.js` and saved in their own `ui` slice of the session. They are not in the domain (the instrument model has no face or colour), but they do live in the application layer and travel in the same saved snapshot, because a user expects the screen to come back as they left it. The cost is that `app/` knows that a screen exists; the alternative — a second store and a second schema in `ui/` — would duplicate the persistence and the event plumbing for three fields, so we kept one session and one writer and made the boundary explicit instead.
 
 ### Error policy
 
-- **Programmer errors throw**; a lookup of an unknown id or kind is always a `RangeError` (instrument id, view, scale, division, duplicate track id), `TypeError` is for the wrong kind of value (a non-note given to `StepPattern.set`, a non-numeric tempo). `StepPattern.set` is strict; only `fromJSON` repairs bad data. The form editing functions (`setActive`, `moveSection`, …) throw `RangeError` for a section or instrument that does not exist; `generatePattern` throws for an unknown scale.
-- **Silent normalisation happens only at I/O boundaries**: loading saved state (`hydrateSession`, `hydrateInstrument`), `StepPattern.fromJSON`, `sanitizeSynthParams` / `sanitizeFxParams` / `sanitizeGeneratorOptions` / `sanitizeProgression` / `sanitizeForm` / `sanitizeKey` for values from the UI or files, and NaN or out-of-range numbers from user Strudel code (`createNoteEvent`). Patch files must say `format: "synth-lab-patch"`; anything else is shown to the user. Saved state of an older schema version is ignored and the defaults are used.
-- **User code never throws into the audio clock**: `StrudelSource.evaluate` returns `{ok, error}` and keeps the previous pattern; a source that throws while playing is reported through `onSourceError`, a channel failure through `onEngineError`, once per track until it recovers; the other tracks keep playing.
-- **User gestures never leave an unhandled rejection**: if audio cannot start, `togglePlay` and `auditionNote` publish an `error` event (toast). A second Play click while audio is still starting is ignored.
-- **Cancelling is not an error** (closing the patch dialog resolves `null`); **unavailable storage is not an error** (`createLocalStore` falls back to a no-op store).
-- **Leaving the page**: `pagehide` / `visibilitychange` flush a pending save; `pagehide` also disposes controller, player, views and audio nodes unless the page may return from the back/forward cache.
+- **Strict setters (programmer errors throw).** A value of the wrong kind (non-finite number, wrong type) is a `TypeError`; an unknown option, key or id (instrument, view, scale, division, source, duplicate lane) is a `RangeError`; a number outside its range is **clamped**. This holds for every `set*` on `Instrument`, `SessionState`, `UiState`, `Player.setSwing/setBpm`, `StepPattern.set`, `patchSet` and the `with*` form functions. A rejected call changes nothing and announces nothing.
+- **Lenient boundaries repair.** Data that comes from outside is sanitised, never thrown at: `hydrateSession`, `hydrateInstrument`, `sanitize*`, `StepPattern.fromJSON`, `sanitizeForm`, a patch file's values (`parsePatch` checks the shape — anything that is not a patch is a `PatchFormatError` shown to the user), and NaN or out-of-range numbers from user Strudel code (`createNoteEvent`). Saved state of another schema version is ignored and the defaults are used.
+- **User code never throws into the audio clock.** `StrudelSource.evaluate` returns `{ok, error}` and keeps the previous pattern. A lane's `onBar`, source or engine that throws is reported by the Player once per stage until it works again; the other lanes and the transport keep going. A listener that throws is isolated by the emitter.
+- **One path for failures the user should see.** Everything — audio that cannot start, a lane failure, a throwing view, a bad patch, a Strudel text that does not evaluate on restore — ends as an `error` event on the controller and a toast (`controller.reportError`).
+- **Gestures leave no unhandled rejection.** A second Play click while audio is starting is ignored; `stop()` is idempotent and cancels a pending start (the stop wins). **Cancelling is not an error**; **unavailable storage is not an error** (`createLocalStore` falls back to a no-op store).
+- **Leaving the page:** `pagehide` / `visibilitychange` flush a pending save; `pagehide` also disposes controller, player, views and audio nodes unless the page may return from the back/forward cache.
 
 ### Tests and verification
 
-`npm test` (112 tests, no browser) covers the domain (every bass/arpeggio pattern, phrase and varied phrase: in key, in range, deterministic, different seed differs; accent/slide probabilities; progression bar counting; pattern length = bars × 16; form position, looping and editing; intensity gating; link/unlink; evolve; tempo sync, schemas, mixer rules), sources (multi-bar, held notes, slide chains, humanize, gating, Strudel), audio with a fake Tone (voice, strip, master, player, swing, debounce), the application layer (controller, instrument, session, hand-edited bars staying until Generate) and the pure UI helpers. The DOM, Tone's real audio graph and `Tone.Offline` renders were verified separately in Chromium with Playwright (see the delivery notes); nothing here is judged by ear.
+`npm test` (141 tests, no browser) covers the domain (every bass/arpeggio family, phrase and varied phrase: in key, in range, deterministic; the registries and ParamDefs; strict vs lenient; form; fx settings; mixer rules; the patch file), the sources (pure queries, multi-bar, held notes, slide chains, humanize, gating, Strudel gain → accent), audio with a fake Tone (voice, strip with injected timers, master, Player lanes: bar hook before source, stage-wise error reporting, stop-wins, listener isolation, swing), the application layer (PatternStore atomic operations, Instrument, Track workflows and `onBar` order, ChannelBinding, controller events, restore, idempotent stop, error routing, persistence incl. the `synth-lab:v2` key) and the pure UI helpers. The DOM, Tone's real audio graph and `Tone.Offline` renders were verified separately in Chromium with Playwright; nothing here is judged by ear. The DOM itself (app-shell coalescing, views) has no unit tests.
 
 ## Licence note
 

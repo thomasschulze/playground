@@ -4,9 +4,8 @@
 import { h } from './dom.js';
 import { createKnob } from './knob.js';
 import { createSwitch, createSelect } from './controls.js';
-import { fxDef } from '../domain/fx-params.js';
+import { fxDef, toFxSettings } from '../domain/fx-params.js';
 import { DIVISIONS, REVERB_LENGTHS } from '../domain/tempo-sync.js';
-import { toFxSettings } from '../audio/fx-mapping.js';
 
 const choices = (list) => list.map((d) => ({ id: d.id, label: d.label }));
 const milliseconds = (seconds) => (seconds >= 1 ? `${seconds.toFixed(2)} s` : `${Math.round(seconds * 1000)} ms`);
@@ -16,15 +15,16 @@ const milliseconds = (seconds) => (seconds >= 1 ? `${seconds.toFixed(2)} s` : `$
  * @returns {{element: HTMLElement, refresh: () => void}}
  */
 export function createFxSection({ id, controller }) {
-  const fx = () => controller.instrument(id).fx;
+  const instrument = controller.track(id).instrument;
+  const fx = () => instrument.get('fx');
   const initial = fx();
-  const set = (patch) => controller.setFx(id, patch);
+  const set = (patch) => instrument.setFx(patch);
 
   const knob = (key, label) => createKnob({ def: fxDef(key), label, value: initial[key], onChange: (value) => set({ [key]: value }) });
   const knobs = {
     delayTimeMs: knob('delayTimeMs', 'Time'), delayFeedback: knob('delayFeedback', 'Feedback'), delayTone: knob('delayTone', 'Tone'),
-    delayMix: knob('delayMix', 'Send'),
-    reverbDecay: knob('reverbDecay', 'Decay'), reverbPreDelayMs: knob('reverbPreDelayMs', 'Pre-delay'), reverbMix: knob('reverbMix', 'Send'),
+    delaySend: knob('delaySend', 'Send'),
+    reverbDecaySeconds: knob('reverbDecaySeconds', 'Decay'), reverbPreDelayMs: knob('reverbPreDelayMs', 'Pre-delay'), reverbSend: knob('reverbSend', 'Send'),
   };
   const delaySync = createSwitch({ label: 'Sync to tempo', value: initial.delaySync, onChange: (value) => set({ delaySync: value }) });
   const delayDivision = createSelect({ label: 'Time', options: choices(DIVISIONS), value: initial.delayDivision, onChange: (value) => set({ delayDivision: value }) });
@@ -36,10 +36,10 @@ export function createFxSection({ id, controller }) {
 
   const delayCard = h('section', { class: 'card fx', 'aria-label': 'Delay' },
     h('header', { class: 'card-head' }, h('h3', { text: 'Delay' }), delayReadout, h('span', { class: 'spacer' }), delaySync.element),
-    h('div', { class: 'knob-row' }, delayDivision.element, knobs.delayTimeMs.element, knobs.delayFeedback.element, knobs.delayTone.element, knobs.delayMix.element));
+    h('div', { class: 'knob-row' }, delayDivision.element, knobs.delayTimeMs.element, knobs.delayFeedback.element, knobs.delayTone.element, knobs.delaySend.element));
   const reverbCard = h('section', { class: 'card fx', 'aria-label': 'Reverb' },
     h('header', { class: 'card-head' }, h('h3', { text: 'Reverb' }), reverbReadout, h('span', { class: 'spacer' }), reverbSync.element),
-    h('div', { class: 'knob-row' }, reverbLength.element, reverbPre.element, knobs.reverbDecay.element, knobs.reverbPreDelayMs.element, knobs.reverbMix.element));
+    h('div', { class: 'knob-row' }, reverbLength.element, reverbPre.element, knobs.reverbDecaySeconds.element, knobs.reverbPreDelayMs.element, knobs.reverbSend.element));
 
   const element = h('div', { class: 'fx-row' }, delayCard, reverbCard);
 
@@ -55,11 +55,11 @@ export function createFxSection({ id, controller }) {
     knobs.delayTimeMs.element.classList.toggle('hidden', f.delaySync);
     reverbLength.element.classList.toggle('hidden', !f.reverbSync);
     reverbPre.element.classList.toggle('hidden', !f.reverbSync);
-    knobs.reverbDecay.element.classList.toggle('hidden', f.reverbSync);
+    knobs.reverbDecaySeconds.element.classList.toggle('hidden', f.reverbSync);
     knobs.reverbPreDelayMs.element.classList.toggle('hidden', f.reverbSync);
     const s = toFxSettings(f, controller.bpm);
-    delayReadout.textContent = `${milliseconds(s.delayTime)} @ ${controller.bpm} BPM`;
-    reverbReadout.textContent = `${milliseconds(s.reverbDecay)} tail · ${milliseconds(s.reverbPreDelay)} pre-delay`;
+    delayReadout.textContent = `${milliseconds(s.delayTimeSeconds)} @ ${controller.bpm} BPM`;
+    reverbReadout.textContent = `${milliseconds(s.reverbDecaySeconds)} tail · ${milliseconds(s.reverbPreDelaySeconds)} pre-delay`;
   }
 
   refresh();

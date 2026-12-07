@@ -12,6 +12,9 @@ export const MAX_BPM = 200;
 /** Tolerance when mapping a floating-point cycle position to a whole bar or step index. */
 export const CYCLE_EPSILON = 1e-9;
 
+/** The whole bar (counted from 0) that the cycle position `cycle` lies in; tolerant of floating-point error just below a bar line. */
+export const barOf = (cycle) => Math.floor(cycle + CYCLE_EPSILON) || 0; // `|| 0` turns -0 into 0
+
 /** Seconds one cycle (bar) lasts at `bpm` beats per minute. */
 export const cycleSeconds = (bpm) => (60 / bpm) * CYCLE_BEATS;
 

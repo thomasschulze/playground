@@ -5,6 +5,10 @@
 //  - Callbacks are named `onXChange` (a value the user changed) or `onXRequest` (an action the user asked for) and fire ONLY
 //    for user input. Programmatic methods (`set`, `refresh`, `setPlayhead`, ...) never fire them, so state can be pushed
 //    into a control without feedback loops.
+//  - Naming of verbs: on a control (`createSlider(...).set(v)`), a view and the song/session state, `set*` is SILENT: it shows or
+//    stores a value and announces nothing. Changes that the app must hear about go through the controller or the model
+//    (`controller.setBpm`, `instrument.setParams`), which sanitise, persist and publish an event. Pure functions that return a
+//    changed copy (the form) are named `with*`.
 //  - Views read state from the AppController and redraw in `refresh()`; they never keep a second copy of it.
 //  - Anything that adds window or document listeners returns `dispose()`.
 

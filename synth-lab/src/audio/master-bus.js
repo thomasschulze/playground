@@ -1,10 +1,7 @@
 // The master bus: every channel feeds `input`; it ends in a volume, a limiter, a soft clip and the speakers.
-// Tone is injected. Implements `Master` (see sound-engine.js).
+// Tone is injected. Implements `Master` (see app/ports.js).
 
-import { MIN_VOLUME_DB } from '../domain/instrument-defaults.js';
-
-/** Fader value (dB) -> Tone volume: the bottom of the fader is silence. */
-export const faderToDb = (db) => (db <= MIN_VOLUME_DB ? -Infinity : db);
+import { faderToDb } from '../domain/mixer-state.js';
 
 export class MasterBus {
   /** @param {typeof import('tone')} Tone @param {number} volumeDb */

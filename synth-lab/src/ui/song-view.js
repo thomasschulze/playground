@@ -5,16 +5,17 @@ import { h } from './dom.js';
 import { createSelect, createSwitch, createSlider } from './controls.js';
 import { createProgressionEditor } from './progression-editor.js';
 import { ROOT_NOTES, SCALE_TYPES } from '../domain/theory.js';
-import { INSTRUMENT_IDS } from '../domain/instrument-defaults.js';
+import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
 import { MAX_SWING } from '../domain/song.js';
 import {
-  standardForm, totalBars, addSection, removeSection, moveSection, setSectionBars, setActive, setLoopFrom, setLoop,
+  standardForm, totalBars, addSection, removeSection, moveSection, withSectionBars, withActive, withLoopFrom, withLoop,
   MIN_SECTION_BARS, MAX_SECTION_BARS, MAX_SECTIONS,
 } from '../domain/form.js';
+import { instrumentColour } from './instrument-theme.js';
 
 /**
  * @param {{controller: import('../app/app-controller.js').AppController}} deps
- * @returns {{element: HTMLElement, refresh: () => void, setPosition: (position: {section: number, barInSection: number, sectionBars: number}|null) => void}}
+ * @returns {{element: HTMLElement, refresh: () => void, setPosition: (position: import('../domain/form.js').SongPosition|null) => void}}
  */
 export function createSongView({ controller }) {
   const edit = (change) => controller.setForm(change(controller.form));
@@ -41,14 +42,14 @@ export function createSongView({ controller }) {
   const body = h('tbody');
   const table = h('table', { class: 'form-table' },
     h('thead', {}, h('tr', {}, h('th', { text: '#' }), h('th', { text: 'Bars' }),
-      ...INSTRUMENT_IDS.map((id) => h('th', { text: controller.instrument(id).name })), h('th', { class: 'actions', text: '' }))),
+      ...INSTRUMENT_IDS.map((id) => h('th', { text: controller.track(id).name })), h('th', { class: 'actions', text: '' }))),
     body);
   const addButton = h('button', { type: 'button', class: 'btn', text: 'Add section', onClick: () => edit(addSection) });
   const standardButton = h('button', { type: 'button', class: 'btn ghost', text: 'Standard form', title: '4 / 8 / 8 / 4 / 8 bars: the bass opens, the arp and the lead join in turn',
     onClick: () => controller.setForm(standardForm()) });
-  const loop = createSwitch({ label: 'Loop', hint: 'Start over after the last section (off: stop)', value: controller.form.loop, onChange: (value) => edit((f) => setLoop(f, value)) });
+  const loop = createSwitch({ label: 'Loop', hint: 'Start over after the last section (off: stop)', value: controller.form.loop, onChange: (value) => edit((f) => withLoop(f, value)) });
   const loopFrom = createSelect({ label: 'Loop from', compact: true, options: [{ id: '0', label: 'Section 1' }], value: '0',
-    onChange: (value) => edit((f) => setLoopFrom(f, Number(value))) });
+    onChange: (value) => edit((f) => withLoopFrom(f, Number(value))) });
   const total = h('span', { class: 'hint' });
   const formCard = h('section', { class: 'card song-form', 'aria-label': 'Form' },
     h('header', { class: 'card-head' }, h('h3', { text: 'Form' }), total, h('span', { class: 'spacer' }), standardButton, addButton),
@@ -61,15 +62,15 @@ export function createSongView({ controller }) {
     body.replaceChildren(...form.sections.map((section, index) => {
       const bars = h('div', { class: 'bars-stepper' },
         h('button', { type: 'button', class: 'icon-button', text: '−', 'aria-label': `Section ${index + 1} one bar shorter`, disabled: section.bars <= MIN_SECTION_BARS,
-          onClick: () => edit((f) => setSectionBars(f, index, section.bars - 1)) }),
+          onClick: () => edit((f) => withSectionBars(f, index, section.bars - 1)) }),
         h('span', { class: 'bars-value', text: String(section.bars) }),
         h('button', { type: 'button', class: 'icon-button', text: '+', 'aria-label': `Section ${index + 1} one bar longer`, disabled: section.bars >= MAX_SECTION_BARS,
-          onClick: () => edit((f) => setSectionBars(f, index, section.bars + 1)) }));
+          onClick: () => edit((f) => withSectionBars(f, index, section.bars + 1)) }));
       const toggles = INSTRUMENT_IDS.map((id) => {
         const on = section.active.includes(id);
-        const button = h('button', { type: 'button', class: 'inst-toggle', 'aria-pressed': String(on), 'aria-label': `${controller.instrument(id).name} in section ${index + 1}`,
-          onClick: () => edit((f) => setActive(f, index, id, !on)) }, h('span', { class: 'dot', 'aria-hidden': 'true' }));
-        button.style.setProperty('--inst', controller.instrument(id).colour);
+        const button = h('button', { type: 'button', class: 'inst-toggle', 'aria-pressed': String(on), 'aria-label': `${controller.track(id).name} in section ${index + 1}`,
+          onClick: () => edit((f) => withActive(f, index, id, !on)) }, h('span', { class: 'dot', 'aria-hidden': 'true' }));
+        button.style.setProperty('--inst', instrumentColour(id));
         return h('td', {}, button);
       });
       const actions = h('td', { class: 'actions' },

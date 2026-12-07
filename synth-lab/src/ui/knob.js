@@ -3,7 +3,20 @@
 
 import { h, s } from './dom.js';
 import { clamp } from '../domain/math.js';
-import { toUnit, fromUnit } from '../domain/param-def.js';
+
+/** Knob position 0..1 of a range value (log-scaled when the definition says so). Symmetric with `fromNormalized`. */
+export function toNormalized(def, value) {
+  const v = clamp(value, def.min, def.max);
+  return def.scale === 'log'
+    ? Math.log(v / def.min) / Math.log(def.max / def.min)
+    : (v - def.min) / (def.max - def.min);
+}
+
+/** The range value at knob position `normalized` (0..1). */
+export function fromNormalized(def, normalized) {
+  const u = clamp(normalized, 0, 1);
+  return def.scale === 'log' ? def.min * Math.pow(def.max / def.min, u) : def.min + u * (def.max - def.min);
+}
 
 const SWEEP_DEGREES = 270;
 const START_DEGREES = -135;
@@ -45,7 +58,7 @@ export function createKnob({ def, value, onChange, label = def.label, format = d
   const centre = size / 2;
   const radius = centre - 4;
   const bipolar = def.min < 0 && def.max > 0;
-  const zeroUnit = bipolar ? toUnit(def, 0) : 0;
+  const zeroUnit = bipolar ? toNormalized(def, 0) : 0;
   const unitDegrees = (unit) => START_DEGREES + unit * SWEEP_DEGREES;
 
   const track = s('path', { class: 'knob-track', d: arcPath(centre, radius, START_DEGREES, START_DEGREES + SWEEP_DEGREES) });
@@ -60,7 +73,7 @@ export function createKnob({ def, value, onChange, label = def.label, format = d
   let current = value;
 
   function draw() {
-    const unit = toUnit(def, current);
+    const unit = toNormalized(def, current);
     const from = bipolar ? unitDegrees(zeroUnit) : START_DEGREES;
     const to = unitDegrees(unit);
     arc.setAttribute('d', Math.abs(to - from) < 0.5 ? '' : arcPath(centre, radius, Math.min(from, to), Math.max(from, to)));
@@ -72,7 +85,7 @@ export function createKnob({ def, value, onChange, label = def.label, format = d
 
   /** The user moved the knob to `unit`: snap to the definition's step, redraw, tell the owner. */
   function move(unit) {
-    const raw = fromUnit(def, clamp(unit, 0, 1));
+    const raw = fromNormalized(def, clamp(unit, 0, 1));
     const next = def.step ? clamp(Number((Math.round(raw / def.step) * def.step).toFixed(6)), def.min, def.max) : raw;
     if (next === current) return;
     current = next;
@@ -84,7 +97,7 @@ export function createKnob({ def, value, onChange, label = def.label, format = d
   element.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     element.setPointerCapture(event.pointerId);
-    drag = { y: event.clientY, unit: toUnit(def, current) };
+    drag = { y: event.clientY, unit: toNormalized(def, current) };
     element.focus();
     element.classList.add('dragging');
     event.preventDefault();
@@ -99,14 +112,14 @@ export function createKnob({ def, value, onChange, label = def.label, format = d
   element.addEventListener('pointercancel', endDrag);
   element.addEventListener('wheel', (event) => {
     event.preventDefault();
-    move(toUnit(def, current) + (event.deltaY < 0 ? 1 : -1) * WHEEL_STEP * (event.shiftKey ? FINE_FACTOR : 1));
+    move(toNormalized(def, current) + (event.deltaY < 0 ? 1 : -1) * WHEEL_STEP * (event.shiftKey ? FINE_FACTOR : 1));
   }, { passive: false });
   element.addEventListener('dblclick', () => {
     current = NaN; // force the change even when the knob already sits at the default
-    move(toUnit(def, def.default));
+    move(toNormalized(def, def.default));
   });
   element.addEventListener('keydown', (event) => {
-    const unit = toUnit(def, current);
+    const unit = toNormalized(def, current);
     const coarse = event.shiftKey;
     const keys = {
       ArrowUp: () => nudgeUnit(unit, 1, coarse), ArrowRight: () => nudgeUnit(unit, 1, coarse),

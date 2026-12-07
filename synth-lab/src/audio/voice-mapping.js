@@ -14,18 +14,18 @@ export const filterQ = (resonance) => MIN_Q + resonance * (MAX_Q - MIN_Q);
 
 /** Filter envelope depth in octaves; an accented note opens the filter further. */
 export function envelopeOctaves(params, accent = 0) {
-  return params.envMod * MAX_ENV_OCTAVES * (1 + ACCENT_ENV_BOOST * params.accent * accent);
+  return params.envMod * MAX_ENV_OCTAVES * (1 + ACCENT_ENV_BOOST * params.accentAmount * accent);
 }
 
 /** Loudness of one note (0..1): base velocity, boosted by the accent scaled by the Accent knob. */
 export function noteVelocity(velocity, accent, params) {
-  return Math.min(1, velocity * (1 + ACCENT_LEVEL_BOOST * params.accent * accent));
+  return Math.min(1, velocity * (1 + ACCENT_LEVEL_BOOST * params.accentAmount * accent));
 }
 
 /** The oscillator part of the voice options. Unison spread > 0 turns the oscillator into a pair of detuned ones. */
 export function oscillatorOptions(params) {
-  return params.detune > 0
-    ? { type: `fat${params.waveform}`, count: 2, spread: params.detune }
+  return params.unisonSpreadCents > 0
+    ? { type: `fat${params.waveform}`, count: 2, spread: params.unisonSpreadCents }
     : { type: params.waveform };
 }
 

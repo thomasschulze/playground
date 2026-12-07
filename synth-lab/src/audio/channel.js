@@ -1,4 +1,4 @@
-// The sound of one instrument: its 303 voice feeding its channel strip. Implements `Channel` (see sound-engine.js).
+// The sound of one instrument: its 303 voice feeding its channel strip. Implements `Channel` (see app/ports.js).
 
 import { AcidVoice } from './acid-voice.js';
 import { ChannelStrip } from './channel-strip.js';
@@ -6,10 +6,10 @@ import { ChannelStrip } from './channel-strip.js';
 export class InstrumentChannel {
   /**
    * @param {typeof import('tone')} Tone
-   * @param {{input: any}} master
+   * @param {import('../app/ports.js').MasterInput} master
    * @param {{params: import('../domain/synth-params.js').SynthParams, fx: import('../domain/fx-params.js').FxParams,
-   *   mixer: {volumeDb: number, pan: number, audible: boolean}, bpm: number}} initial
-   * @param {ConstructorParameters<typeof ChannelStrip>[4]} [timers]
+   *   mixer: import('../app/ports.js').ChannelMix, bpm: number}} initial
+   * @param {import('../shared/timers.js').Timers} [timers]
    */
   constructor(Tone, master, { params, fx, mixer, bpm }, timers) {
     this._voice = new AcidVoice(Tone, params);
@@ -18,7 +18,7 @@ export class InstrumentChannel {
     this._strip.applyMixer(mixer);
   }
 
-  /** Resolves when the reverb is ready (offline rendering). */
+  /** Resolves when the reverb is ready (offline rendering waits for it). */
   get ready() { return this._strip.ready; }
 
   playNote(note) { this._voice.playNote(note); }

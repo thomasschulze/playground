@@ -1,5 +1,5 @@
 // The 303-style voice: one Tone.MonoSynth (saw or square, 24 dB resonant filter, filter envelope) followed by vibrato and drive.
-// Tone is injected so tests can substitute a fake. Implements the voice half of `Channel` (see sound-engine.js).
+// Tone is injected so tests can substitute a fake. Implements the voice half of `Channel` (see app/ports.js).
 //
 // Gate model: a normal note opens the gate for `duration` (triggerAttackRelease). A slid note does NOT re-open it: if the
 // previous gate is still open at the note's start the pitch glides there with `setNote`, otherwise it is played normally.
@@ -45,19 +45,19 @@ export class AcidVoice {
     this._drive.set(fx.drive);
   }
 
-  /** @param {import('./sound-engine.js').PlayableNote} note */
-  playNote({ note, duration, time = this._Tone.now(), velocity, accent, slide }) {
+  /** @param {import('../domain/note-event.js').PlayableNote} note */
+  playNote({ note, durationSeconds, startTimeSeconds = this._Tone.now(), velocity, accent, glideFromPrevious }) {
     const params = this._params;
-    const glides = slide && this._gateEnd !== null && time <= this._gateEnd + GATE_EPSILON;
+    const glides = glideFromPrevious && this._gateEnd !== null && startTimeSeconds <= this._gateEnd + GATE_EPSILON;
     if (glides) {
-      this._synth.portamento = params.slide;
-      this._synth.setNote(note, time);
+      this._synth.portamento = params.slideSeconds;
+      this._synth.setNote(note, startTimeSeconds);
       return;
     }
-    this._synth.portamento = params.portamentoMode === 'always' ? params.slide : 0;
+    this._synth.portamento = params.portamentoMode === 'always' ? params.slideSeconds : 0;
     this._synth.filterEnvelope.octaves = envelopeOctaves(params, accent);
-    this._synth.triggerAttackRelease(note, duration, time, noteVelocity(velocity, accent, params));
-    this._gateEnd = time + duration;
+    this._synth.triggerAttackRelease(note, durationSeconds, startTimeSeconds, noteVelocity(velocity, accent, params));
+    this._gateEnd = startTimeSeconds + durationSeconds;
   }
 
   /** Closes the gate now. */

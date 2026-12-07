@@ -51,6 +51,20 @@ export function scaleTypeLabel(id) {
 
 export const DEFAULT_KEY = Object.freeze({ root: 'C', scaleType: 'aeolian' });
 
+/**
+ * Applies a patch to a key, strictly (the counterpart of the lenient `sanitizeKey`).
+ * @param {Key} current
+ * @param {Partial<Key>} patch
+ * @returns {Key}
+ * @throws {RangeError} for a root or scale that does not exist
+ */
+export function patchKey(current, patch) {
+  const next = { ...current, ...Object.fromEntries(Object.entries(patch ?? {}).filter(([, v]) => v !== undefined)) };
+  if (!ROOT_NOTES.includes(next.root)) throw new RangeError(`Unknown root: ${JSON.stringify(next.root)}`);
+  if (!isScaleType(next.scaleType)) throw new RangeError(`Unknown scale: ${JSON.stringify(next.scaleType)}`);
+  return { root: next.root, scaleType: next.scaleType };
+}
+
 /** Sanitises a key from saved data or the UI. @returns {Key} */
 export function sanitizeKey(key) {
   return {
@@ -129,4 +143,19 @@ export function scalePool(key, octave) {
   const n = SCALES[key.scaleType].length;
   const root = rootMidi(key.root) + 12 * octave;
   return Array.from({ length: 4 * n }, (_, i) => midiToNote(degreeToMidi(root, key.scaleType, i - n)));
+}
+
+/**
+ * The note one pool position above (`direction` 1) or below (-1) `note`. A note outside the pool (e.g. after a key change)
+ * moves to the nearest pool note in that direction; at either end of the pool it stays at the end.
+ * @param {string[]} pool  notes of the key, lowest first
+ * @param {string} note
+ * @param {1|-1} direction
+ */
+export function shiftNote(pool, note, direction) {
+  const midi = noteToMidi(note);
+  const poolMidi = pool.map(noteToMidi);
+  if (direction > 0) return pool[poolMidi.findIndex((m) => m > midi)] ?? pool[pool.length - 1];
+  const below = poolMidi.map((m, i) => (m < midi ? i : -1)).filter((i) => i >= 0);
+  return pool[below.length > 0 ? below[below.length - 1] : 0];
 }

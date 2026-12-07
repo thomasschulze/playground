@@ -1,22 +1,23 @@
 // A NoteSource decorator that silences its source in the bars where `isActive(bar)` is false (the song form and the
-// intensity threshold). The wrapped source is queried either way, so whatever it does by itself (varying, evolving)
-// keeps its rhythm while the instrument is out.
+// intensity threshold). The wrapped source is queried either way, so it stays a pure pass-through of its own rhythm.
 
-import { CYCLE_EPSILON } from '../domain/timing.js';
+import { barOf } from '../domain/timing.js';
+import { requireFunction } from '../domain/math.js';
 
 export class GatedSource {
   /**
    * @param {import('../domain/note-event.js').NoteSource} inner
-   * @param {(bar: number) => boolean} isActive  asked with the bar (counted from the start of playback) of each query
+   * @param {{isActive: (bar: number) => boolean}} callbacks  `isActive` is asked with the bar (counted from the start of playback) of each query
+   * @throws {TypeError} when `isActive` is not a function
    */
-  constructor(inner, isActive) {
+  constructor(inner, { isActive }) {
     this._inner = inner;
-    this._isActive = isActive;
+    this._isActive = requireFunction(isActive, 'GatedSource isActive');
   }
 
   /** @returns {import('../domain/note-event.js').NoteEvent[]} */
   eventsBetween(fromCycle, toCycle) {
     const events = this._inner.eventsBetween(fromCycle, toCycle);
-    return this._isActive(Math.floor(fromCycle + CYCLE_EPSILON)) ? events : [];
+    return this._isActive(barOf(fromCycle)) ? events : [];
   }
 }

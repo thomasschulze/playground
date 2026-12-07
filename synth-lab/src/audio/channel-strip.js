@@ -5,44 +5,41 @@
 // and keeps the old one until the new one is ready. So reverb changes are debounced: dragging a knob or the tempo triggers
 // one regeneration, 250 ms after the last change, and never from inside an audio callback.
 
-import { toFxSettings } from './fx-mapping.js';
-import { faderToDb } from './master-bus.js';
+import { toFxSettings, MAX_DELAY_SECONDS } from '../domain/fx-params.js';
+import { faderToDb } from '../domain/mixer-state.js';
+import { defaultTimers } from '../shared/timers.js';
 
 export const REVERB_DEBOUNCE_MS = 250;
 const GATE_RAMP_SECONDS = 0.02;
 const DELAY_RAMP_SECONDS = 0.05;
 const REVERB_EPSILON = 1e-3;
 
-const defaultSchedule = (callback, ms) => setTimeout(callback, ms);
-const defaultCancel = (id) => clearTimeout(id);
-
 export class ChannelStrip {
   /**
    * @param {typeof import('tone')} Tone
-   * @param {{input: any}} master  the bus to feed (any object with a Tone node as `input`)
+   * @param {import('../app/ports.js').MasterInput} master  the bus to feed
    * @param {import('../domain/fx-params.js').FxParams} fx
    * @param {number} bpm
-   * @param {{schedule?: (callback: () => void, ms: number) => any, cancel?: (id: any) => void}} [timers]  injectable for tests
+   * @param {import('../shared/timers.js').Timers} [timers]  injectable for tests
    */
-  constructor(Tone, master, fx, bpm, { schedule = defaultSchedule, cancel = defaultCancel } = {}) {
+  constructor(Tone, master, fx, bpm, timers = defaultTimers) {
     const settings = toFxSettings(fx, bpm);
-    this._schedule = (callback, ms) => schedule(callback, ms);
-    this._cancel = (id) => cancel(id);
+    this._timers = timers;
     this._timer = null;
     this._reverbTarget = null;
 
     this.input = new Tone.Gain(1);
     this._dry = new Tone.Gain(1);
     this._delaySend = new Tone.Gain(settings.delaySend);
-    this._delay = new Tone.FeedbackDelay({ delayTime: settings.delayTime, feedback: settings.delayFeedback, maxDelay: 4, wet: 1 });
-    this._delayTone = new Tone.Filter(settings.delayTone, 'lowpass');
+    this._delay = new Tone.FeedbackDelay({ delayTime: settings.delayTimeSeconds, feedback: settings.delayFeedback, maxDelay: MAX_DELAY_SECONDS, wet: 1 });
+    this._delayTone = new Tone.Filter(settings.delayToneHz, 'lowpass');
     this._reverbSend = new Tone.Gain(settings.reverbSend);
-    this._reverb = new Tone.Reverb({ decay: settings.reverbDecay, preDelay: settings.reverbPreDelay, wet: 1 });
+    this._reverb = new Tone.Reverb({ decay: settings.reverbDecaySeconds, preDelay: settings.reverbPreDelaySeconds, wet: 1 });
     this._pan = new Tone.Panner(0);
     this._volume = new Tone.Volume(0);
     this._gate = new Tone.Gain(1);
     this._meter = new Tone.Meter({ normalRange: true, smoothing: 0.85 });
-    this._appliedReverb = { decay: settings.reverbDecay, preDelay: settings.reverbPreDelay };
+    this._appliedReverb = { decay: settings.reverbDecaySeconds, preDelay: settings.reverbPreDelaySeconds };
 
     this.input.fan(this._dry, this._delaySend, this._reverbSend);
     this._dry.connect(this._pan);
@@ -65,13 +62,13 @@ export class ChannelStrip {
     const s = toFxSettings(fx, bpm);
     this._delaySend.gain.value = s.delaySend;
     this._reverbSend.gain.value = s.reverbSend;
-    this._delay.delayTime.rampTo(s.delayTime, DELAY_RAMP_SECONDS);
+    this._delay.delayTime.rampTo(s.delayTimeSeconds, DELAY_RAMP_SECONDS);
     this._delay.feedback.value = s.delayFeedback;
-    this._delayTone.frequency.value = s.delayTone;
-    this._requestReverb({ decay: s.reverbDecay, preDelay: s.reverbPreDelay });
+    this._delayTone.frequency.value = s.delayToneHz;
+    this._requestReverb({ decay: s.reverbDecaySeconds, preDelay: s.reverbPreDelaySeconds });
   }
 
-  /** @param {{volumeDb: number, pan: number, audible: boolean}} mixer */
+  /** @param {import('../app/ports.js').ChannelMix} mixer */
   applyMixer({ volumeDb, pan, audible }) {
     this._volume.volume.value = faderToDb(volumeDb);
     this._pan.pan.value = pan;
@@ -84,7 +81,7 @@ export class ChannelStrip {
   }
 
   dispose() {
-    this._cancel(this._timer);
+    this._timers.cancelTimer(this._timer);
     this._timer = null;
     this._reverbTarget = null;
     for (const node of [this.input, this._dry, this._delaySend, this._delay, this._delayTone, this._reverbSend, this._reverb,
@@ -94,14 +91,14 @@ export class ChannelStrip {
   _requestReverb(target) {
     const applied = this._appliedReverb;
     const unchanged = Math.abs(target.decay - applied.decay) < REVERB_EPSILON && Math.abs(target.preDelay - applied.preDelay) < REVERB_EPSILON;
-    this._cancel(this._timer);
+    this._timers.cancelTimer(this._timer);
     this._timer = null;
     if (unchanged) {
       this._reverbTarget = null;
       return;
     }
     this._reverbTarget = target;
-    this._timer = this._schedule(() => {
+    this._timer = this._timers.schedule(() => {
       this._timer = null;
       this._regenerateReverb();
     }, REVERB_DEBOUNCE_MS);

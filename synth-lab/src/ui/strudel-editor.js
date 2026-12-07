@@ -3,7 +3,7 @@
 
 import { h } from './dom.js';
 import { createSelect } from './controls.js';
-import { STRUDEL_EXAMPLES } from '../sources/strudel-examples.js';
+import { STRUDEL_EXAMPLES } from '../domain/strudel-examples.js';
 
 /**
  * @param {{id: string, controller: import('../app/app-controller.js').AppController}} deps
@@ -12,13 +12,12 @@ import { STRUDEL_EXAMPLES } from '../sources/strudel-examples.js';
 export function createStrudelEditor({ id, controller }) {
   const editor = h('textarea', { class: 'code', spellcheck: false, rows: 7, 'aria-label': 'Strudel code' });
   const status = h('p', { class: 'status', role: 'status' });
-  let evaluatedOnce = false;
+  const track = controller.track(id);
 
   async function evaluate() {
-    evaluatedOnce = true;
     status.className = 'status';
     status.textContent = 'Evaluating…';
-    const result = await controller.evaluateCode(id);
+    const result = await track.evaluateCode();
     if (result.ok) {
       status.textContent = 'Pattern loaded.';
     } else {
@@ -27,7 +26,7 @@ export function createStrudelEditor({ id, controller }) {
     }
   }
 
-  editor.addEventListener('input', () => controller.setCode(id, editor.value));
+  editor.addEventListener('input', () => track.instrument.setCode(editor.value));
   editor.addEventListener('keydown', (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       event.preventDefault();
@@ -40,7 +39,7 @@ export function createStrudelEditor({ id, controller }) {
     options: [{ id: '', label: 'Choose…' }, ...Object.keys(STRUDEL_EXAMPLES).map((name) => ({ id: name, label: name }))],
     onChange: (name) => {
       if (!name) return;
-      controller.setCode(id, STRUDEL_EXAMPLES[name]);
+      track.instrument.setCode(STRUDEL_EXAMPLES[name]);
       examples.set('');
       evaluate();
     },
@@ -50,18 +49,17 @@ export function createStrudelEditor({ id, controller }) {
     h('div', { class: 'toolbar' },
       h('button', { type: 'button', class: 'btn primary', text: 'Evaluate', title: 'Ctrl+Enter', onClick: evaluate }),
       h('button', { type: 'button', class: 'btn', text: 'From steps', title: 'Write the step pattern as Strudel code',
-        onClick: () => { controller.stepsToCode(id); evaluate(); } }),
+        onClick: () => { track.stepsToCode(); evaluate(); } }),
       examples.element,
       h('a', { class: 'link', href: 'https://strudel.cc/learn/', target: '_blank', rel: 'noreferrer', text: 'Strudel docs' })),
     editor, status);
 
   return {
     element,
-    /** Shows the code of the instrument; evaluates it the first time Strudel mode is showing. */
+    /** Shows the code of the instrument. Pure: it evaluates nothing (a saved Strudel instrument is evaluated by `controller.restore()`). */
     refresh() {
-      const { code, source } = controller.instrument(id);
+      const code = track.instrument.get('code');
       if (editor.value !== code && document.activeElement !== editor) editor.value = code;
-      if (source === 'strudel' && !evaluatedOnce) evaluate();
     },
   };
 }

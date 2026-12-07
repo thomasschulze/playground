@@ -5,6 +5,31 @@ import { createRng, chance, pick, pickWeighted, randomInt } from './rng.js';
 import { clamp } from './math.js';
 import { STEPS_PER_CYCLE } from './timing.js';
 import { noteToMidi, scalePool } from './theory.js';
+import { rangeDef, selectDef, toggleDef, sanitizeSet, patchSet, defaultsOf } from './param-def.js';
+
+export const EVOLVE_EVERY_BARS_CHOICES = Object.freeze([1, 2, 4, 8]);
+
+/**
+ * @typedef {object} EvolveSettings
+ * @property {boolean} enabled
+ * @property {number} everyBars    one of EVOLVE_EVERY_BARS_CHOICES
+ * @property {number} probability  0..1, chance that each step is touched
+ */
+
+/** @type {readonly import('./param-def.js').ParamDef[]} */
+export const EVOLVE_PARAMS = Object.freeze([
+  toggleDef('enabled', 'Evolve', false),
+  selectDef('everyBars', 'Evolve every', EVOLVE_EVERY_BARS_CHOICES, 2, { unit: 'bars', optionLabels: { 1: '1 bar' } }),
+  rangeDef('probability', 'Evolve amount', 0, 1, 0.01, 0.25),
+]);
+
+export const defaultEvolveSettings = () => /** @type {EvolveSettings} */ (defaultsOf(EVOLVE_PARAMS));
+
+/** @returns {EvolveSettings} */
+export const sanitizeEvolve = (data) => /** @type {EvolveSettings} */ (sanitizeSet(EVOLVE_PARAMS, data));
+
+/** Applies a patch strictly (see `patchSet` in param-def.js). @param {EvolveSettings} current @param {Partial<EvolveSettings>} patch @returns {EvolveSettings} */
+export const patchEvolve = (current, patch) => /** @type {EvolveSettings} */ (patchSet(EVOLVE_PARAMS, current, patch));
 
 /**
  * @param {import('./step-pattern.js').StepPattern} pattern
@@ -36,22 +61,7 @@ export function evolvePattern(pattern, { key, octave, seed = 1, probability = 0.
     if (action === 'note') result.set(step, { note: pool[clamp(nearestIndex(current.note) + shift, 0, pool.length - 1)] });
     else if (action === 'accent') result.set(step, { accent: !current.accent });
     else if (action === 'slide') result.set(step, { slide: !current.slide });
-    else result.set(step, { on: !current.on, note: current.on ? current.note : randomNote, len: 1 });
+    else result.set(step, { on: !current.on, note: current.on ? current.note : randomNote, lengthSteps: 1 });
   }
   return result;
-}
-
-/**
- * The note one pool position above (`direction` 1) or below (-1) `note`. A note outside the pool (e.g. after a key change)
- * moves to the nearest pool note in that direction; at either end of the pool it stays at the end.
- * @param {string[]} pool  notes of the key, lowest first
- * @param {string} note
- * @param {1|-1} direction
- */
-export function shiftNote(pool, note, direction) {
-  const midi = noteToMidi(note);
-  const poolMidi = pool.map(noteToMidi);
-  if (direction > 0) return pool[poolMidi.findIndex((m) => m > midi)] ?? pool[pool.length - 1];
-  const below = poolMidi.map((m, i) => (m < midi ? i : -1)).filter((i) => i >= 0);
-  return pool[below.length > 0 ? below[below.length - 1] : 0];
 }

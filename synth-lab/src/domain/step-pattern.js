@@ -12,19 +12,29 @@ import { clamp } from './math.js';
  * @property {string} note     canonical note name
  * @property {boolean} accent  accented step (louder, brighter)
  * @property {boolean} slide   glide into the NEXT note (only audible when that note starts right where this one ends)
- * @property {number} len      how many steps the note is held, 1..STEPS_PER_CYCLE (it ends early where the next note starts)
+ * @property {number} lengthSteps  how many steps the note is held, 1..STEPS_PER_CYCLE (it ends early where the next note starts)
+ */
+
+/**
+ * What views and sources get: the read half of a StepPattern, live (it follows edits), with no way to change it.
+ * @typedef {Pick<StepPattern, 'bars'|'length'|'step'|'bar'|'heldSteps'|'glides'|'toJSON'>} ReadOnlyPattern
  */
 
 export const DEFAULT_STEP_NOTE = 'C2';
 
 const FLAGS = ['on', 'accent', 'slide'];
-const newStep = () => ({ on: false, note: DEFAULT_STEP_NOTE, accent: false, slide: false, len: 1 });
+const newStep = () => ({ on: false, note: DEFAULT_STEP_NOTE, accent: false, slide: false, lengthSteps: 1 });
 
 export class StepPattern {
-  /** @param {number} [bars=1] @throws {RangeError} when `bars` is not a whole number in MIN_PROGRESSION_BARS..MAX_PROGRESSION_BARS */
+  /**
+   * @param {number} [bars=1]
+   * @throws {TypeError} when `bars` is not a whole number
+   * @throws {RangeError} when `bars` is outside MIN_PROGRESSION_BARS..MAX_PROGRESSION_BARS
+   */
   constructor(bars = 1) {
-    if (!Number.isInteger(bars) || bars < MIN_PROGRESSION_BARS || bars > MAX_PROGRESSION_BARS) {
-      throw new RangeError(`bars must be a whole number in ${MIN_PROGRESSION_BARS}..${MAX_PROGRESSION_BARS}, got ${bars}`);
+    if (!Number.isInteger(bars)) throw new TypeError(`bars must be a whole number, got ${JSON.stringify(bars)}`);
+    if (bars < MIN_PROGRESSION_BARS || bars > MAX_PROGRESSION_BARS) {
+      throw new RangeError(`bars must be in ${MIN_PROGRESSION_BARS}..${MAX_PROGRESSION_BARS}, got ${bars}`);
     }
     /** @type {Step[]} */
     this._steps = Array.from({ length: bars * STEPS_PER_CYCLE }, newStep);
@@ -44,7 +54,7 @@ export class StepPattern {
       const note = canonicalNote(raw.note);
       if (note !== null) step.note = note;
       for (const flag of FLAGS) if (typeof raw[flag] === 'boolean') step[flag] = raw[flag];
-      if (Number.isInteger(raw.len)) step.len = clamp(raw.len, 1, STEPS_PER_CYCLE);
+      if (Number.isInteger(raw.lengthSteps)) step.lengthSteps = clamp(raw.lengthSteps, 1, STEPS_PER_CYCLE);
     });
     return pattern;
   }
@@ -53,8 +63,25 @@ export class StepPattern {
     return this._steps.map((step) => ({ ...step }));
   }
 
+  /** An independent copy (the steps are copied as they are, not re-read through `fromJSON`). */
   clone() {
-    return StepPattern.fromJSON(this.toJSON());
+    const copy = new StepPattern(this.bars);
+    copy._steps = this._steps.map((step) => ({ ...step }));
+    return copy;
+  }
+
+  /** A live, read-only window onto this pattern: it shows later edits but has no way to make any. @returns {ReadOnlyPattern} */
+  readOnly() {
+    const pattern = this;
+    return Object.freeze({
+      get bars() { return pattern.bars; },
+      get length() { return pattern.length; },
+      step: (index) => pattern.step(index),
+      bar: (bar) => pattern.bar(bar),
+      heldSteps: (index) => pattern.heldSteps(index),
+      glides: () => pattern.glides(),
+      toJSON: () => pattern.toJSON(),
+    });
   }
 
   /** Number of bars. */
@@ -86,9 +113,9 @@ export class StepPattern {
   /**
    * Changes fields of one step. Returns `this` so calls chain.
    * @param {number} index 0..length-1
-   * @param {{on?: boolean, note?: string, accent?: boolean, slide?: boolean, len?: number}} patch
-   * @throws {RangeError} for a bad step index or a `len` outside 1..STEPS_PER_CYCLE
-   * @throws {TypeError} when a flag is not a boolean, `len` is not a whole number or `note` is not a note name
+   * @param {{on?: boolean, note?: string, accent?: boolean, slide?: boolean, lengthSteps?: number}} patch
+   * @throws {RangeError} for a bad step index or a `lengthSteps` outside 1..STEPS_PER_CYCLE
+   * @throws {TypeError} when a flag is not a boolean, `lengthSteps` is not a whole number or `note` is not a note name
    */
   set(index, patch) {
     this._assertStep(index);
@@ -103,10 +130,10 @@ export class StepPattern {
       if (note === null) throw new TypeError(`Not a note name: ${JSON.stringify(patch.note)}`);
       next.note = note;
     }
-    if (patch.len !== undefined) {
-      if (!Number.isInteger(patch.len)) throw new TypeError(`len must be a whole number, got ${JSON.stringify(patch.len)}`);
-      if (patch.len < 1 || patch.len > STEPS_PER_CYCLE) throw new RangeError(`len must be in 1..${STEPS_PER_CYCLE}, got ${patch.len}`);
-      next.len = patch.len;
+    if (patch.lengthSteps !== undefined) {
+      if (!Number.isInteger(patch.lengthSteps)) throw new TypeError(`lengthSteps must be a whole number, got ${JSON.stringify(patch.lengthSteps)}`);
+      if (patch.lengthSteps < 1 || patch.lengthSteps > STEPS_PER_CYCLE) throw new RangeError(`lengthSteps must be in 1..${STEPS_PER_CYCLE}, got ${patch.lengthSteps}`);
+      next.lengthSteps = patch.lengthSteps;
     }
     this._steps[index] = next;
     return this;
@@ -114,7 +141,7 @@ export class StepPattern {
 
   /** Turns every step off (keeping the notes it remembers). */
   clear() {
-    this._steps = this._steps.map((step) => ({ ...step, on: false, accent: false, slide: false, len: 1 }));
+    this._steps = this._steps.map((step) => ({ ...step, on: false, accent: false, slide: false, lengthSteps: 1 }));
     return this;
   }
 
@@ -130,28 +157,14 @@ export class StepPattern {
     return this;
   }
 
-  isEmpty() {
-    return this._steps.every((step) => !step.on);
-  }
-
-  /** Number of steps that sound. */
-  activeCount() {
-    return this._steps.filter((step) => step.on).length;
-  }
-
-  /** Every distinct note name of the steps that sound. */
-  usedNotes() {
-    return [...new Set(this._steps.filter((step) => step.on).map((step) => step.note))];
-  }
-
   /**
-   * How many steps a sounding step is held: its `len`, but only up to the next sounding step (the pattern wraps around).
+   * How many steps a sounding step is held: its `lengthSteps`, but only up to the next sounding step (the pattern wraps around).
    * @returns {number} 0 for a step that is off
    */
   heldSteps(index) {
     this._assertStep(index);
     if (!this._steps[index].on) return 0;
-    return Math.min(this._steps[index].len, this._gapToNext(index));
+    return Math.min(this._steps[index].lengthSteps, this._gapToNext(index));
   }
 
   /**
@@ -161,7 +174,7 @@ export class StepPattern {
    * @returns {boolean[]} one flag per step
    */
   glides() {
-    const flags = this._steps.map((step, i) => step.on && step.slide && this._gapToNext(i) <= step.len && this._gapToNext(i) < this.length);
+    const flags = this._steps.map((step, i) => step.on && step.slide && this._gapToNext(i) <= step.lengthSteps && this._gapToNext(i) < this.length);
     const sounding = this._steps.map((step, i) => (step.on ? i : -1)).filter((i) => i >= 0);
     if (sounding.length > 0 && sounding.every((i) => flags[i])) flags[sounding[sounding.length - 1]] = false;
     return flags;

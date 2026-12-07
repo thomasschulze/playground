@@ -6,82 +6,99 @@ import { h } from './dom.js';
 import { createSegmented, createSwitch, createSelect, createSlider, createNumber } from './controls.js';
 import { createStrudelEditor } from './strudel-editor.js';
 import { createProgressionEditor } from './progression-editor.js';
-import { EVOLVE_EVERY_BARS_CHOICES } from '../domain/instrument-defaults.js';
-import { GENERATOR_MODES, VARIATIONS, MIN_OCTAVE, MAX_OCTAVE } from '../domain/pattern-generation.js';
-import { BASS_PATTERN_IDS, ARP_PATTERN_IDS, PATTERN_LABELS } from '../domain/music-generators.js';
+import { SOURCE_KINDS } from '../domain/instrument-state.js';
+import { generatorDef } from '../domain/pattern-generation.js';
+import { EVOLVE_PARAMS } from '../domain/evolve.js';
+import { HUMANIZE_DEF, MIN_INTENSITY_DEF } from '../domain/instrument-state.js';
+import { findDef, optionLabel } from '../domain/param-def.js';
 import { STEPS_PER_CYCLE } from '../domain/timing.js';
-import { ROOT_NOTES, SCALE_TYPES, noteToMidi, chordLabel } from '../domain/theory.js';
-import { shiftNote } from '../domain/evolve.js';
-import { SONG_VIEW } from '../app/session-store.js';
+import { ROOT_NOTES, SCALE_TYPES, noteToMidi, chordLabel, shiftNote } from '../domain/theory.js';
+import { SONG_VIEW } from '../app/views.js';
 
 const percent = (v) => `${Math.round(v * 100)}%`;
-const choices = (values, format = String) => values.map((v) => ({ id: String(v), label: format(v) }));
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
-const OCTAVES = Array.from({ length: MAX_OCTAVE - MIN_OCTAVE + 1 }, (_, i) => MIN_OCTAVE + i);
-const patternChoices = (ids) => ids.map((id) => ({ id, label: PATTERN_LABELS[id] }));
+/** A whole-number range this small is chosen from a list instead of typed. */
+const MAX_LIST_CHOICES = 8;
+
+/**
+ * The control for one parameter definition, derived from it: a select for options and for a short whole-number range, a number
+ * field for a long one, a slider for a continuous one. Its label, bounds and options all come from `def`.
+ * @param {import('../domain/param-def.js').ParamDef} def
+ * @param {{value: any, onChange: (value: any) => void, format?: (value: number) => string}} options
+ * @returns {{element: HTMLElement, set: (value: any) => void}}
+ */
+function createParamField(def, { value, onChange, format = percent }) {
+  if (def.kind === 'select') {
+    const field = createSelect({ label: def.label, compact: true, options: def.options.map((o) => ({ id: String(o), label: optionLabel(def, o) })),
+      value: String(value), onChange: (v) => onChange(typeof def.options[0] === 'number' ? Number(v) : v) });
+    return { element: field.element, set: (v) => field.set(String(v)) };
+  }
+  if (def.kind === 'range' && def.integer && def.max - def.min < MAX_LIST_CHOICES) {
+    const values = Array.from({ length: def.max - def.min + 1 }, (_, i) => def.min + i);
+    const field = createSelect({ label: def.label, compact: true, options: values.map((n) => ({ id: String(n), label: signed(n) })), value: String(value), onChange: (v) => onChange(Number(v)) });
+    return { element: field.element, set: (v) => field.set(String(v)) };
+  }
+  if (def.kind === 'range' && def.integer) return createNumber({ label: def.label, min: def.min, max: def.max, value, onChange });
+  return createSlider({ label: def.label, min: def.min, max: def.max, step: def.step, value, format, onChange });
+}
 
 /**
  * @param {{id: string, controller: import('../app/app-controller.js').AppController}} deps
  * @returns {{element: HTMLElement, refresh: () => void, setPlayhead: (position: {step: number, bar: number}|null) => void}}
  */
 export function createSequencerFace({ id, controller }) {
-  const state = () => controller.instrument(id);
-  const initial = state();
+  const track = controller.track(id);
+  const { instrument } = track;
+  const state = () => track.state;
+  const pattern = () => instrument.store.view;
+  const options = () => instrument.get('generatorOptions');
   let viewBar = 0;
   let following = true;
   let playing = null;
 
-  // ---- generate panel
-  const mode = createSegmented({ label: 'Generator mode', options: GENERATOR_MODES, value: initial.generator.mode,
-    onChange: (value) => controller.tuneGenerator(id, { mode: value }) });
-  const bassPattern = createSelect({ label: 'Pattern', compact: true, options: patternChoices(BASS_PATTERN_IDS), value: initial.generator.bassPattern,
-    onChange: (value) => controller.tuneGenerator(id, { bassPattern: value }) });
-  const arpPattern = createSelect({ label: 'Pattern', compact: true, options: patternChoices(ARP_PATTERN_IDS), value: initial.generator.arpPattern,
-    onChange: (value) => controller.tuneGenerator(id, { arpPattern: value }) });
-  const seedInput = h('input', { type: 'number', class: 'seed', min: 1, step: 1, 'aria-label': 'Seed',
-    onChange: () => controller.tuneGenerator(id, { seed: Number(seedInput.value) }) });
+  // ---- generate panel: every field is derived from its parameter definition
+  const tune = (key) => (value) => track.setGeneratorOptions({ [key]: value });
+  const generatorField = (key, extra = {}) => createParamField(generatorDef(key), { value: options()[key], onChange: tune(key), ...extra });
+  const modeDef = generatorDef('mode');
+  const mode = createSegmented({ label: modeDef.label, options: modeDef.options.map((o) => ({ id: o, label: optionLabel(modeDef, o) })), value: options().mode, onChange: tune('mode') });
+  const bassPattern = generatorField('bassPattern');
+  const arpPattern = generatorField('arpPattern');
+  const seedDef = generatorDef('seed');
+  const seedInput = h('input', { type: 'number', class: 'seed', min: seedDef.min, max: seedDef.max, step: seedDef.step, 'aria-label': seedDef.label,
+    onChange: () => { const seed = Number(seedInput.value); if (Number.isFinite(seed)) track.setGeneratorOptions({ seed }); else seedInput.value = String(options().seed); } });
   const dice = h('button', { type: 'button', class: 'icon-button dice', text: '⚄', 'aria-label': 'Roll a new seed', title: 'Roll a new seed and generate (G)',
-    onClick: () => controller.generate(id) });
-  const seed = h('div', { class: 'field compact seed-field' }, h('span', { class: 'field-label', text: 'Seed' }), seedInput, dice);
+    onClick: () => track.generate() });
+  const seed = h('div', { class: 'field compact seed-field' }, h('span', { class: 'field-label', text: seedDef.label }), seedInput, dice);
   const generateButton = h('button', { type: 'button', class: 'btn primary', title: 'Generate a new pattern from a fresh seed (G)',
-    onClick: () => controller.generate(id) }, 'Generate', h('kbd', { text: 'G' }));
-  const lock = createSwitch({ label: 'Lock', hint: 'Freeze the pattern: Generate, Evolve and variations leave it alone (L)', value: initial.locked,
-    onChange: (locked) => controller.setLocked(id, locked) });
-  const density = createSlider({ label: 'Density', min: 0, max: 1, step: 0.01, value: initial.generator.density, format: percent,
-    onChange: (v) => controller.tuneGenerator(id, { density: v }) });
-  const accentChance = createSlider({ label: 'Accents', min: 0, max: 1, step: 0.01, value: initial.generator.accentProbability, format: percent,
-    onChange: (v) => controller.tuneGenerator(id, { accentProbability: v }) });
-  const slideChance = createSlider({ label: 'Slides', min: 0, max: 1, step: 0.01, value: initial.generator.slideProbability, format: percent,
-    onChange: (v) => controller.tuneGenerator(id, { slideProbability: v }) });
-  const octave = createSelect({ label: 'Octave', compact: true, options: choices(OCTAVES, signed), value: String(initial.generator.octave),
-    onChange: (v) => controller.tuneGenerator(id, { octave: Number(v) }) });
-  const minIntensity = createSlider({ label: 'From intensity', min: 0, max: 1, step: 0.05, value: initial.minIntensity, format: (v) => (v === 0 ? 'always' : percent(v)),
-    onChange: (v) => controller.setMinIntensity(id, v) });
-  const linked = createSwitch({ label: 'Link to song', hint: 'Follow the song’s key, scale and chord progression', value: initial.linked,
-    onChange: (value) => controller.setLinked(id, value) });
-  const ownRoot = createSelect({ label: 'Root', compact: true, options: ROOT_NOTES.map((n) => ({ id: n, label: n })), value: initial.key.root,
-    onChange: (value) => controller.setOwnKey(id, { root: value }) });
-  const ownScale = createSelect({ label: 'Scale', compact: true, options: SCALE_TYPES, value: initial.key.scaleType,
-    onChange: (value) => controller.setOwnKey(id, { scaleType: value }) });
-  const evolve = createSwitch({ label: 'Evolve', hint: 'Mutate the pattern while it plays (E)', value: initial.evolve.enabled,
-    onChange: (enabled) => controller.setEvolve(id, { enabled }) });
+    onClick: () => track.generate() }, 'Generate', h('kbd', { text: 'G' }));
+  const lock = createSwitch({ label: 'Lock', hint: 'Freeze the pattern: Generate, Evolve and variations leave it alone (L)', value: instrument.get('locked'),
+    onChange: (locked) => instrument.setLocked(locked) });
+  const density = generatorField('density');
+  const accentChance = generatorField('accentProbability');
+  const slideChance = generatorField('slideProbability');
+  const octave = generatorField('octave');
+  const minIntensity = createParamField(MIN_INTENSITY_DEF, { value: instrument.get('minIntensity'), format: (v) => (v === 0 ? 'always' : percent(v)),
+    onChange: (v) => instrument.setMinIntensity(v) });
+  const linked = createSwitch({ label: 'Link to song', hint: 'Follow the song’s key, scale and chord progression', value: instrument.get('linked'),
+    onChange: (value) => track.setLinked(value) });
+  const ownRoot = createSelect({ label: 'Root', compact: true, options: ROOT_NOTES.map((n) => ({ id: n, label: n })), value: instrument.get('key').root,
+    onChange: (value) => track.setOwnKey({ root: value }) });
+  const ownScale = createSelect({ label: 'Scale', compact: true, options: SCALE_TYPES, value: instrument.get('key').scaleType,
+    onChange: (value) => track.setOwnKey({ scaleType: value }) });
+  const evolve = createSwitch({ label: 'Evolve', hint: 'Mutate the pattern while it plays (E)', value: instrument.get('evolveSettings').enabled,
+    onChange: (enabled) => instrument.setEvolveSettings({ enabled }) });
 
   // advanced
-  const variation = createSelect({ label: 'Variation', compact: true, options: VARIATIONS, value: initial.generator.variation,
-    onChange: (value) => controller.tuneGenerator(id, { variation: value }) });
-  const humanize = createSlider({ label: 'Humanize', min: 0, max: 1, step: 0.01, value: initial.generator.humanize, format: percent,
-    onChange: (v) => controller.tuneGenerator(id, { humanize: v }) });
-  const low = createNumber({ label: 'Low degree', min: -7, max: 21, value: initial.generator.low, hint: 'Lowest scale degree of a phrase',
-    onChange: (v) => controller.tuneGenerator(id, { low: v }) });
-  const high = createNumber({ label: 'High degree', min: -7, max: 21, value: initial.generator.high, hint: 'Highest scale degree of a phrase',
-    onChange: (v) => controller.tuneGenerator(id, { high: v }) });
-  const everyBars = createSelect({ label: 'Evolve every', compact: true, options: choices(EVOLVE_EVERY_BARS_CHOICES, (n) => (n === 1 ? '1 bar' : `${n} bars`)),
-    value: String(initial.evolve.everyBars), onChange: (v) => controller.setEvolve(id, { everyBars: Number(v) }) });
-  const amount = createSlider({ label: 'Evolve amount', min: 0, max: 1, step: 0.01, value: initial.evolve.probability, format: percent,
-    onChange: (v) => controller.setEvolve(id, { probability: v }) });
-  const source = createSegmented({ label: 'Pattern source', value: initial.source,
-    options: [{ id: 'steps', label: 'Steps' }, { id: 'strudel', label: 'Strudel' }],
-    onChange: (value) => controller.setSource(id, value) });
+  const variation = generatorField('variation');
+  const humanize = createParamField(HUMANIZE_DEF, { value: instrument.get('humanize'), onChange: (v) => instrument.setHumanize(v) });
+  const low = generatorField('phraseLowDegree');
+  const high = generatorField('phraseHighDegree');
+  const evolveParam = (key) => findDef(EVOLVE_PARAMS, key);
+  const everyBars = createParamField(evolveParam('everyBars'), { value: instrument.get('evolveSettings').everyBars, onChange: (v) => instrument.setEvolveSettings({ everyBars: v }) });
+  const amount = createParamField(evolveParam('probability'), { value: instrument.get('evolveSettings').probability, onChange: (v) => instrument.setEvolveSettings({ probability: v }) });
+  const sourceKinds = SOURCE_KINDS;
+  const source = createSegmented({ label: 'Pattern source', value: instrument.get('source'), options: sourceKinds,
+    onChange: (value) => instrument.setSource(value) });
   const sourceRow = h('div', { class: 'gen-wide source-row' }, h('span', { class: 'field-label', text: 'Pattern source' }), source.element,
     h('span', { class: 'hint', text: 'Let Strudel code play this instrument' }));
 
@@ -98,7 +115,7 @@ export function createSequencerFace({ id, controller }) {
       ownKeyRow, advancedBlock));
 
   // ---- progression
-  const progressionEditor = createProgressionEditor({ label: `${initial.name} chord progression`, onChange: (progression) => controller.setOwnProgression(id, progression) });
+  const progressionEditor = createProgressionEditor({ label: `${track.name} chord progression`, onChange: (progression) => track.setOwnProgression(progression) });
   const progressionNote = h('span', { class: 'hint' });
   const editInSong = h('button', { type: 'button', class: 'btn ghost small', text: 'Edit in Song', onClick: () => controller.selectView(SONG_VIEW) });
   const progressionCard = h('section', { class: 'card progression-card', 'aria-label': 'Chord progression' },
@@ -108,10 +125,10 @@ export function createSequencerFace({ id, controller }) {
   // ---- bar tabs and the step grid
   const tabs = h('div', { class: 'bar-tabs', role: 'tablist', 'aria-label': 'Bars' });
   const follow = createSwitch({ label: 'Follow', hint: 'Show the bar that is playing', value: following,
-    onChange: (value) => { following = value; if (value && playing) showBar(playing.bar % state().pattern.bars); } });
+    onChange: (value) => { following = value; if (value && playing) showBar(playing.bar % pattern().bars); } });
   const columns = Array.from({ length: STEPS_PER_CYCLE }, (_, index) => createStepColumn(index));
   const grid = h('div', { class: 'steps', role: 'group', 'aria-label': 'Steps' }, columns.map((c) => c.element));
-  const clear = h('button', { type: 'button', class: 'btn ghost', text: 'Clear', onClick: () => controller.clearPattern(id) });
+  const clear = h('button', { type: 'button', class: 'btn ghost', text: 'Clear', onClick: () => track.clearPattern() });
   const stepsCard = h('section', { class: 'card steps-card', 'aria-label': 'Step sequencer' },
     h('div', { class: 'card-row tabs-row' }, tabs, h('span', { class: 'spacer' }), follow.element, clear), grid,
     h('div', { class: 'card-row foot' }, h('span', { class: 'hint', text: 'Click a note to hear it · ▲▼ change pitch within the key · A bar you edit (●) keeps your steps until you press Generate' })));
@@ -120,11 +137,11 @@ export function createSequencerFace({ id, controller }) {
 
   function createStepColumn(index) {
     const edit = (patch, audition) => {
-      controller.editStep(id, globalIndex(index), patch);
-      if (audition) controller.auditionNote(id, patch.note ?? controller.instrument(id).pattern.step(globalIndex(index)).note);
+      track.editStep(globalIndex(index), patch);
+      if (audition) controller.auditionNote(id, patch.note ?? pattern().step(globalIndex(index)).note);
     };
-    const current = () => controller.instrument(id).pattern.step(globalIndex(index));
-    const shift = (direction) => edit({ note: shiftNote(controller.rowNotes(id), current().note, direction) }, true);
+    const current = () => pattern().step(globalIndex(index));
+    const shift = (direction) => edit({ note: shiftNote(track.rowNotes(), current().note, direction) }, true);
     const num = h('span', { class: `num${index % 4 === 0 ? ' beat' : ''}`, text: String(index + 1) });
     const up = h('button', { type: 'button', class: 'nudge', 'aria-label': `Step ${index + 1} pitch up`, text: '▲', onClick: () => shift(1) });
     const noteButton = h('button', { type: 'button', class: 'note', onClick: () => controller.auditionNote(id, current().note) });
@@ -159,32 +176,32 @@ export function createSequencerFace({ id, controller }) {
   }
 
   function drawBars() {
-    const s = state();
-    const { key, progression } = controller.context(id);
-    viewBar = Math.min(viewBar, s.pattern.bars - 1);
+    const { key, progression } = track.context();
+    const edited = instrument.store.edited;
+    viewBar = Math.min(viewBar, pattern().bars - 1);
     tabs.replaceChildren(...progression.map((degree, bar) => h('button', {
       type: 'button', role: 'tab', class: 'bar-tab', 'aria-selected': String(bar === viewBar), dataset: { bar: String(bar) },
-      title: s.edited[bar] ? `Bar ${bar + 1}: edited by hand — Generate replaces it` : `Bar ${bar + 1}`,
+      title: edited[bar] ? `Bar ${bar + 1}: edited by hand — Generate replaces it` : `Bar ${bar + 1}`,
       onClick: () => { following = false; follow.set(false); showBar(bar); },
     }, `Bar ${bar + 1}`, h('span', { class: 'tab-chord', text: chordLabel(key.scaleType, degree) }),
-    h('i', { class: `edited-dot${s.edited[bar] ? ' on' : ''}`, 'aria-hidden': 'true' }))));
+    h('i', { class: `edited-dot${edited[bar] ? ' on' : ''}`, 'aria-hidden': 'true' }))));
     markPlayingTab();
   }
 
   function markPlayingTab() {
-    const playingBar = playing ? playing.bar % state().pattern.bars : null;
+    const playingBar = playing ? playing.bar % pattern().bars : null;
     [...tabs.children].forEach((tab, bar) => tab.classList.toggle('now', bar === playingBar));
   }
 
   function drawSteps() {
-    const s = state();
-    const pool = controller.rowNotes(id);
-    const heldFlags = new Array(s.pattern.length).fill(false);
-    for (let i = 0; i < s.pattern.length; i++) {
-      const held = s.pattern.heldSteps(i);
-      for (let k = 1; k < held && i + k < s.pattern.length; k++) heldFlags[i + k] = true;
+    const view = pattern();
+    const pool = track.rowNotes();
+    const heldFlags = new Array(view.length).fill(false);
+    for (let i = 0; i < view.length; i++) {
+      const held = view.heldSteps(i);
+      for (let k = 1; k < held && i + k < view.length; k++) heldFlags[i + k] = true;
     }
-    columns.forEach((column, index) => column.draw(s.pattern.step(globalIndex(index)), heldFlags[globalIndex(index)], pool));
+    columns.forEach((column, index) => column.draw(view.step(globalIndex(index)), heldFlags[globalIndex(index)], pool));
     grid.dataset.bar = String(viewBar);
   }
 
@@ -200,8 +217,7 @@ export function createSequencerFace({ id, controller }) {
     if (playheadColumn !== null) columns[playheadColumn].element.classList.remove('playhead');
     playheadColumn = null;
     if (position) {
-      const bars = state().pattern.bars;
-      const bar = position.bar % bars;
+      const bar = position.bar % pattern().bars;
       if (following) showBar(bar);
       if (bar === viewBar) {
         playheadColumn = position.step;
@@ -216,38 +232,40 @@ export function createSequencerFace({ id, controller }) {
 
   function refresh() {
     const s = state();
-    const { key, progression } = controller.context(id);
-    mode.set(s.generator.mode);
-    bassPattern.element.classList.toggle('hidden', s.generator.mode !== 'pattern');
-    arpPattern.element.classList.toggle('hidden', s.generator.mode !== 'arpeggio');
-    bassPattern.set(s.generator.bassPattern);
-    arpPattern.set(s.generator.arpPattern);
-    if (document.activeElement !== seedInput) seedInput.value = String(s.generator.seed);
-    density.set(s.generator.density);
-    accentChance.set(s.generator.accentProbability);
-    slideChance.set(s.generator.slideProbability);
-    octave.set(String(s.generator.octave));
+    const { key, progression } = track.context();
+    const o = s.generatorOptions;
+    const advancedOn = controller.ui.advanced(id);
+    mode.set(o.mode);
+    bassPattern.element.classList.toggle('hidden', o.mode !== 'bass');
+    arpPattern.element.classList.toggle('hidden', o.mode !== 'arpeggio');
+    bassPattern.set(o.bassPattern);
+    arpPattern.set(o.arpPattern);
+    if (document.activeElement !== seedInput) seedInput.value = String(o.seed);
+    density.set(o.density);
+    accentChance.set(o.accentProbability);
+    slideChance.set(o.slideProbability);
+    octave.set(o.octave);
     minIntensity.set(s.minIntensity);
     linked.set(s.linked);
     ownRoot.set(s.key.root);
     ownScale.set(s.key.scaleType);
     ownKeyRow.classList.toggle('hidden', s.linked);
-    variation.set(s.generator.variation);
-    humanize.set(s.generator.humanize);
-    low.set(s.generator.low);
-    high.set(s.generator.high);
-    low.element.classList.toggle('hidden', s.generator.mode !== 'phrase');
-    high.element.classList.toggle('hidden', s.generator.mode !== 'phrase');
-    evolve.set(s.evolve.enabled);
-    everyBars.set(String(s.evolve.everyBars));
-    amount.set(s.evolve.probability);
-    advancedBlock.classList.toggle('hidden', !s.advanced);
+    variation.set(o.variation);
+    humanize.set(s.humanize);
+    low.set(o.phraseLowDegree);
+    high.set(o.phraseHighDegree);
+    low.element.classList.toggle('hidden', o.mode !== 'phrase');
+    high.element.classList.toggle('hidden', o.mode !== 'phrase');
+    evolve.set(s.evolveSettings.enabled);
+    everyBars.set(s.evolveSettings.everyBars);
+    amount.set(s.evolveSettings.probability);
+    advancedBlock.classList.toggle('hidden', !advancedOn);
     lock.set(s.locked);
     generateButton.disabled = s.locked;
     dice.disabled = s.locked;
     element.classList.toggle('locked', s.locked);
     source.set(s.source);
-    sourceRow.classList.toggle('hidden', !s.advanced && s.source === 'steps');
+    sourceRow.classList.toggle('hidden', !advancedOn && s.source === 'steps');
     const showStrudel = s.source === 'strudel';
     stepsCard.classList.toggle('hidden', showStrudel);
     progressionCard.classList.toggle('hidden', showStrudel);

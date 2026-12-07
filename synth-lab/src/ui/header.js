@@ -4,7 +4,7 @@ import { h, s, kbd } from './dom.js';
 import { createSelect, createSlider, createMeter } from './controls.js';
 import { ROOT_NOTES, SCALE_TYPES } from '../domain/theory.js';
 import { MIN_BPM, MAX_BPM } from '../domain/timing.js';
-import { MIN_VOLUME_DB, MAX_VOLUME_DB } from '../domain/instrument-defaults.js';
+import { MIN_VOLUME_DB, MAX_VOLUME_DB } from '../domain/mixer-state.js';
 import { MAX_SWING } from '../domain/song.js';
 import { clamp } from '../domain/math.js';
 
@@ -16,9 +16,9 @@ const logo = () => s('svg', { class: 'logo', viewBox: '0 0 16 16', width: 16, he
 const formatDb = (db) => (db <= MIN_VOLUME_DB ? '−∞' : `${db.toFixed(0)} dB`);
 
 /**
- * @param {{controller: import('../app/app-controller.js').AppController, meters: {watch: (id: string, listener: (level: number) => void) => void}}} deps
+ * @param {{controller: import('../app/app-controller.js').AppController, meters: import('./meter-loop.js').Meters}} deps
  * @returns {{element: HTMLElement, refresh: () => void, setPlaying: (playing: boolean) => void,
- *   setPosition: (position: {section: number, sections: number, barInSection: number, sectionBars: number}|null) => void}}
+ *   setPosition: (position: import('../domain/form.js').SongPosition|null) => void, dispose: () => void}}
  */
 export function createHeader({ controller, meters }) {
   const playButton = h('button', { type: 'button', class: 'btn primary play', 'aria-pressed': 'false', onClick: () => controller.togglePlay() },
@@ -58,7 +58,7 @@ export function createHeader({ controller, meters }) {
   const master = createSlider({ label: 'Master', min: MIN_VOLUME_DB, max: MAX_VOLUME_DB, step: 1, value: controller.masterDb, format: formatDb,
     onChange: (db) => controller.setMasterVolume(db) });
   const meter = createMeter({ vertical: false, label: 'Master level' });
-  meters.watch('master', meter.set);
+  const stopWatching = meters.watch('master', meter.set);
   const masterGroup = h('div', { class: 'master-group' }, master.element, meter.element);
 
   const element = h('header', { class: 'topbar' },
@@ -79,6 +79,7 @@ export function createHeader({ controller, meters }) {
       position.classList.toggle('hidden', next === null);
       if (next) position.textContent = `Section ${next.section + 1}/${next.sections} · Bar ${next.barInSection + 1}/${next.sectionBars}`;
     },
+    dispose: stopWatching,
     setPlaying(playing) {
       playButton.setAttribute('aria-pressed', String(playing));
       playButton.querySelector('.play-text').textContent = playing ? 'Stop' : 'Play';

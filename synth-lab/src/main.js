@@ -6,53 +6,55 @@ import * as Tone from 'tone';
 import { MasterBus } from './audio/master-bus.js';
 import { InstrumentChannel } from './audio/channel.js';
 import { Player } from './audio/player.js';
-import { createTrack } from './app/track.js';
-import { SessionStore } from './app/session-store.js';
-import { SongState } from './app/song-state.js';
+import { Track } from './app/track.js';
+import { SessionStore, SESSION_STORAGE_KEY } from './app/session-store.js';
+import { SessionState } from './app/session-state.js';
+import { UiState } from './app/ui-state.js';
+import { ChannelBinding } from './app/channel-binding.js';
 import { AppController } from './app/app-controller.js';
 import { createLocalStore } from './infra/local-store.js';
-import { INSTRUMENT_IDS } from './domain/instrument-defaults.js';
+import { INSTRUMENT_IDS } from './domain/instrument-definitions.js';
+import { channelMixes } from './domain/mixer-state.js';
 import { createAppShell } from './ui/app-shell.js';
 import { createMeterLoop } from './ui/meter-loop.js';
 
 function bootstrap(root) {
-  const session = new SessionStore({ storage: createLocalStore() });
-  const initial = session.load();
+  const store = new SessionStore({ storage: createLocalStore(SESSION_STORAGE_KEY) });
+  const initial = store.load();
 
-  const song = new SongState(initial);
-  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, createTrack(id, initial.instruments[id], song)]));
-  const master = new MasterBus(Tone, initial.masterDb);
-  const channels = Object.fromEntries(INSTRUMENT_IDS.map((id) => {
-    const { params, fx, mixer } = initial.instruments[id];
-    return [id, new InstrumentChannel(Tone, master, { params, fx, mixer: { ...mixer, audible: true }, bpm: initial.bpm })];
+  const state = new SessionState(initial);
+  const ui = new UiState(initial.ui);
+  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: initial.instruments[id], song: state })]));
+  const master = new MasterBus(Tone, state.masterDb);
+  const mixes = channelMixes(INSTRUMENT_IDS.map((id) => initial.instruments[id].mixer));
+  const channels = Object.fromEntries(INSTRUMENT_IDS.map((id, i) => {
+    const { params, fx } = initial.instruments[id];
+    return [id, new InstrumentChannel(Tone, master, { params, fx, mixer: mixes[i], bpm: state.bpm })];
   }));
 
-  // The shell does not exist yet when the player is built; the callbacks reach it through this holder.
-  const ui = { shell: null };
-  const player = new Player(Tone, {
-    onStep: (position) => ui.shell?.setPlayhead(position),
-    onSourceError: (id, error) => ui.shell?.showError(`${tracks[id].instrument.name}: ${error.message}`),
-    onEngineError: (id, error) => ui.shell?.showError(`${tracks[id].instrument.name}: ${error.message}`),
-  });
-  for (const id of INSTRUMENT_IDS) player.addTrack(id, tracks[id].source, channels[id]);
+  const player = new Player(Tone);
+  for (const id of INSTRUMENT_IDS) player.addLane(id, { source: tracks[id].source, engine: channels[id], onBar: (bar) => tracks[id].onBar(bar) });
 
-  const controller = new AppController({ player, tracks, channels, master, song, session, ensureAudio: () => Tone.start(), initial });
+  const binding = new ChannelBinding({ tracks, channels, session: state });
+  const controller = new AppController({ player, tracks, channels, master, binding, state, ui, store, ensureAudio: () => Tone.start() });
   const meters = createMeterLoop(() => controller.levels());
-  ui.shell = createAppShell({ controller, meters });
-  root.append(ui.shell.element);
+  const shell = createAppShell({ controller, meters });
+  root.append(shell.element);
+  controller.restore();
 
   const onPageHide = (event) => {
-    session.flush();
+    store.flush();
     if (event.persisted) return;
     meters.dispose();
-    ui.shell.dispose();
+    shell.dispose();
     controller.dispose();
+    binding.dispose();
     player.dispose();
     INSTRUMENT_IDS.forEach((id) => channels[id].dispose());
     master.dispose();
   };
   window.addEventListener('pagehide', onPageHide);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') session.flush(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') store.flush(); });
 }
 
 bootstrap(document.getElementById('app'));

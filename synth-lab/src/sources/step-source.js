@@ -1,4 +1,4 @@
-// NoteSource backed by an instrument's step pattern (re-read on every query, so edits are heard on the next tick).
+// NoteSource backed by an instrument's step pattern (re-read on every query, so edits are heard on the next tick). A pure query.
 // The pattern is as long as its bars and repeats. A slid chain (notes that glide into each other) becomes ONE gate: its
 // first event is long enough to hold through the whole chain and the following events are flagged `slide`, so the voice
 // glides instead of re-triggering.
@@ -6,6 +6,7 @@
 import { createNoteEvent, DEFAULT_VELOCITY } from '../domain/note-event.js';
 import { STEPS_PER_CYCLE, CYCLE_EPSILON } from '../domain/timing.js';
 import { hashUnit } from '../domain/rng.js';
+import { requireFunction } from '../domain/math.js';
 
 /** How much of a step the gate is open when a one-step note does not slide on (like a 303's short gate). */
 const GATE_STEPS = 0.6;
@@ -18,17 +19,19 @@ const gateSteps = (heldSteps) => (heldSteps <= 1 ? GATE_STEPS : heldSteps - NOTE
 
 export class StepPatternSource {
   /**
-   * @param {{get: () => import('../domain/step-pattern.js').StepPattern}} patternStore
-   * @param {() => {humanize: number, seed: number}} [getHumanize]  asked on every query: random velocity variation (0..1) and its seed
+   * @param {object} callbacks  both are asked on every query
+   * @param {() => import('../domain/step-pattern.js').ReadOnlyPattern} callbacks.getPattern
+   * @param {() => {humanize: number, seed: number}} [callbacks.getHumanize]  random velocity variation (0..1) and its seed
+   * @throws {TypeError} when a callback is not a function
    */
-  constructor(patternStore, getHumanize = () => ({ humanize: 0, seed: 1 })) {
-    this._store = patternStore;
-    this._getHumanize = getHumanize;
+  constructor({ getPattern, getHumanize = () => ({ humanize: 0, seed: 1 }) }) {
+    this._getPattern = requireFunction(getPattern, 'StepPatternSource getPattern');
+    this._getHumanize = requireFunction(getHumanize, 'StepPatternSource getHumanize');
   }
 
   /** @returns {import('../domain/note-event.js').NoteEvent[]} */
   eventsBetween(fromCycle, toCycle) {
-    const pattern = this._store.get();
+    const pattern = this._getPattern();
     const total = pattern.length;
     const glides = pattern.glides();
     const { humanize, seed } = this._getHumanize();
@@ -52,11 +55,11 @@ export class StepPatternSource {
       }
       events.push(createNoteEvent({
         note: step.note,
-        start: absoluteStep / STEPS_PER_CYCLE,
+        startCycle: absoluteStep / STEPS_PER_CYCLE,
         lengthCycles: (span + gateSteps(pattern.heldSteps(last))) / STEPS_PER_CYCLE,
         velocity: DEFAULT_VELOCITY * (1 - humanize * HUMANIZE_DEPTH * hashUnit(seed, absoluteStep)),
         accent: step.accent ? 1 : 0,
-        slide: glidedInto[index],
+        glideFromPrevious: glidedInto[index],
       }));
     }
     return events;

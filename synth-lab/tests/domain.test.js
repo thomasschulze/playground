@@ -1,23 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canonicalNote, noteToMidi, midiToNote, SCALE_TYPES, SCALES, scaleTypeLabel, isScaleType, rootMidi, degreeToMidi, chordDegrees, chordLabel, scalePool, sanitizeKey,
+  canonicalNote, shiftNote, patchKey, noteToMidi, midiToNote, SCALE_TYPES, SCALES, scaleTypeLabel, isScaleType, rootMidi, degreeToMidi, chordDegrees, chordLabel, scalePool, sanitizeKey,
 } from '../src/domain/theory.js';
 import { StepPattern } from '../src/domain/step-pattern.js';
-import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, clampBpm, MIN_BPM, MAX_BPM } from '../src/domain/timing.js';
+import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, clampBpm, barOf, MIN_BPM, MAX_BPM } from '../src/domain/timing.js';
 import { createNoteEvent, DEFAULT_VELOCITY } from '../src/domain/note-event.js';
 import { createRng, randomInt, pick, pickWeighted, chance, randomSeed } from '../src/domain/rng.js';
-import { clamp, finiteOr } from '../src/domain/math.js';
+import { clamp, finiteOr, requireFinite, requireBoolean, requireFunction } from '../src/domain/math.js';
 import { STEP_NOTATION } from '../src/audio/player.js';
-import { shiftNote } from '../src/domain/evolve.js';
 import { DIVISIONS, REVERB_LENGTHS, syncedSeconds, syncedDecaySeconds, MAX_REVERB_SECONDS, MIN_REVERB_SECONDS } from '../src/domain/tempo-sync.js';
-import { audibleChannels } from '../src/domain/mixer-state.js';
-import { SYNTH_PARAMS, BASIC_SYNTH_PARAMS, ADVANCED_SYNTH_PARAMS, defaultSynthParams, sanitizeSynthParams } from '../src/domain/synth-params.js';
-import { FX_PARAMS, defaultFxParams, sanitizeFxParams } from '../src/domain/fx-params.js';
-import { sanitizeValue, toUnit, fromUnit } from '../src/domain/param-def.js';
-import {
-  INSTRUMENT_IDS, defaultInstrument, hydrateInstrument, serializeInstrument, sanitizeMixer, sanitizeEvolve,
-} from '../src/domain/instrument-defaults.js';
+import { audibleChannels, channelMixes, faderToDb, MIN_VOLUME_DB, sanitizeMixer, patchMixer, MIXER_PARAMS } from '../src/domain/mixer-state.js';
+import { SYNTH_PARAMS, BASIC_SYNTH_PARAMS, ADVANCED_SYNTH_PARAMS, defaultSynthParams, sanitizeSynthParams, synthDef, patchSynthParams } from '../src/domain/synth-params.js';
+import { FX_PARAMS, defaultFxParams, sanitizeFxParams, fxDef, toFxSettings, MAX_DELAY_SECONDS } from '../src/domain/fx-params.js';
+import { sanitizeValue, patchSet, optionLabel } from '../src/domain/param-def.js';
+import { toNormalized, fromNormalized } from '../src/ui/knob.js';
+import { sanitizeEvolve, patchEvolve, EVOLVE_EVERY_BARS_CHOICES } from '../src/domain/evolve.js';
+import { INSTRUMENT_IDS, INSTRUMENT_DEFINITIONS, instrumentDefinition, isInstrumentId } from '../src/domain/instrument-definitions.js';
+import { defaultInstrument, hydrateInstrument, serializeInstrument, resolveContext, SOURCE_KINDS, DEFAULT_STRUDEL_CODE } from '../src/domain/instrument-state.js';
+import { STRUDEL_EXAMPLES } from '../src/domain/strudel-examples.js';
+import { standardForm, sanitizeForm, withActive, withLoop, withSectionBars, withLoopFrom, STANDARD_FORM_BARS } from '../src/domain/form.js';
+import { parsePatch, serializePatch, PatchFormatError, PATCH_FORMAT } from '../src/domain/patch.js';
+import { requireProgression } from '../src/domain/progression.js';
+import { VIEWS, isView } from '../src/app/views.js';
+import { INSTRUMENT_COLOURS } from '../src/ui/instrument-theme.js';
 
 const KEY = { root: 'C', scaleType: 'aeolian' };
 const SONG = { key: KEY, progression: [0, 5, 2, 6] };
@@ -87,52 +93,60 @@ test('timing: one cycle is a whole note, so one step is Tone notation "16n"', ()
 });
 
 test('createNoteEvent defaults non-finite fields so no NaN reaches the engine', () => {
-  const e = createNoteEvent({ note: 'C2', start: 1, lengthCycles: 0.25, velocity: 2, accent: 5, slide: true });
-  assert.deepEqual(e, { note: 'C2', start: 1, lengthCycles: 0.25, velocity: 1, accent: 1, slide: true });
-  const bad = createNoteEvent({ note: 'C2', start: 0, lengthCycles: NaN, velocity: 'x', accent: NaN, slide: 'yes' });
+  const e = createNoteEvent({ note: 'C2', startCycle: 1, lengthCycles: 0.25, velocity: 2, accent: 5, glideFromPrevious: true });
+  assert.deepEqual(e, { note: 'C2', startCycle: 1, lengthCycles: 0.25, velocity: 1, accent: 1, glideFromPrevious: true });
+  const bad = createNoteEvent({ note: 'C2', startCycle: 0, lengthCycles: NaN, velocity: 'x', accent: NaN, glideFromPrevious: 'yes' });
   assert.equal(bad.velocity, DEFAULT_VELOCITY);
   assert.equal(bad.accent, 0);
-  assert.equal(bad.slide, false, 'only a real true slides');
+  assert.equal(bad.glideFromPrevious, false, 'only a real true glides');
   assert.equal(bad.lengthCycles, 1 / STEPS_PER_CYCLE);
-  assert.throws(() => createNoteEvent({ note: 'C2', start: NaN }), RangeError);
+  assert.throws(() => createNoteEvent({ note: 'C2', startCycle: NaN }), RangeError);
 });
 
 test('StepPattern: strict set, canonical notes, copies out, chaining', () => {
   const p = new StepPattern();
-  assert.ok(p.isEmpty());
   assert.equal(p.set(0, { on: true, note: 'Eb2', accent: true }), p);
-  assert.deepEqual(p.step(0), { on: true, note: 'D#2', accent: true, slide: false, len: 1 });
+  assert.deepEqual(p.step(0), { on: true, note: 'D#2', accent: true, slide: false, lengthSteps: 1 });
   p.step(0).accent = false;
   assert.equal(p.step(0).accent, true, 'step() returns a copy');
-  assert.deepEqual(p.usedNotes(), ['D#2']);
-  assert.equal(p.activeCount(), 1);
   p.set(0, { on: false });
   assert.equal(p.step(0).note, 'D#2', 'a step that is off remembers its note');
-  assert.ok(p.isEmpty());
+  p.set(0, { on: true });
   assert.throws(() => p.set(16, { on: true }), RangeError, 'a one-bar pattern has 16 steps');
-  assert.throws(() => p.set(0, { len: 17 }), RangeError);
-  assert.throws(() => p.set(0, { len: 1.5 }), TypeError);
+  assert.throws(() => p.set(0, { lengthSteps: 17 }), RangeError);
+  assert.throws(() => p.set(0, { lengthSteps: 1.5 }), TypeError);
+  assert.throws(() => new StepPattern(1.5), TypeError, 'a bar count that is not whole is the wrong kind of value');
+  assert.throws(() => new StepPattern(9), RangeError, 'and one out of range is the wrong value');
   assert.throws(() => p.step(-1), RangeError);
   assert.throws(() => p.set(0, { note: 'banana' }), TypeError);
   assert.throws(() => p.set(0, { note: 60 }), TypeError);
   assert.throws(() => p.set(0, { accent: 'yes' }), TypeError);
   assert.equal(p.step(0).accent, true, 'a rejected set leaves the step unchanged');
   const copy = p.clone().clear();
-  assert.ok(copy.isEmpty());
-  assert.equal(p.step(0).accent, true);
+  assert.equal(copy.step(0).on, false);
+  assert.equal(p.step(0).accent, true, 'a clone is independent');
+  assert.deepEqual(p.clone().toJSON(), p.toJSON());
+  // the read-only view follows edits but cannot make any
+  const view = p.readOnly();
+  p.set(1, { on: true, note: 'G2' });
+  assert.equal(view.step(1).note, 'G2');
+  assert.equal(view.bars, 1);
+  assert.equal(view.set, undefined);
+  assert.equal(view.clear, undefined);
+  assert.throws(() => { view.step = null; }, TypeError, 'the view is frozen');
 });
 
 test('StepPattern.fromJSON is an I/O boundary: repairs garbage and round-trips', () => {
-  assert.ok(StepPattern.fromJSON('garbage').isEmpty());
-  assert.ok(StepPattern.fromJSON(null).isEmpty());
+  assert.equal(StepPattern.fromJSON('garbage').bars, 1);
+  assert.ok(StepPattern.fromJSON(null).toJSON().every((step) => !step.on));
   const p = StepPattern.fromJSON([{ on: true, note: 'Bb1', accent: 'x', slide: true }, null, 'bad', { on: 1, note: 'nope' }]);
-  assert.deepEqual(p.step(0), { on: true, note: 'A#1', accent: false, slide: true, len: 1 });
-  assert.deepEqual(p.step(3), { on: false, note: 'C2', accent: false, slide: false, len: 1 });
+  assert.deepEqual(p.step(0), { on: true, note: 'A#1', accent: false, slide: true, lengthSteps: 1 });
+  assert.deepEqual(p.step(3), { on: false, note: 'C2', accent: false, slide: false, lengthSteps: 1 });
   assert.deepEqual(StepPattern.fromJSON(JSON.parse(JSON.stringify(p))).toJSON(), p.toJSON());
   assert.equal(StepPattern.fromJSON(Array.from({ length: 40 }, () => ({ on: true }))).bars, 3, 'a whole number of bars, the last one padded');
   assert.equal(StepPattern.fromJSON(Array.from({ length: 500 }, () => ({ on: true }))).bars, 8, 'at most eight bars');
-  assert.equal(StepPattern.fromJSON([{ on: true, len: 99 }]).step(0).len, STEPS_PER_CYCLE);
-  assert.equal(StepPattern.fromJSON([{ on: true, len: 'x' }]).step(0).len, 1);
+  assert.equal(StepPattern.fromJSON([{ on: true, lengthSteps: 99 }]).step(0).lengthSteps, STEPS_PER_CYCLE);
+  assert.equal(StepPattern.fromJSON([{ on: true, lengthSteps: 'x' }]).step(0).lengthSteps, 1);
 });
 
 test('StepPattern.glides: a slide counts only between two sounding steps, and a bar of slides keeps a start', () => {
@@ -187,14 +201,14 @@ test('param-def: sanitising, knob mapping is symmetric for linear and log', () =
   assert.equal(sanitizeValue(lin, 'x'), 5);
   assert.equal(sanitizeValue({ kind: 'select', options: ['a', 'b'], default: 'a' }, 'z'), 'a');
   assert.equal(sanitizeValue({ kind: 'toggle', default: true }, 'no'), true);
-  assert.equal(toUnit(log, 1000), 0.5);
-  assert.ok(Math.abs(fromUnit(log, 0.5) - 1000) < 1e-9);
-  for (const def of [lin, log]) for (const u of [0, 0.25, 1]) assert.ok(Math.abs(toUnit(def, fromUnit(def, u)) - u) < 1e-9);
-  assert.equal(fromUnit(lin, 2), 10);
+  assert.equal(toNormalized(log, 1000), 0.5);
+  assert.ok(Math.abs(fromNormalized(log, 0.5) - 1000) < 1e-9);
+  for (const def of [lin, log]) for (const u of [0, 0.25, 1]) assert.ok(Math.abs(toNormalized(def, fromNormalized(def, u)) - u) < 1e-9);
+  assert.equal(fromNormalized(lin, 2), 10);
 });
 
 test('synth params: eight basic 303 controls, the rest advanced, sanitising', () => {
-  assert.deepEqual(BASIC_SYNTH_PARAMS.map((d) => d.key), ['waveform', 'tuning', 'cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slide']);
+  assert.deepEqual(BASIC_SYNTH_PARAMS.map((d) => d.key), ['waveform', 'tuning', 'cutoff', 'resonance', 'envMod', 'decay', 'accentAmount', 'slideSeconds']);
   assert.ok(ADVANCED_SYNTH_PARAMS.length > 5 && ADVANCED_SYNTH_PARAMS.every((d) => d.advanced));
   const d = defaultSynthParams();
   assert.deepEqual(sanitizeSynthParams(d), d);
@@ -221,24 +235,29 @@ test('fx params: defaults valid, select options are tempo-sync ids', () => {
 
 test('default instruments: three distinct voices, panning and effects, all valid', () => {
   assert.deepEqual(INSTRUMENT_IDS, ['bass', 'lead', 'arp']);
+  assert.deepEqual(INSTRUMENT_IDS, INSTRUMENT_DEFINITIONS.map((d) => d.id), 'the ids are derived from the definitions');
   const states = INSTRUMENT_IDS.map((id) => defaultInstrument(id));
-  assert.deepEqual(states.map((s) => s.name), ['Bass', 'Lead', 'Arp']);
+  assert.deepEqual(INSTRUMENT_IDS.map((id) => instrumentDefinition(id).name), ['Bass', 'Lead', 'Arp']);
   assert.deepEqual(states.map((s) => s.params.waveform), ['sawtooth', 'square', 'sawtooth']);
-  assert.deepEqual(states.map((s) => s.generator.mode), ['pattern', 'phrase', 'arpeggio']);
+  assert.deepEqual(states.map((s) => s.generatorOptions.mode), ['bass', 'phrase', 'arpeggio']);
   assert.deepEqual(states.map((s) => s.mixer.pan), [-0.2, 0, 0.2]);
   assert.ok(states[0].params.cutoff < states[1].params.cutoff && states[1].params.cutoff < states[2].params.cutoff);
   assert.ok(states[2].params.decay < states[1].params.decay);
-  assert.equal(new Set(states.map((s) => s.colour)).size, 3);
   for (const s of states) {
-    assert.ok(!s.pattern.isEmpty());
-    assert.equal(s.advanced, false);
-    assert.equal(s.face, 'sequencer');
+    assert.ok(s.pattern.toJSON().some((step) => step.on));
     assert.equal(s.source, 'steps');
+    assert.ok(!('face' in s) && !('advanced' in s) && !('colour' in s) && !('name' in s), 'only musical state: what the screen shows is UI state');
+    assert.equal(s.code, DEFAULT_STRUDEL_CODE);
   }
+  assert.equal(DEFAULT_STRUDEL_CODE, STRUDEL_EXAMPLES['Acid line'], 'the default code is the example, not a copy of it');
   assert.throws(() => defaultInstrument('kazoo'), RangeError);
-  const mean = (state) => { const notes = state.pattern.usedNotes().map(noteToMidi); return notes.reduce((a, b) => a + b, 0) / notes.length; };
+  assert.throws(() => instrumentDefinition('kazoo'), RangeError);
+  assert.ok(isInstrumentId('arp') && !isInstrumentId('song'));
+  const mean = (state) => { const notes = state.pattern.toJSON().filter((x) => x.on).map((x) => noteToMidi(x.note)); return notes.reduce((a, b) => a + b, 0) / notes.length; };
   assert.ok(mean(states[0]) + 12 < mean(states[2]) && mean(states[2]) < mean(states[1]) + 12, 'bass below arp, arp below the lead region');
   assert.deepEqual(states.map((s) => s.minIntensity), [0, 0.6, 0.3], 'the lead and then the arp drop out when the intensity falls');
+  assert.deepEqual(states.map((s) => s.humanize), [0.1, 0.15, 0.1], 'humanize is a playback setting beside the generator options');
+  assert.ok(states.every((s) => !('humanize' in s.generatorOptions)));
   assert.ok(states.every((s) => s.linked && s.pattern.bars === 4 && s.edited.length === 4), 'linked to the song, one bar per bar of its progression');
 });
 
@@ -247,19 +266,114 @@ test('instrument state round-trips through JSON and repairs garbage', () => {
   const back = hydrateInstrument('lead', JSON.parse(JSON.stringify(serializeInstrument(state))), SONG);
   assert.deepEqual(serializeInstrument(back), serializeInstrument(state));
   assert.deepEqual(hydrateInstrument('lead', undefined, SONG).params, state.params);
-  const repaired = hydrateInstrument('arp', { params: { cutoff: -5 }, advanced: 'yes', source: 'tape', face: 'x', pattern: 'nope', locked: true,
-    evolve: { enabled: true, everyBars: 3, probability: 9 }, mixer: { volumeDb: -999, pan: 7, mute: 1 }, code: 5 }, SONG);
+  const repaired = hydrateInstrument('arp', { params: { cutoff: -5 }, source: 'tape', pattern: 'nope', locked: true,
+    evolveSettings: { enabled: true, everyBars: 3, probability: 9 }, mixer: { volumeDb: -999, pan: 7, mute: 1 }, code: 5, humanize: 7 }, SONG);
   assert.equal(repaired.params.cutoff, 60);
-  assert.equal(repaired.advanced, false);
   assert.equal(repaired.source, 'steps');
-  assert.equal(repaired.face, 'sequencer');
   assert.equal(repaired.locked, true);
-  assert.deepEqual(repaired.evolve, { enabled: true, everyBars: 2, probability: 1 });
+  assert.equal(repaired.humanize, 1);
+  assert.deepEqual(repaired.evolveSettings, { enabled: true, everyBars: 2, probability: 1 });
   assert.deepEqual(repaired.mixer, { volumeDb: -60, pan: 1, mute: false, solo: false });
-  assert.ok(!repaired.pattern.isEmpty());
+  assert.ok(repaired.pattern.toJSON().some((step) => step.on));
   assert.equal(typeof repaired.code, 'string');
   assert.deepEqual(sanitizeMixer(undefined), { volumeDb: 0, pan: 0, mute: false, solo: false });
   assert.equal(sanitizeEvolve(undefined).enabled, false);
+  // keys of the old schema are ignored, not migrated
+  const old = hydrateInstrument('bass', { params: { accent: 0.1, slide: 0.3, detune: 30 }, generator: { seed: 99 } }, SONG);
+  assert.equal(old.params.accentAmount, defaultSynthParams().accentAmount);
+  assert.equal(old.generatorOptions.seed, instrumentDefinition('bass').generatorOptions.seed);
+  assert.deepEqual(resolveContext({ linked: true, key: { root: 'D', scaleType: 'dorian' }, progression: [1] }, SONG), { key: KEY, progression: [0, 5, 2, 6] });
+  assert.deepEqual(resolveContext({ linked: false, key: { root: 'D', scaleType: 'dorian' }, progression: [1] }, SONG), { key: { root: 'D', scaleType: 'dorian' }, progression: [1] });
+});
+
+test('patchSet is the strict counterpart of sanitiseSet: wrong kind is a TypeError, unknown is a RangeError, a number is clamped', () => {
+  const params = defaultSynthParams();
+  assert.equal(patchSynthParams(params, { cutoff: 1e9 }).cutoff, 10000, 'out of range is clamped');
+  assert.equal(patchSynthParams(params, { waveform: 'square' }).waveform, 'square');
+  assert.throws(() => patchSynthParams(params, { cutoff: NaN }), TypeError);
+  assert.throws(() => patchSynthParams(params, { cutoff: '800' }), TypeError);
+  assert.throws(() => patchSynthParams(params, { waveform: 'noise' }), RangeError);
+  assert.throws(() => patchSynthParams(params, { cutof: 5 }), RangeError, 'a misspelt key is not silently dropped');
+  assert.throws(() => patchSynthParams(params, { accent: 0.2 }), RangeError, 'the old key name is gone');
+  assert.throws(() => patchSet(FX_PARAMS, defaultFxParams(), { delaySync: 1 }), TypeError);
+  assert.deepEqual(patchMixer(sanitizeMixer(undefined), { mute: true, pan: -9 }), { volumeDb: 0, pan: -1, mute: true, solo: false });
+  assert.throws(() => patchMixer(sanitizeMixer(undefined), { mute: 'yes' }), TypeError);
+  assert.deepEqual(patchEvolve(sanitizeEvolve(undefined), { everyBars: 4 }).everyBars, 4);
+  assert.throws(() => patchEvolve(sanitizeEvolve(undefined), { everyBars: 3 }), RangeError);
+  assert.throws(() => synthDef('nope'), RangeError);
+  assert.throws(() => fxDef('nope'), RangeError);
+  assert.equal(synthDef('cutoff').unit, 'Hz');
+  assert.equal(optionLabel(synthDef('waveform'), 'sawtooth'), 'Saw', 'waveform names come from the definition');
+  assert.equal(optionLabel(synthDef('filterRolloff'), -24), '-24 dB');
+  assert.ok(MIXER_PARAMS.every((p) => p.kind !== 'range' || (p.default >= p.min && p.default <= p.max)));
+  assert.throws(() => requireFinite(NaN, 'x'), TypeError);
+  assert.throws(() => requireBoolean(1, 'x'), TypeError);
+  assert.throws(() => requireFunction(null, 'x'), TypeError);
+  assert.deepEqual(patchKey(KEY, { root: 'D' }), { root: 'D', scaleType: 'aeolian' });
+  assert.throws(() => patchKey(KEY, { root: 'H' }), RangeError);
+  assert.throws(() => patchKey(KEY, { scaleType: 'nope' }), RangeError);
+  assert.deepEqual(requireProgression([0, 1]), [0, 1]);
+  assert.throws(() => requireProgression('0 1'), TypeError);
+  assert.throws(() => requireProgression([0, 1.5]), TypeError);
+  assert.throws(() => requireProgression([]), RangeError);
+  assert.throws(() => requireProgression([9]), RangeError);
+});
+
+test('registries: the standard form follows the instrument definitions, the shortcut table the views, the theme the ids', () => {
+  const form = standardForm();
+  assert.deepEqual(form.sections.map((s) => s.bars), [...STANDARD_FORM_BARS]);
+  assert.deepEqual(form.sections.map((s) => s.active), [['bass'], ['bass', 'arp'], ['bass', 'lead', 'arp'], ['arp'], ['bass', 'lead']]);
+  for (const id of INSTRUMENT_IDS) assert.ok(form.sections.some((s) => s.active.includes(id)), `${id} is not silent in the standard form`);
+  assert.deepEqual(sanitizeForm(null), form);
+  // a fourth instrument without a plan plays everywhere instead of being silent
+  const unplanned = standardForm(INSTRUMENT_DEFINITIONS.map(({ standardSections, ...rest }) => rest));
+  assert.ok(unplanned.sections.every((s) => s.active.length === INSTRUMENT_IDS.length), 'an instrument without a plan plays everywhere');
+  // form edits: strict about the kind of the flag
+  assert.throws(() => withActive(form, 0, 'bass', 'yes'), TypeError);
+  assert.throws(() => withActive(form, 0, 'kazoo', true), RangeError);
+  assert.throws(() => withLoop(form, 1), TypeError);
+  assert.equal(withSectionBars(form, 0, 99).sections[0].bars, 16);
+  assert.equal(withLoopFrom(form, 2).loopFrom, 2);
+  // views: ONE ordered table; the number keys cannot collide
+  assert.deepEqual(VIEWS.map((v) => v.id), [...INSTRUMENT_IDS, 'song', 'mixer']);
+  assert.deepEqual(VIEWS.map((v) => v.shortcut), ['1', '2', '3', '4', '5']);
+  assert.equal(new Set(VIEWS.map((v) => v.shortcut)).size, VIEWS.length);
+  assert.ok(isView('mixer') && isView('bass') && !isView('banana'));
+  assert.deepEqual(Object.keys(INSTRUMENT_COLOURS), INSTRUMENT_IDS, 'every instrument has a colour');
+  assert.deepEqual(SOURCE_KINDS.map((k) => k.id), ['steps', 'strudel']);
+  assert.deepEqual([...EVOLVE_EVERY_BARS_CHOICES], [1, 2, 4, 8]);
+});
+
+test('patch file: written and read by one module, a bad file is a typed error', () => {
+  const state = defaultInstrument('bass');
+  const data = JSON.parse(JSON.stringify(serializePatch(state)));
+  assert.equal(data.format, PATCH_FORMAT);
+  const patch = parsePatch(data);
+  assert.deepEqual(patch.params, state.params);
+  assert.deepEqual(patch.fx, state.fx);
+  assert.equal(parsePatch({ format: PATCH_FORMAT, params: { cutoff: 1e9 } }).params.cutoff, 10000, 'values are repaired');
+  assert.equal(parsePatch({ format: PATCH_FORMAT, params: {} }).fx, null, 'effects are optional');
+  for (const bad of [null, 'x', {}, { format: 'other', params: {} }, { format: PATCH_FORMAT }, { format: PATCH_FORMAT, params: null }]) {
+    assert.throws(() => parsePatch(bad), PatchFormatError);
+  }
+});
+
+test('fx settings: derived once in the domain, tempo-synced or free, delay capped; mixer helpers', () => {
+  const fx = { ...defaultFxParams(), delaySync: true, delayDivision: '1/8', reverbSync: true, reverbLength: '1bar', reverbPreDivision: '1/16' };
+  const s = toFxSettings(fx, 120);
+  assert.equal(s.delayTimeSeconds, 0.25);
+  assert.equal(s.reverbDecaySeconds, 2);
+  assert.equal(s.reverbPreDelaySeconds, 0.125);
+  assert.equal(toFxSettings({ ...fx, delaySync: false, delayTimeMs: 1000, reverbSync: false, reverbDecaySeconds: 3, reverbPreDelayMs: 50 }, 120).reverbDecaySeconds, 3);
+  assert.ok(toFxSettings({ ...fx, delaySync: false, delayTimeMs: 99999 }, 120).delayTimeSeconds <= MAX_DELAY_SECONDS);
+  assert.equal(faderToDb(MIN_VOLUME_DB), -Infinity);
+  assert.equal(faderToDb(-6), -6);
+  assert.deepEqual(channelMixes([{ volumeDb: -3, pan: 0.5, mute: true, solo: false }, { volumeDb: 0, pan: 0, mute: false, solo: false }]),
+    [{ volumeDb: -3, pan: 0.5, audible: false }, { volumeDb: 0, pan: 0, audible: true }]);
+  assert.equal(barOf(1 - 1e-12), 1, 'a position a hair before a bar line is that bar');
+  assert.equal(barOf(0.999), 0);
+  assert.equal(barOf(-0.0), 0);
+  assert.ok(!Object.is(barOf(-1e-12), -0));
 });
 
 test('shiftNote moves one scale note up or down, and copes with notes outside the key and with the ends of the pool', () => {

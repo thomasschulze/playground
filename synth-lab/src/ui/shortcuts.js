@@ -1,22 +1,9 @@
 // Global keyboard shortcuts and the popover that lists them. Keys typed into a text field are never hijacked.
+// One table of rows (`row(chips, label, bindings)`) defines both what the keys do and what the help popover shows, so the two
+// cannot drift apart; the keys that select a view come from the VIEWS table, so a new instrument gets the next free number.
 
 import { h, kbd } from './dom.js';
-import { INSTRUMENT_IDS } from '../domain/instrument-defaults.js';
-import { MIXER_VIEW, SONG_VIEW } from '../app/session-store.js';
-
-const LIST = [
-  ['Space', 'Play / stop'],
-  ['1 2 3', 'Select Bass, Lead, Arp'],
-  ['4', 'Song form'],
-  ['5', 'Mixer'],
-  ['Q  W', 'Sequencer face / Synth face'],
-  ['A', 'Toggle Advanced controls'],
-  ['G', 'Generate a new pattern'],
-  ['E', 'Toggle Evolve'],
-  ['L', 'Lock / unlock the pattern'],
-  ['M  S', 'Mute / solo the instrument'],
-  ['?', 'Show this list'],
-];
+import { VIEWS, isInstrumentView } from '../app/views.js';
 
 /** Is the user typing into this element? (Range sliders, buttons and checkboxes are not text entry.) */
 const isTextEntry = (target) => target instanceof HTMLElement && (target.isContentEditable
@@ -28,37 +15,49 @@ const isTextEntry = (target) => target instanceof HTMLElement && (target.isConte
  * @returns {{element: HTMLElement, toggleHelp: () => void, dispose: () => void}}
  */
 export function createShortcuts({ controller }) {
-  const popover = h('div', { class: 'popover hidden', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
-    h('h2', { text: 'Keyboard shortcuts' }),
-    h('dl', {}, LIST.flatMap(([keys, text]) => [h('dt', {}, ...keys.split(/\s{2,}|\s(?=\S)/).map((k) => kbd(k))), h('dd', { text })])),
-    h('p', { class: 'hint', text: 'Shortcuts are off while you type in a field.' }));
-
+  const popover = h('div', { class: 'popover hidden', role: 'dialog', 'aria-label': 'Keyboard shortcuts' });
   const toggleHelp = () => popover.classList.toggle('hidden');
-  const current = () => (INSTRUMENT_IDS.includes(controller.view) ? controller.view : null);
 
-  const actions = {
-    ' ': () => controller.togglePlay(),
-    '?': toggleHelp,
-    Escape: () => popover.classList.add('hidden'),
-    4: () => controller.selectView(SONG_VIEW),
-    5: () => controller.selectView(MIXER_VIEW),
-    q: (id) => id && controller.setFace(id, 'sequencer'),
-    w: (id) => id && controller.setFace(id, 'synth'),
-    a: (id) => id && controller.setAdvanced(id, !controller.instrument(id).advanced),
-    g: (id) => id && controller.generate(id),
-    e: (id) => id && controller.setEvolve(id, { enabled: !controller.instrument(id).evolve.enabled }),
-    l: (id) => id && controller.setLocked(id, !controller.instrument(id).locked),
-    m: (id) => id && controller.setMixer(id, { mute: !controller.instrument(id).mixer.mute }),
-    s: (id) => id && controller.setMixer(id, { solo: !controller.instrument(id).mixer.solo }),
+  // What the keys act on: the instrument that is showing (the instrument keys do nothing on the Song and Mixer views).
+  const withInstrument = (work) => () => {
+    if (isInstrumentView(controller.view)) work(controller.track(controller.view), controller.view);
   };
-  INSTRUMENT_IDS.forEach((id, i) => { actions[String(i + 1)] = () => controller.selectView(id); });
+  const toggleMixer = (part) => withInstrument((track) => track.instrument.setMixer({ [part]: !track.instrument.get('mixer')[part] }));
+
+  /** @type {{chips: string[], label: string, bindings: Record<string, () => void>}[]} */
+  const rows = [];
+  const row = (chips, label, bindings) => rows.push({ chips, label, bindings });
+
+  row(['Space'], 'Play / stop', { ' ': () => controller.togglePlay() });
+  const instrumentViews = VIEWS.filter((view) => view.kind === 'instrument' && view.shortcut);
+  row(instrumentViews.map((view) => view.shortcut), `Select ${instrumentViews.map((view) => controller.track(view.id).name).join(', ')}`,
+    Object.fromEntries(instrumentViews.map((view) => [view.shortcut, () => controller.selectView(view.id)])));
+  for (const view of VIEWS.filter((entry) => entry.kind !== 'instrument' && entry.shortcut)) {
+    row([view.shortcut], view.id === 'song' ? 'Song form' : view.label, { [view.shortcut]: () => controller.selectView(view.id) });
+  }
+  row(['Q', 'W'], 'Sequencer face / Synth face', {
+    q: withInstrument((track, id) => controller.ui.setFace(id, 'sequencer')),
+    w: withInstrument((track, id) => controller.ui.setFace(id, 'synth')),
+  });
+  row(['A'], 'Toggle Advanced controls', { a: withInstrument((track, id) => controller.ui.setAdvanced(id, !controller.ui.advanced(id))) });
+  row(['G'], 'Generate a new pattern', { g: withInstrument((track) => track.generate()) });
+  row(['E'], 'Toggle Evolve', { e: withInstrument((track) => track.instrument.setEvolveSettings({ enabled: !track.instrument.get('evolveSettings').enabled })) });
+  row(['L'], 'Lock / unlock the pattern', { l: withInstrument((track) => track.instrument.setLocked(!track.instrument.get('locked'))) });
+  row(['M', 'S'], 'Mute / solo the instrument', { m: toggleMixer('mute'), s: toggleMixer('solo') });
+  row(['?'], 'Show this list', { '?': toggleHelp });
+  const actions = { ...Object.assign({}, ...rows.map((entry) => entry.bindings)), Escape: () => popover.classList.add('hidden') };
+
+  popover.append(
+    h('h2', { text: 'Keyboard shortcuts' }),
+    h('dl', {}, rows.flatMap((entry) => [h('dt', {}, ...entry.chips.map((chip) => kbd(chip))), h('dd', { text: entry.label })])),
+    h('p', { class: 'hint', text: 'Shortcuts are off while you type in a field.' }));
 
   const onKeyDown = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || isTextEntry(event.target)) return;
     const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
     if (!action) return;
     event.preventDefault();
-    action(current());
+    action();
   };
   window.addEventListener('keydown', onKeyDown);
 

@@ -1,5 +1,9 @@
-// The page: header, sidebar, the three instrument views, the song view and the mixer. It routes controller events to the
-// views that show the changed state and owns nothing else.
+// The page: header, sidebar, the instrument views, the song view and the mixer. It routes controller events to the views that
+// show the changed state and owns nothing else.
+//
+// Refreshes are COALESCED: an event only marks what is out of date and a single animation frame redraws it. Some events come
+// from the audio clock (a variation or evolve replaces a pattern at the start of a bar, the playhead moves every step), and the
+// clock must never wait for the DOM; the frame also merges a burst (dragging a knob) into one redraw.
 
 import { h } from './dom.js';
 import { createHeader } from './header.js';
@@ -9,19 +13,26 @@ import { createMixerView } from './mixer-view.js';
 import { createSongView } from './song-view.js';
 import { createShortcuts } from './shortcuts.js';
 import { createToast } from './toast.js';
-import { INSTRUMENT_IDS } from '../domain/instrument-defaults.js';
-import { MIXER_VIEW, SONG_VIEW } from '../app/session-store.js';
+import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
+import { MIXER_VIEW, SONG_VIEW } from '../app/views.js';
+
+/** Schedules `callback` for the next frame (or later); `cancel` takes back the handle. Injectable so tests can run frames by hand. */
+const defaultFrames = {
+  request: (callback) => requestAnimationFrame(callback),
+  cancel: (handle) => cancelAnimationFrame(handle),
+};
 
 /**
- * @param {{controller: import('../app/app-controller.js').AppController, meters: {watch: (id: string, listener: (level: number) => void) => void}}} deps
- * @returns {{element: HTMLElement, setPlayhead: (position: {step: number, bar: number}|null) => void, showError: (message: string) => void, dispose: () => void}}
+ * @param {{controller: import('../app/app-controller.js').AppController, meters: import('./meter-loop.js').Meters,
+ *   frames?: {request: (callback: () => void) => any, cancel: (handle: any) => void}}} deps
+ * @returns {{element: HTMLElement, flush: () => void, dispose: () => void}}  `flush` redraws whatever is pending right now
  */
-export function createAppShell({ controller, meters }) {
+export function createAppShell({ controller, meters, frames = defaultFrames }) {
   const toast = createToast();
   const header = createHeader({ controller, meters });
   const shortcuts = createShortcuts({ controller });
   const sidebar = createSidebar({ controller, onSelectRequest: (view) => controller.selectView(view), onHelpRequest: shortcuts.toggleHelp });
-  const instruments = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, createInstrumentView({ id, controller, onError: toast.show })]));
+  const instruments = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, createInstrumentView({ id, controller })]));
   const song = createSongView({ controller });
   const mixer = createMixerView({ controller, meters });
 
@@ -35,57 +46,76 @@ export function createAppShell({ controller, meters }) {
     sidebar.setActive(view);
   }
 
-  /** `position` is the step within the bar and the bar counted from the start of playback; null when playback stopped. */
-  function setPlayhead(position) {
-    const where = position === null ? null : controller.positionAt(position.bar);
-    if (position !== null && where === null) {
-      // a song that does not loop has reached its end
-      controller.togglePlay();
-      return;
+  // ---- what is out of date, redrawn in one frame
+  const dirty = { header: false, song: false, sidebar: false, mixer: false, instruments: new Set(), position: false };
+  let latestPosition = null;
+  let frame = null;
+
+  function flush() {
+    if (frame !== null) frames.cancel(frame);
+    frame = null;
+    if (dirty.header) header.refresh();
+    if (dirty.song) song.refresh();
+    for (const id of dirty.instruments) instruments[id].refresh();
+    if (dirty.sidebar) sidebar.refresh();
+    if (dirty.mixer) mixer.refresh();
+    if (dirty.position) applyPosition(latestPosition);
+    Object.assign(dirty, { header: false, song: false, sidebar: false, mixer: false, position: false });
+    dirty.instruments.clear();
+  }
+
+  function markDirty(...parts) {
+    for (const part of parts) {
+      if (part === 'all-instruments') INSTRUMENT_IDS.forEach((id) => dirty.instruments.add(id));
+      else dirty[part] = true;
     }
-    header.setPosition(where);
-    song.setPosition(where);
+    if (frame === null) frame = frames.request(flush);
+  }
+
+  /** `position` is the step within the bar, the bar counted from the start of playback and the place in the form; null when playback stopped. */
+  function applyPosition(position) {
+    header.setPosition(position?.song ?? null);
+    song.setPosition(position?.song ?? null);
     sidebar.setPlayhead(position);
     for (const id of INSTRUMENT_IDS) instruments[id].setPlayhead(position);
   }
-
-  const refreshInstruments = () => INSTRUMENT_IDS.forEach((id) => instruments[id].refresh());
 
   const onEvent = (event) => {
     switch (event.type) {
       case 'playing':
         header.setPlaying(event.playing);
-        if (!event.playing) setPlayhead(null);
+        break;
+      case 'position':
+        latestPosition = event.position;
+        markDirty('position');
         break;
       case 'bpm':
       case 'master':
-        header.refresh();
         // The tempo changes the readouts of synced effects.
-        refreshInstruments();
-        mixer.refresh();
+        markDirty('header', 'all-instruments', 'mixer');
         break;
       case 'key':
       case 'progression':
-        header.refresh();
-        song.refresh();
-        refreshInstruments();
-        sidebar.refresh();
+        markDirty('header', 'song', 'all-instruments', 'sidebar');
         break;
       case 'intensity':
       case 'swing':
-        header.refresh();
-        song.refresh();
+        markDirty('header', 'song');
         break;
       case 'form':
-        song.refresh();
+        markDirty('song');
         break;
       case 'view':
         showView(event.view);
         break;
+      case 'face':
+      case 'advanced':
+        dirty.instruments.add(event.id);
+        markDirty();
+        break;
       case 'instrument':
-        instruments[event.id].refresh();
-        if (event.part === 'pattern') sidebar.refresh();
-        if (event.part === 'mixer' || event.part === 'fx') mixer.refresh();
+        dirty.instruments.add(event.id);
+        markDirty(...(event.part === 'pattern' ? ['sidebar'] : []), ...(event.part === 'mixer' || event.part === 'fx' ? ['mixer'] : []));
         break;
       case 'error':
         toast.show(event.message);
@@ -100,11 +130,15 @@ export function createAppShell({ controller, meters }) {
 
   return {
     element,
-    setPlayhead,
-    showError: toast.show,
+    flush,
     dispose() {
       unsubscribe();
+      if (frame !== null) frames.cancel(frame);
+      frame = null;
       shortcuts.dispose();
+      header.dispose();
+      mixer.dispose();
+      toast.dispose();
     },
   };
 }
