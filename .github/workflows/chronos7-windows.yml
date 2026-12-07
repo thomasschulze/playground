@@ -1,0 +1,138 @@
+name: CHRONOS-7 Windows-Build
+
+# Baut nach jedem Push auf main, der chronos7/ betrifft, die Windows-Version und veröffentlicht sie als
+#   - Workflow-Artefakt (Actions → Lauf → Artifacts) und
+#   - Release „chronos7-latest“ (immer die neueste Version unter Releases):
+#     https://github.com/<besitzer>/<repo>/releases/download/chronos7-latest/CHRONOS-7-windows.zip
+on:
+  push:
+    branches: [main]
+    paths:
+      - "chronos7/**"
+      - ".github/workflows/chronos7-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chronos7-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.5.1"
+  PROJECT: chronos7
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot und Windows-Export-Template zwischenspeichern
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-windows-v1
+
+      - name: Godot und Export-Template laden
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSLO "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -o -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          curl -fsSLO "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -o -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" templates/windows_release_x86_64.exe templates/version.txt -d templates
+          rm -f ./*.zip ./*.tpz
+
+      - name: Export-Template installieren
+        run: |
+          set -euo pipefail
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dir"
+          cp ~/godot-cache/templates/* "$dir/"
+          sudo ln -sf ~/godot-cache/godot /usr/local/bin/godot
+          godot --version
+
+      - name: Projekt importieren
+        run: godot --headless --path "$PROJECT" --import
+
+      - name: Windows exportieren
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT/build/windows"
+          godot --headless --path "$PROJECT" --export-release Windows build/windows/chronos7.exe
+          ls -l "$PROJECT/build/windows"
+          test -s "$PROJECT/build/windows/chronos7.exe"
+
+      - name: Zip erstellen
+        run: |
+          set -euo pipefail
+          cd "$PROJECT/build/windows"
+          mv chronos7.exe CHRONOS-7.exe
+          printf 'CHRONOS-7 – Eine Zeitreise in Pixeln (Stand main %s)\nCHRONOS-7.exe starten (Windows 64 Bit, keine Installation nötig). F11 wechselt zwischen Fenster und Vollbild.\nDie Datei ist nicht signiert: SmartScreen -> "Weitere Informationen" -> "Trotzdem ausführen".\n' "${GITHUB_SHA::7}" > LIESMICH.txt
+          zip -9 CHRONOS-7-windows.zip CHRONOS-7.exe LIESMICH.txt
+          ls -l CHRONOS-7-windows.zip
+
+      - name: Als Workflow-Artefakt hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: CHRONOS-7-windows
+          path: chronos7/build/windows/CHRONOS-7-windows.zip
+          if-no-files-found: error
+
+      - name: Release „chronos7-latest“ aktualisieren
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Automatischer Windows-Build von Commit ${GITHUB_SHA::7} ($(date -u +'%Y-%m-%d %H:%M UTC')). ZIP entpacken und CHRONOS-7.exe starten."
+          gh release delete chronos7-latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create chronos7-latest chronos7/build/windows/CHRONOS-7-windows.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "CHRONOS-7 – Windows (neuester Stand von main)" \
+            --notes "$notes" \
+            --prerelease
+
+  # Prüft die Tests unabhängig vom Build: ein roter Test verhindert den Download nicht, ist aber im Lauf sichtbar.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot zwischenspeichern
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-linux-v1
+
+      - name: Godot laden
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -o -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+          rm -f ./*.zip
+
+      - name: Projekt importieren
+        run: ~/godot-cache/godot --headless --path "$PROJECT" --import
+
+      - name: Tests
+        run: |
+          set -o pipefail
+          ~/godot-cache/godot --headless --path "$PROJECT" -s tests/run_tests.gd 2>&1 | tee /tmp/tests.log
+          grep -q "Tests bestanden" /tmp/tests.log
+          ! grep -q "SCRIPT ERROR\|Parse Error" /tmp/tests.log
