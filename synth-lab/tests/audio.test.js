@@ -1,317 +1,442 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SynthEngine } from '../src/audio/synth-engine.js';
+import { createFakeTone, nodesOf } from './helpers/fake-tone.js';
+import { AcidVoice } from '../src/audio/acid-voice.js';
+import { ChannelStrip, REVERB_DEBOUNCE_MS } from '../src/audio/channel-strip.js';
+import { InstrumentChannel } from '../src/audio/channel.js';
+import { MasterBus, faderToDb } from '../src/audio/master-bus.js';
 import { Player, toPlayableNotes, STEP_NOTATION } from '../src/audio/player.js';
+import { toFxSettings, MAX_DELAY_SECONDS } from '../src/audio/fx-mapping.js';
+import { toVoiceOptions, oscillatorOptions, envelopeOctaves, noteVelocity, filterQ, MAX_ENV_OCTAVES } from '../src/audio/voice-mapping.js';
+import { defaultSynthParams } from '../src/domain/synth-params.js';
+import { defaultFxParams } from '../src/domain/fx-params.js';
 import { cycleSeconds, MIN_BPM, MAX_BPM } from '../src/domain/timing.js';
-import { defaultParams } from '../src/domain/synth-params.js';
+import { syncedSeconds } from '../src/domain/tempo-sync.js';
 
-/** Records every node the engine creates so tests can inspect the graph without Web Audio. */
-function createFakeTone() {
-  const nodes = [];
-  const destination = { name: 'destination' };
-  class FakeNode {
-    constructor(...args) { this.args = args; this.setCalls = []; this.calls = []; this.disposed = false; nodes.push(this); }
-    set(options) { this.setCalls.push(options); return this; }
-    chain(...rest) { this.chained = rest; return this; }
-    start() { this.startCalls = (this.startCalls ?? 0) + 1; return this; }
-    dispose() { this.disposed = true; return this; }
-  }
-  const named = (name, extra = {}) => class extends FakeNode {
-    constructor(...args) { super(...args); this.kind = name; Object.assign(this, extra); }
-  };
-  class PolySynth extends FakeNode {
-    constructor(...args) { super(...args); this.kind = 'PolySynth'; }
-    triggerAttackRelease(...a) { this.calls.push(['attackRelease', ...a]); }
-    triggerAttack(...a) { this.calls.push(['attack', ...a]); }
-    triggerRelease(...a) { this.calls.push(['release', ...a]); }
-    releaseAll() { this.calls.push(['releaseAll']); }
-  }
-  class Reverb extends FakeNode {
-    constructor(...args) { super(...args); this.kind = 'Reverb'; this.ready = Promise.resolve(); }
-  }
-  const transport = {
-    bpm: { value: 120 }, scheduled: [], started: false, cleared: [], stopped: 0,
-    scheduleRepeat(callback, interval) { this.scheduled.push({ callback, interval }); return this.scheduled.length; },
-    start() { this.started = true; }, stop() { this.stopped++; this.started = false; }, clear(id) { this.cleared.push(id); },
-  };
-  const draws = [];
-  return {
-    nodes, transport, draws, destination, startCalls: 0,
-    PolySynth, MonoSynth: class MonoSynth {}, Reverb,
-    Vibrato: named('Vibrato'), WaveShaper: named('WaveShaper'), Distortion: named('Distortion'), Chorus: named('Chorus'),
-    FeedbackDelay: named('FeedbackDelay'), Volume: named('Volume'), Limiter: named('Limiter'),
-    getDestination: () => destination,
-    getTransport: () => transport,
-    getDraw: () => ({ schedule: (fn, time) => { draws.push(time); fn(); } }),
-    async start() { this.startCalls++; },
-  };
-}
+const note = (extra = {}) => ({ note: 'C2', duration: 0.2, time: 1, velocity: 0.7, accent: 0, slide: false, ...extra });
 
-const find = (tone, kind) => tone.nodes.find((n) => n.kind === kind);
+// ---------- voice mapping
 
-test('SynthEngine builds poly synth -> effects -> limiter -> destination', () => {
-  const tone = createFakeTone();
-  const engine = new SynthEngine(tone, defaultParams());
-  const poly = find(tone, 'PolySynth');
-  assert.equal(poly.args[0], tone.MonoSynth);
-  assert.deepEqual(poly.chained.map((n) => n.kind ?? n.name), ['Vibrato', 'Distortion', 'Chorus', 'FeedbackDelay', 'Reverb', 'Volume', 'Limiter', 'WaveShaper', 'destination']);
-  assert.equal(poly.args[1].oscillator.type, 'sawtooth');
-  assert.equal(find(tone, 'Volume').args[0], defaultParams().volume);
-  assert.ok(engine.ready instanceof Promise);
+test('voice mapping: 24 dB lowpass, env mod in octaves, accent deepens the sweep and raises the level', () => {
+  const p = defaultSynthParams();
+  const o = toVoiceOptions({ ...p, cutoff: 500, decay: 0.3, envMod: 0.5, tuning: 2 });
+  assert.equal(o.filter.type, 'lowpass');
+  assert.equal(o.filter.rolloff, -24);
+  assert.equal(o.filterEnvelope.baseFrequency, 500);
+  assert.equal(o.filterEnvelope.decay, 0.3);
+  assert.equal(o.filterEnvelope.sustain, 0);
+  assert.equal(o.filterEnvelope.octaves, 0.5 * MAX_ENV_OCTAVES);
+  assert.equal(o.detune, 200);
+  assert.ok(filterQ(1) > filterQ(0));
+  assert.ok(envelopeOctaves({ ...p, accent: 1 }, 1) > envelopeOctaves({ ...p, accent: 1 }, 0));
+  assert.equal(envelopeOctaves({ ...p, accent: 0 }, 1), envelopeOctaves({ ...p, accent: 0 }, 0), 'the Accent knob at 0 switches the accent off');
+  assert.ok(noteVelocity(0.7, 1, { ...p, accent: 1 }) > noteVelocity(0.7, 0, { ...p, accent: 1 }));
+  assert.ok(noteVelocity(0.99, 1, { ...p, accent: 1 }) <= 1);
+  assert.deepEqual(oscillatorOptions({ ...p, waveform: 'square', detune: 0 }), { type: 'square' });
+  assert.deepEqual(oscillatorOptions({ ...p, waveform: 'sawtooth', detune: 12 }), { type: 'fatsawtooth', count: 2, spread: 12 });
 });
 
-test('SynthEngine.applyParams only touches the parts that changed', () => {
+// ---------- the voice
+
+test('AcidVoice: a normal note opens the gate with accent-boosted velocity and deeper filter envelope', () => {
   const tone = createFakeTone();
-  const engine = new SynthEngine(tone, defaultParams());
-  const poly = find(tone, 'PolySynth');
-  engine.applyParams({});
-  engine.applyParams(defaultParams());
-  assert.equal(tone.nodes.flatMap((n) => n.setCalls).length, 0);
-
-  engine.applyParams({ cutoff: 400, unison: 3 });
-  assert.equal(poly.setCalls.length, 1);
-  assert.equal(poly.setCalls[0].filterEnvelope.baseFrequency, 400);
-  assert.equal(poly.setCalls[0].oscillator.type, 'fatsawtooth');
-  assert.equal(tone.nodes.filter((n) => n !== poly).flatMap((n) => n.setCalls).length, 0);
-
-  engine.applyParams({ reverbMix: 0.6 });
-  assert.deepEqual(find(tone, 'Reverb').setCalls, [{ decay: 2.5, wet: 0.6 }]);
-  assert.equal(poly.setCalls.length, 1);
-
-  engine.applyParams({ volume: -20, cutoff: 1e9 });
-  assert.deepEqual(find(tone, 'Volume').setCalls, [{ volume: -20 }]);
-  assert.equal(engine.params.cutoff, 18000);
+  const voice = new AcidVoice(tone, { ...defaultSynthParams(), accent: 1, envMod: 0.4 });
+  voice.playNote(note({ time: 1 }));
+  voice.playNote(note({ time: 2, accent: 1 }));
+  const [plain, accented] = nodesOf(tone, 'MonoSynth')[0].calls;
+  assert.equal(plain.call, 'attackRelease');
+  assert.equal(plain.velocity, 0.7);
+  assert.ok(accented.velocity > plain.velocity, 'accent boosts the velocity');
+  assert.ok(accented.octaves > plain.octaves, 'accent opens the filter further');
+  assert.equal(plain.portamento, 0, 'no glide on a normal note');
 });
 
-test('SynthEngine forwards notes and disposes everything', () => {
+test('AcidVoice: a slid note glides with setNote and does not re-trigger while the gate is open', () => {
   const tone = createFakeTone();
-  const engine = new SynthEngine(tone);
-  const poly = find(tone, 'PolySynth');
-  assert.equal(find(tone, 'Chorus').startCalls, undefined, 'LFO waits for the first note');
-  engine.playNote({ note: 'C4', duration: 0.5, time: 12.5, velocity: 0.7 });
-  engine.noteOn('E4', { velocity: 0.9 });
-  assert.equal(find(tone, 'Chorus').startCalls, 1, 'LFO started exactly once');
-  engine.noteOff('E4');
-  engine.releaseAll();
-  assert.deepEqual(poly.calls, [
-    ['attackRelease', 'C4', 0.5, 12.5, 0.7],
-    ['attack', 'E4', undefined, 0.9],
-    ['release', 'E4'],
-    ['releaseAll'],
-  ]);
-  poly.calls.length = 0;
-  engine.playNote({ note: 'D4', duration: 0.1 });
-  engine.noteOn('F4');
-  assert.deepEqual(poly.calls, [['attackRelease', 'D4', 0.1, undefined, 0.8], ['attack', 'F4', undefined, 0.8]], 'time defaults to now, velocity to 0.8');
-  engine.dispose();
+  const voice = new AcidVoice(tone, { ...defaultSynthParams(), slide: 0.12 });
+  voice.playNote(note({ time: 1, duration: 0.5 }));
+  voice.playNote(note({ note: 'G2', time: 1.25, slide: true }));
+  const calls = nodesOf(tone, 'MonoSynth')[0].calls;
+  assert.deepEqual(calls.map((c) => c.call), ['attackRelease', 'setNote']);
+  assert.equal(calls[1].note, 'G2');
+  assert.equal(calls[1].time, 1.25);
+  assert.equal(calls[1].portamento, 0.12, 'the glide time is the Slide knob');
+});
+
+test('AcidVoice: a slide with no open gate is played as a normal note', () => {
+  const tone = createFakeTone();
+  const voice = new AcidVoice(tone, defaultSynthParams());
+  voice.playNote(note({ slide: true }));
+  voice.playNote(note({ note: 'D2', time: 1.5, slide: true })); // the first gate (1 .. 1.2) is long closed
+  const calls = nodesOf(tone, 'MonoSynth')[0].calls;
+  assert.deepEqual(calls.map((c) => c.call), ['attackRelease', 'attackRelease']);
+  voice.releaseAll();
+  voice.playNote(note({ time: 3, duration: 1 }));
+  voice.releaseAll();
+  voice.playNote(note({ time: 3.5, slide: true }));
+  assert.deepEqual(calls.map((c) => c.call).slice(-2), ['release', 'attackRelease'], 'releaseAll forgets the open gate');
+});
+
+test('AcidVoice: portamento mode "always" glides every note, "slide" only slid ones', () => {
+  const tone = createFakeTone();
+  const voice = new AcidVoice(tone, { ...defaultSynthParams(), portamentoMode: 'always', slide: 0.2 });
+  voice.playNote(note());
+  voice.applyParams({ ...defaultSynthParams(), portamentoMode: 'slide', slide: 0.2 });
+  voice.playNote(note({ time: 5 }));
+  const calls = nodesOf(tone, 'MonoSynth')[0].calls;
+  assert.equal(calls[0].portamento, 0.2);
+  assert.equal(calls[1].portamento, 0);
+});
+
+test('AcidVoice: applyParams only swaps the oscillator when its type changed; vibrato and drive follow the params', () => {
+  const tone = createFakeTone();
+  const voice = new AcidVoice(tone, defaultSynthParams());
+  const synth = nodesOf(tone, 'MonoSynth')[0];
+  voice.applyParams({ ...defaultSynthParams(), cutoff: 900 });
+  assert.ok(!('oscillator' in synth.setCalls.at(-1)), 'a knob turn leaves the oscillator alone');
+  assert.equal(synth.setCalls.at(-1).filterEnvelope.baseFrequency, 900);
+  voice.applyParams({ ...defaultSynthParams(), waveform: 'square' });
+  assert.deepEqual(synth.setCalls.at(-1).oscillator, { type: 'square' });
+  voice.applyParams({ ...defaultSynthParams(), waveform: 'square', vibratoDepth: 0.5, drive: 0.3 });
+  assert.equal(nodesOf(tone, 'Vibrato')[0].setCalls.at(-1).wet, 1);
+  assert.equal(nodesOf(tone, 'Distortion')[0].setCalls.at(-1).distortion, 0.3);
+  assert.equal(voice.output, nodesOf(tone, 'Distortion')[0]);
+  voice.dispose();
   assert.ok(tone.nodes.every((n) => n.disposed));
 });
 
-test('toPlayableNotes converts cycles to seconds', () => {
+test('AcidVoice: time defaults to now', () => {
+  const tone = createFakeTone();
+  tone.now = () => 7;
+  new AcidVoice(tone, defaultSynthParams()).playNote({ note: 'C2', duration: 0.1, velocity: 0.7, accent: 0, slide: false });
+  assert.equal(nodesOf(tone, 'MonoSynth')[0].calls[0].time, 7);
+});
+
+// ---------- fx mapping and channel strip
+
+test('toFxSettings: synced times follow the tempo, free times do not', () => {
+  const fx = { ...defaultFxParams(), delaySync: true, delayDivision: '1/8', reverbSync: true, reverbLength: '1bar', reverbPreDivision: '1/16' };
+  const at120 = toFxSettings(fx, 120);
+  assert.equal(at120.delayTime, 0.25);
+  assert.equal(at120.reverbDecay, 2);
+  assert.equal(at120.reverbPreDelay, 0.125);
+  const at60 = toFxSettings(fx, 60);
+  assert.equal(at60.delayTime, 0.5);
+  assert.equal(at60.reverbDecay, 4);
+  const free = toFxSettings({ ...fx, delaySync: false, delayTimeMs: 330, reverbSync: false, reverbDecay: 3.3, reverbPreDelayMs: 40 }, 60);
+  assert.deepEqual([free.delayTime, free.reverbDecay, free.reverbPreDelay], [0.33, 3.3, 0.04]);
+  assert.equal(toFxSettings({ ...fx, delayDivision: '1/2' }, MIN_BPM).delayTime, Math.min(MAX_DELAY_SECONDS, syncedSeconds('1/2', MIN_BPM)));
+});
+
+/** A strip with manual timers so debounce can be driven by the test. */
+function setupStrip(fx = defaultFxParams(), bpm = 120) {
+  const tone = createFakeTone();
+  const timers = [];
+  const master = { input: { kind: 'masterInput' } };
+  const strip = new ChannelStrip(tone, master, fx, bpm, {
+    schedule: (fn, ms) => { timers.push({ fn, ms, cancelled: false }); return timers.length - 1; },
+    cancel: (id) => { if (id !== null && timers[id]) timers[id].cancelled = true; },
+  });
+  const run = () => timers.filter((t) => !t.cancelled).forEach((t) => { t.cancelled = true; t.fn(); });
+  return { tone, strip, timers, run, master, reverb: () => nodesOf(tone, 'Reverb')[0], delay: () => nodesOf(tone, 'FeedbackDelay')[0] };
+}
+
+test('ChannelStrip builds input -> sends -> pan -> fader -> gate -> master, with a meter', () => {
+  const { tone, strip, master } = setupStrip();
+  const [input, dry, delaySend, reverbSend, gateNode] = nodesOf(tone, 'Gain');
+  const [pan] = nodesOf(tone, 'Panner');
+  const [volume] = nodesOf(tone, 'Volume');
+  assert.equal(strip.input, input);
+  assert.deepEqual(input.connections, [dry, delaySend, reverbSend]);
+  assert.ok(dry.connections.includes(pan));
+  assert.deepEqual(delaySend.connections, [nodesOf(tone, 'FeedbackDelay')[0]]);
+  assert.deepEqual(nodesOf(tone, 'FeedbackDelay')[0].connections, [nodesOf(tone, 'Filter')[0]]);
+  assert.ok(nodesOf(tone, 'Filter')[0].connections.includes(pan));
+  assert.ok(nodesOf(tone, 'Reverb')[0].connections.includes(pan));
+  assert.deepEqual(pan.connections, [volume]);
+  assert.deepEqual(volume.connections, [gateNode], 'the mute/solo gate follows the fader');
+  assert.ok(gateNode.connections.includes(master.input) && gateNode.connections.includes(nodesOf(tone, 'Meter')[0]));
+  assert.equal(strip.level(), 0.25);
+});
+
+test('ChannelStrip.applyMixer: fader in dB (bottom = silence), pan, and the mute/solo gate', () => {
+  const { tone, strip } = setupStrip();
+  const volume = nodesOf(tone, 'Volume')[0];
+  const pan = nodesOf(tone, 'Panner')[0];
+  const gate = nodesOf(tone, 'Gain')[4];
+  strip.applyMixer({ volumeDb: -6, pan: -0.5, audible: true });
+  assert.deepEqual([volume.volume.value, pan.pan.value, gate.gain.value], [-6, -0.5, 1]);
+  strip.applyMixer({ volumeDb: -60, pan: 0.25, audible: false });
+  assert.equal(volume.volume.value, -Infinity);
+  assert.equal(gate.gain.value, 0);
+  assert.equal(faderToDb(-60), -Infinity);
+  assert.equal(faderToDb(-59.9), -59.9);
+});
+
+test('ChannelStrip.applyFx: delay time follows the tempo at once, sends and feedback are set', () => {
+  const { strip, delay, tone } = setupStrip({ ...defaultFxParams(), delaySync: true, delayDivision: '1/8', delayMix: 0.4, delayFeedback: 0.5 }, 120);
+  assert.equal(delay().delayTime.value, 0.25);
+  const fx = { ...defaultFxParams(), delaySync: true, delayDivision: '1/8', delayMix: 0.4, delayFeedback: 0.5, delayTone: 2000 };
+  strip.applyFx(fx, 60);
+  assert.equal(delay().delayTime.value, 0.5, 'half the tempo, twice the delay time');
+  assert.equal(delay().feedback.value, 0.5);
+  assert.equal(nodesOf(tone, 'Gain')[2].gain.value, 0.4);
+  assert.equal(nodesOf(tone, 'Filter')[0].frequency.value, 2000);
+  strip.applyFx({ ...fx, delaySync: false, delayTimeMs: 300 }, 60);
+  assert.equal(delay().delayTime.value, 0.3);
+});
+
+test('ChannelStrip: reverb regeneration is debounced and only for real changes', () => {
+  const fx = { ...defaultFxParams(), reverbSync: true, reverbLength: '1bar', reverbPreDivision: '1/16' };
+  const { strip, timers, run, reverb } = setupStrip(fx, 120);
+  strip.applyFx(fx, 120);
+  assert.equal(timers.length, 0, 'nothing changed: no regeneration scheduled');
+  // a burst of tempo changes (dragging the BPM) -> one regeneration for the last value
+  for (const bpm of [118, 116, 114, 112, 100]) strip.applyFx(fx, bpm);
+  assert.equal(timers.length, 5);
+  assert.ok(timers.slice(0, 4).every((t) => t.cancelled), 'earlier timers are cancelled');
+  assert.ok(timers.every((t) => t.ms === REVERB_DEBOUNCE_MS));
+  assert.deepEqual(reverb().generations, [], 'nothing is regenerated while the value is still moving');
+  run();
+  assert.deepEqual(reverb().generations.map(([k]) => k), ['preDelay', 'decay']);
+  assert.ok(Math.abs(reverb().decay - 2.4) < 1e-9, '1 bar at 100 BPM = 2.4 s');
+  assert.ok(Math.abs(reverb().preDelay - 0.15) < 1e-9);
+  // same values again: no new generation
+  strip.applyFx(fx, 100);
+  run();
+  assert.equal(reverb().generations.length, 2);
+  // only the decay changes -> only the decay setter runs
+  strip.applyFx({ ...fx, reverbSync: false, reverbDecay: 5, reverbPreDelayMs: 150 }, 100);
+  run();
+  assert.deepEqual(reverb().generations.slice(2), [['decay', 5]]);
+});
+
+test('ChannelStrip.dispose cancels a pending reverb regeneration and frees every node', () => {
+  const fx = defaultFxParams();
+  const { strip, timers, tone } = setupStrip(fx, 120);
+  strip.applyFx(fx, 90);
+  strip.applyFx(fx, 70);
+  strip.dispose();
+  assert.ok(timers.at(-1).cancelled);
+  assert.ok(tone.nodes.every((n) => n.disposed));
+});
+
+test('ChannelStrip with the default timers regenerates once after the debounce', async () => {
+  const tone = createFakeTone();
+  const strip = new ChannelStrip(tone, { input: {} }, defaultFxParams(), 120);
+  strip.applyFx(defaultFxParams(), 100);
+  strip.applyFx(defaultFxParams(), 90);
+  await new Promise((resolve) => setTimeout(resolve, REVERB_DEBOUNCE_MS + 80));
+  assert.equal(nodesOf(tone, 'Reverb')[0].generations.length, 2);
+});
+
+test('InstrumentChannel wires voice -> strip and forwards everything', () => {
+  const tone = createFakeTone();
+  const master = { input: {} };
+  const channel = new InstrumentChannel(tone, master, { params: defaultSynthParams(), fx: defaultFxParams(), mixer: { volumeDb: -3, pan: 0.2, audible: false }, bpm: 120 });
+  assert.equal(nodesOf(tone, 'Volume')[0].volume.value, -3);
+  assert.equal(nodesOf(tone, 'Gain')[4].gain.value, 0, 'starts muted when not audible');
+  assert.equal(nodesOf(tone, 'Distortion')[0].connections[0], nodesOf(tone, 'Gain')[0], 'the voice feeds the strip');
+  channel.playNote(note());
+  assert.equal(nodesOf(tone, 'MonoSynth')[0].calls.length, 1);
+  channel.applyParams({ ...defaultSynthParams(), cutoff: 1000 });
+  channel.applyFx(defaultFxParams(), 90);
+  channel.applyMixer({ volumeDb: 0, pan: 0, audible: true });
+  channel.releaseAll();
+  assert.equal(channel.level(), 0.25);
+  channel.dispose();
+  assert.ok(tone.nodes.every((n) => n.disposed));
+});
+
+test('MasterBus: volume -> limiter -> soft clip -> destination, with a meter', () => {
+  const tone = createFakeTone();
+  const master = new MasterBus(tone, -6);
+  const [volume] = nodesOf(tone, 'Volume');
+  assert.equal(volume.volume.value, -6);
+  assert.deepEqual(master.input.connections, [volume]);
+  assert.deepEqual(volume.connections, [nodesOf(tone, 'Limiter')[0]]);
+  assert.deepEqual(nodesOf(tone, 'Limiter')[0].connections, [nodesOf(tone, 'WaveShaper')[0]]);
+  assert.equal(nodesOf(tone, 'WaveShaper')[0].connections[0].kind, 'destination');
+  master.setVolume(-60);
+  assert.equal(volume.volume.value, -Infinity);
+  assert.equal(master.level(), 0.25);
+  master.dispose();
+  assert.ok(tone.nodes.every((n) => n.disposed));
+});
+
+// ---------- player
+
+test('toPlayableNotes converts cycles to seconds and keeps accent and slide', () => {
   assert.equal(cycleSeconds(120), 2);
-  const [t] = toPlayableNotes([{ note: 'C3', start: 0.0625 + 1 / 64, lengthCycles: 0.125, velocity: 0.5 }], { tickTime: 10, tickStartCycle: 0.0625, bpm: 120, gate: 0.5 });
+  const [t] = toPlayableNotes([{ note: 'C3', start: 0.0625 + 1 / 64, lengthCycles: 0.125, velocity: 0.5, accent: 1, slide: true }], { tickTime: 10, tickStartCycle: 0.0625, bpm: 120, gate: 0.5 });
   assert.equal(t.note, 'C3');
   assert.ok(Math.abs(t.time - (10 + 2 / 64)) < 1e-9);
   assert.ok(Math.abs(t.duration - 0.125) < 1e-9);
-  assert.equal(t.velocity, 0.5);
+  assert.deepEqual([t.velocity, t.accent, t.slide], [0.5, 1, true]);
+});
+
+test('swing delays every second sixteenth (odd steps) by a fraction of a step, and nothing else', () => {
+  const step = (n) => ({ note: 'C3', start: n / 16, lengthCycles: 1 / 16, velocity: 1, accent: 0, slide: false });
+  const events = [0, 1, 2, 3].map(step);
+  const at = (swing) => toPlayableNotes(events, { tickTime: 0, tickStartCycle: 0, bpm: 120, gate: 1, swing }).map((n) => n.time);
+  const straight = at(0);
+  const swung = at(0.5);
+  const stepSeconds = cycleSeconds(120) / 16;
+  assert.deepEqual([swung[0] - straight[0], swung[2] - straight[2]], [0, 0], 'even steps stay on the grid');
+  assert.ok(Math.abs(swung[1] - straight[1] - 0.5 * stepSeconds) < 1e-9);
+  assert.ok(Math.abs(swung[3] - straight[3] - 0.5 * stepSeconds) < 1e-9);
+  assert.deepEqual(at(undefined), straight, 'no swing by default');
+});
+
+test('Player.setSwing: a number is clamped and kept, anything else is a TypeError', () => {
+  const { player } = setupPlayer();
+  player.setSwing(0.3);
+  assert.equal(player._swing, 0.3);
+  player.setSwing(5);
+  assert.equal(player._swing, 1);
+  assert.throws(() => player.setSwing('lots'), TypeError);
+  assert.throws(() => player.setSwing(NaN), TypeError);
+  assert.equal(player._swing, 1);
 });
 
 function setupPlayer(hooks = {}) {
   const tone = createFakeTone();
-  const triggered = [];
-  const engine = { playNote: (note) => triggered.push(note), releaseAll: () => triggered.push('releaseAll') };
-  const player = new Player(tone, engine, hooks);
-  return { tone, triggered, player };
+  const played = [];
+  const engine = (name) => ({ playNote: (n) => played.push([name, n]), releaseAll: () => played.push([name, 'releaseAll']) });
+  const player = new Player(tone, hooks);
+  return { tone, played, player, engine };
 }
 
-test('Player: start requires audio start, schedules one tick per 16th, stop clears', async () => {
-  const { tone, player, triggered } = setupPlayer();
-  assert.equal(player.isPlaying, false);
+test('Player: start requires audio start, schedules one tick per 16th, stop clears and releases every track', async () => {
+  const { tone, player, played, engine } = setupPlayer();
+  player.addTrack('a', { eventsBetween: () => [] }, engine('a'));
+  player.addTrack('b', { eventsBetween: () => [] }, engine('b'));
   await player.start();
-  await player.start(); // idempotent
+  await player.start();
   assert.equal(tone.startCalls, 1);
   assert.equal(tone.transport.scheduled.length, 1);
   assert.equal(tone.transport.scheduled[0].interval, STEP_NOTATION);
   assert.ok(tone.transport.started && player.isPlaying);
   player.stop();
   assert.deepEqual(tone.transport.cleared, [1]);
-  assert.equal(tone.transport.stopped, 1);
-  assert.equal(triggered.at(-1), 'releaseAll');
+  assert.deepEqual(played.slice(-2), [['a', 'releaseAll'], ['b', 'releaseAll']]);
   player.stop();
   assert.equal(tone.transport.stopped, 1);
 });
 
-test('Player ticks query sources slice by slice and schedule notes', async () => {
-  const calls = [];
-  const source = {
-    eventsBetween: (from, to) => {
-      calls.push([from, to]);
-      return from === 0 ? [{ note: 'C3', start: 0, lengthCycles: 1 / 16, velocity: 0.6 }] : [];
-    },
-  };
+test('Player ticks query every track slice by slice and play its notes on its own engine', async () => {
+  const slices = [];
+  const source = (note) => ({ eventsBetween: (from, to) => { slices.push([from, to]); return from === 0 ? [{ note, start: 0, lengthCycles: 1 / 16, velocity: 0.6, accent: 1, slide: false }] : []; } });
   const steps = [];
-  const { tone, player, triggered } = setupPlayer({ onStep: (position) => steps.push(position) });
-  player.addSource('a', source);
+  const { tone, player, played, engine } = setupPlayer({ onStep: (p) => steps.push(p) });
+  player.addTrack('bass', source('C2'), engine('bass'));
+  player.addTrack('lead', source('C4'), engine('lead'));
   player.setBpm(120);
   await player.start();
   const tick = tone.transport.scheduled[0].callback;
   tick(1.0); tick(1.125);
-  assert.deepEqual(calls, [[0, 1 / 16], [1 / 16, 2 / 16]]);
-  assert.equal(triggered.length, 1);
-  const { note, duration, time, velocity } = triggered[0];
-  assert.equal(note, 'C3'); assert.equal(time, 1.0); assert.equal(velocity, 0.6);
-  assert.ok(Math.abs(duration - 0.125 * 0.95) < 1e-9);
+  assert.deepEqual(slices, [[0, 1 / 16], [0, 1 / 16], [1 / 16, 2 / 16], [1 / 16, 2 / 16]]);
+  assert.deepEqual(played.map(([name, n]) => [name, n.note, n.time, n.accent]), [['bass', 'C2', 1, 1], ['lead', 'C4', 1, 1]]);
+  assert.ok(Math.abs(played[0][1].duration - 0.125 * 0.95) < 1e-9);
   assert.deepEqual(steps, [{ step: 0, bar: 0 }, { step: 1, bar: 0 }]);
   for (let i = 0; i < 16; i++) tick(2 + i);
   assert.deepEqual(steps.at(-1), { step: 1, bar: 1 });
 });
 
-test('Player: disabled sources are silent, tempo changes are live and clamped, failing sources are isolated', async () => {
-  const errors = [];
-  const { tone, player, triggered } = setupPlayer({ onSourceError: (id, e) => errors.push([id, e.message]) });
-  const ok = { eventsBetween: () => [{ note: 'E3', start: 0, lengthCycles: 0.0625, velocity: 1 }] };
-  const broken = { eventsBetween: () => { throw new Error('boom'); } };
-  player.addSource('ok', ok, false);
-  player.addSource('broken', broken, true);
-  await player.start();
-  const tick = tone.transport.scheduled[0].callback;
-  tick(0);
-  assert.equal(triggered.length, 0);
-  assert.deepEqual(errors, [['broken', 'boom']]);
-  player.setSourceEnabled('ok', true);
-  assert.equal(player.isSourceEnabled('ok'), true);
-  tick(0.1);
-  assert.equal(triggered.length, 1);
+test('Player: tempo changes are live and clamped, a rejected tempo leaves the old one', async () => {
+  const { tone, player } = setupPlayer();
   player.setBpm(90);
   assert.equal(tone.transport.bpm.value, 90);
   player.setBpm(9999); assert.equal(player.bpm, MAX_BPM);
   player.setBpm(1); assert.equal(player.bpm, MIN_BPM);
   assert.throws(() => player.setBpm('nonsense'), TypeError);
-  assert.equal(player.bpm, MIN_BPM, 'a rejected tempo leaves the old one in place');
+  assert.equal(player.bpm, MIN_BPM);
 });
 
-test('Player: duplicate and unknown source ids are programmer errors; onStep never fires after stop', async () => {
+const ev = { note: 'C3', start: 0, lengthCycles: 0.0625, velocity: 1, accent: 0, slide: false };
+
+test('Player: a failing source or engine is reported once per track and again only after recovery', async () => {
+  const sourceErrors = [];
+  const engineErrors = [];
+  let sourceBroken = true;
+  let engineBroken = true;
+  const { tone, player } = setupPlayer({ onSourceError: (id, e) => sourceErrors.push([id, e.message]), onEngineError: (id, e) => engineErrors.push([id, e.message]) });
+  player.addTrack('flaky', { eventsBetween: () => { if (sourceBroken) throw new Error('boom'); return [ev]; } },
+    { playNote: () => { if (engineBroken) throw new Error('engine down'); }, releaseAll() {} });
+  player.addTrack('fine', { eventsBetween: () => [ev] }, { playNote() {}, releaseAll() {} });
+  await player.start();
+  const tick = tone.transport.scheduled[0].callback;
+  for (let i = 0; i < 20; i++) tick(i);
+  assert.deepEqual(sourceErrors, [['flaky', 'boom']], '20 failing ticks, one report, and the healthy track is not blamed');
+  sourceBroken = false;
+  for (let i = 0; i < 20; i++) tick(i);
+  assert.deepEqual(engineErrors, [['flaky', 'engine down']], 'an engine failure is not reported as a source error');
+  assert.equal(sourceErrors.length, 1);
+  engineBroken = false;
+  tick(100);
+  sourceBroken = true;
+  tick(101);
+  assert.equal(sourceErrors.length, 2, 'a new failure after recovery is reported again');
+  assert.equal(tone.transport.stopped, 0, 'the transport keeps running');
+});
+
+test('Player: start() twice while audio is still starting schedules once; a failed Tone.start() leaves it stopped', async () => {
+  const tone = createFakeTone();
+  let resume;
+  tone.start = function start() { this.startCalls++; return new Promise((resolve) => { resume = resolve; }); };
+  const player = new Player(tone);
+  const first = player.start();
+  const second = player.start();
+  assert.equal(tone.startCalls, 1);
+  assert.equal(player.isPlaying, false);
+  resume();
+  await Promise.all([first, second]);
+  assert.equal(tone.transport.scheduled.length, 1);
+  assert.ok(player.isPlaying);
+
+  const failing = createFakeTone();
+  let fail = true;
+  failing.start = async () => { if (fail) throw new Error('blocked by browser'); };
+  const p2 = new Player(failing);
+  await assert.rejects(p2.start(), /blocked by browser/);
+  assert.equal(p2.isPlaying, false);
+  fail = false;
+  await p2.start();
+  assert.ok(p2.isPlaying);
+});
+
+test('Player.dispose stops playback, clears the transport event and refuses to start again; also while a start is pending', async () => {
+  const tone = createFakeTone();
+  const player = new Player(tone);
+  await player.start();
+  player.dispose();
+  assert.equal(player.isPlaying, false);
+  assert.deepEqual(tone.transport.cleared, [1]);
+  await player.start();
+  assert.equal(tone.transport.scheduled.length, 1);
+
+  const late = createFakeTone();
+  let resume;
+  late.start = () => new Promise((resolve) => { resume = resolve; });
+  const p2 = new Player(late);
+  const pending = p2.start();
+  p2.dispose();
+  resume();
+  await pending;
+  assert.equal(p2.isPlaying, false);
+  assert.equal(late.transport.scheduled.length, 0);
+});
+
+test('Player: duplicate track ids are a RangeError, and onStep never fires after stop', async () => {
   const steps = [];
-  const { tone, player } = setupPlayer({ onStep: (p) => steps.push(p) });
-  player.addSource('a', { eventsBetween: () => [] });
-  assert.throws(() => player.addSource('a', { eventsBetween: () => [] }), /already registered/);
-  assert.throws(() => player.setSourceEnabled('missing', true), RangeError);
-  assert.throws(() => player.isSourceEnabled('missing'), RangeError);
+  const { tone, player, engine } = setupPlayer({ onStep: (p) => steps.push(p) });
+  player.addTrack('a', { eventsBetween: () => [] }, engine('a'));
+  assert.throws(() => player.addTrack('a', { eventsBetween: () => [] }, engine('a')), RangeError);
   await player.start();
   const tick = tone.transport.scheduled[0].callback;
   tick(0);
   player.stop();
   const before = steps.length;
-  tick(1); // a late draw callback after stop must not move the playhead
+  tick(1);
   assert.equal(steps.length, before);
-});
-
-test('Player: an engine failure is reported as an engine error, never as a source error under the wrong id', async () => {
-  const sourceErrors = [];
-  const engineErrors = [];
-  const tone = createFakeTone();
-  const engine = { playNote: () => { throw new Error('engine down'); }, releaseAll() {} };
-  const player = new Player(tone, engine, {
-    onSourceError: (id, e) => sourceErrors.push([id, e.message]),
-    onEngineError: (e) => engineErrors.push(e.message),
-  });
-  player.addSource('a', { eventsBetween: () => [{ note: 'C3', start: 0, lengthCycles: 0.0625, velocity: 1 }] });
-  player.addSource('b', { eventsBetween: () => [{ note: 'E3', start: 0, lengthCycles: 0.0625, velocity: 1 }] });
-  await player.start();
-  const tick = tone.transport.scheduled[0].callback;
-  tick(0);
-  assert.deepEqual(sourceErrors, []);
-  assert.deepEqual(engineErrors, ['engine down'], 'one report even though two sources hit the failure');
-  assert.equal(tone.transport.stopped, 0, 'the transport keeps running');
-});
-
-test('Player: a persistent failure is reported once and again only after it recovered', async () => {
-  const sourceErrors = [];
-  const engineErrors = [];
-  const tone = createFakeTone();
-  let engineBroken = true;
-  const engine = { playNote: () => { if (engineBroken) throw new Error('engine down'); }, releaseAll() {} };
-  let sourceBroken = true;
-  const player = new Player(tone, engine, {
-    onSourceError: (id, e) => sourceErrors.push(id),
-    onEngineError: (e) => engineErrors.push(e.message),
-  });
-  player.addSource('flaky', { eventsBetween: () => { if (sourceBroken) throw new Error('boom'); return [{ note: 'C3', start: 0, lengthCycles: 0.0625, velocity: 1 }]; } });
-  await player.start();
-  const tick = tone.transport.scheduled[0].callback;
-  for (let i = 0; i < 20; i++) tick(i);
-  assert.deepEqual(sourceErrors, ['flaky'], '20 failing ticks, one report');
-  sourceBroken = false;
-  for (let i = 0; i < 20; i++) tick(i);
-  assert.deepEqual(engineErrors, ['engine down'], '20 failing plays, one report');
-  assert.deepEqual(sourceErrors, ['flaky'], 'a recovered source stays quiet');
-  engineBroken = false;
-  tick(100); // works again
-  sourceBroken = true;
-  tick(101);
-  assert.deepEqual(sourceErrors, ['flaky', 'flaky'], 'a new failure after recovery is reported again');
-  sourceBroken = false;
-  engineBroken = true;
-  tick(102);
-  assert.deepEqual(engineErrors, ['engine down', 'engine down']);
-});
-
-test('Player: start() called twice while audio is still starting schedules only once', async () => {
-  const tone = createFakeTone();
-  let resume;
-  tone.start = function start() { this.startCalls++; return new Promise((resolve) => { resume = resolve; }); };
-  const player = new Player(tone, { playNote() {}, releaseAll() {} });
-  const first = player.start();
-  const second = player.start(); // a second click while the audio context is resuming
-  assert.equal(tone.startCalls, 1, 'Tone.start() is called once');
-  assert.equal(player.isPlaying, false, 'not playing until audio is running');
-  resume();
-  await Promise.all([first, second]);
-  assert.equal(tone.transport.scheduled.length, 1);
-  assert.ok(player.isPlaying);
-});
-
-test('Player: a failed Tone.start() rejects, leaves the player stopped and allows a retry', async () => {
-  const tone = createFakeTone();
-  let fail = true;
-  tone.start = async function start() { this.startCalls++; if (fail) throw new Error('blocked by browser'); };
-  const player = new Player(tone, { playNote() {}, releaseAll() {} });
-  await assert.rejects(player.start(), /blocked by browser/);
-  assert.equal(player.isPlaying, false);
-  assert.equal(tone.transport.scheduled.length, 0);
-  fail = false;
-  await player.start();
-  assert.ok(player.isPlaying);
-});
-
-test('Player.dispose stops playback, clears the transport event and refuses to start again', async () => {
-  const tone = createFakeTone();
-  const released = [];
-  const player = new Player(tone, { playNote() {}, releaseAll: () => released.push(1) });
-  await player.start();
-  player.dispose();
-  assert.equal(player.isPlaying, false);
-  assert.deepEqual(tone.transport.cleared, [1]);
-  assert.equal(released.length, 1);
-  await player.start();
-  assert.equal(tone.transport.scheduled.length, 1, 'no new event after dispose');
-});
-
-test('Player.dispose while a start is pending never begins playing', async () => {
-  const tone = createFakeTone();
-  let resume;
-  tone.start = () => new Promise((resolve) => { resume = resolve; });
-  const player = new Player(tone, { playNote() {}, releaseAll() {} });
-  const pending = player.start();
-  player.dispose();
-  resume();
-  await pending;
-  assert.equal(player.isPlaying, false);
-  assert.equal(tone.transport.scheduled.length, 0);
-});
-
-test('Player.addSource rejects a duplicate id with RangeError', () => {
-  const player = new Player(createFakeTone(), { playNote() {}, releaseAll() {} });
-  player.addSource('a', { eventsBetween: () => [] });
-  assert.throws(() => player.addSource('a', { eventsBetween: () => [] }), RangeError);
 });

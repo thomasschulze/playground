@@ -1,20 +1,21 @@
 // What survives a page reload, in one place: the persisted schema (hydrate / serialize) and the debounced writer.
-// The storage backend is injected ({load, save}), so this is testable without a browser.
+// The storage backend is injected ({load, save}), so this is testable without a browser. Version 2 of the schema;
+// older saved state (the polyphonic synth) is simply not recognised and the defaults are used.
 
-import { sanitizeParams } from '../domain/synth-params.js';
-import { presetParams, PRESET_NAMES, DEFAULT_PRESET } from '../domain/presets.js';
-import { sanitizeGeneratorOptions, generateMelody } from '../domain/generators.js';
-import { StepPattern } from '../domain/step-pattern.js';
-import { clampBpm } from '../domain/timing.js';
-import { SOURCE_IDS, SOURCE_ID_LIST } from '../domain/source-ids.js';
-import { randomSeed } from '../domain/rng.js';
-import { STRUDEL_EXAMPLES } from '../sources/strudel-examples.js';
+import { clamp, finiteOr } from '../domain/math.js';
+import { MIN_BPM, MAX_BPM } from '../domain/timing.js';
+import { sanitizeKey } from '../domain/theory.js';
+import { sanitizeProgression } from '../domain/progression.js';
+import { sanitizeIntensity, sanitizeSwing } from '../domain/song.js';
+import { sanitizeForm } from '../domain/form.js';
+import { INSTRUMENT_IDS, hydrateInstrument, serializeInstrument, MIN_VOLUME_DB, MAX_VOLUME_DB } from '../domain/instrument-defaults.js';
 
-const DEFAULT_BPM = 110;
-const DEFAULT_MELODY_SEED = 7;
+const DEFAULT_BPM = 124;
+const DEFAULT_MASTER_DB = -5;
 const DEFAULT_PERSIST_DELAY_MS = 300;
-/** Which sources are on in a fresh session. */
-const DEFAULT_ENABLED = Object.freeze({ [SOURCE_IDS.SEQUENCER]: true, [SOURCE_IDS.STRUDEL]: false });
+export const SESSION_VERSION = 2;
+export const MIXER_VIEW = 'mixer';
+export const SONG_VIEW = 'song';
 
 // Arrow wrappers, not the bare globals: browsers throw "Illegal invocation" when setTimeout is called as a method.
 const defaultSchedule = (callback, ms) => setTimeout(callback, ms);
@@ -23,43 +24,55 @@ const defaultCancel = (id) => clearTimeout(id);
 /**
  * Everything that is restored on load.
  * @typedef {object} SessionSnapshot
- * @property {import('../domain/synth-params.js').SynthParams} params
- * @property {string} [presetName]   set while the patch is still an unmodified preset
  * @property {number} bpm
- * @property {Record<import('../domain/source-ids.js').SourceId, boolean>} enabled
- * @property {boolean} evolve
- * @property {string} code           Strudel editor text
- * @property {import('../domain/generators.js').GeneratorOptions} generator
- * @property {StepPattern} pattern
+ * @property {import('../domain/theory.js').Key} key
+ * @property {number[]} progression  the song's chord progression, one scale degree per bar
+ * @property {number} intensity
+ * @property {number} swing
+ * @property {import('../domain/form.js').Form} form
+ * @property {string} view  an instrument id, MIXER_VIEW or SONG_VIEW: what the main area shows
+ * @property {number} masterDb
+ * @property {Record<import('../domain/instrument-defaults.js').InstrumentId, import('../domain/instrument-defaults.js').InstrumentState>} instruments
  */
 
 /**
  * Builds a complete, valid snapshot from whatever was saved (possibly nothing, an older version or garbage).
  * This is an I/O boundary: bad parts fall back to defaults instead of throwing.
  * @param {any} saved
- * @param {{randomSeed?: () => number}} [options] source of the first generator seed (injectable for tests)
  * @returns {SessionSnapshot}
  */
-export function hydrateSession(saved, { randomSeed: newSeed = randomSeed } = {}) {
-  const data = saved && typeof saved === 'object' ? saved : {};
-  const hasParams = data.params && typeof data.params === 'object';
-  const generator = sanitizeGeneratorOptions(data.generator ?? { seed: newSeed() });
-  const bpm = Number(data.bpm);
+export function hydrateSession(saved) {
+  const data = saved && typeof saved === 'object' && saved.version === SESSION_VERSION ? saved : {};
+  const key = sanitizeKey(data.key);
+  const progression = sanitizeProgression(data.progression);
+  const bpm = finiteOr(data.bpm, DEFAULT_BPM);
   return {
-    params: hasParams ? sanitizeParams(data.params) : presetParams(DEFAULT_PRESET),
-    presetName: hasParams ? (PRESET_NAMES.includes(data.presetName) ? data.presetName : undefined) : DEFAULT_PRESET,
-    bpm: Number.isFinite(bpm) ? clampBpm(bpm) : DEFAULT_BPM,
-    enabled: Object.fromEntries(SOURCE_ID_LIST.map((id) => [id, typeof data.enabled?.[id] === 'boolean' ? data.enabled[id] : DEFAULT_ENABLED[id] ?? false])),
-    evolve: data.evolve === true,
-    code: typeof data.code === 'string' ? data.code : STRUDEL_EXAMPLES.Chords,
-    generator,
-    pattern: Array.isArray(data.pattern) ? StepPattern.fromJSON(data.pattern) : generateMelody({ ...generator, seed: DEFAULT_MELODY_SEED }),
+    bpm: clamp(bpm, MIN_BPM, MAX_BPM),
+    key,
+    progression,
+    intensity: sanitizeIntensity(data.intensity),
+    swing: sanitizeSwing(data.swing),
+    form: sanitizeForm(data.form),
+    view: INSTRUMENT_IDS.includes(data.view) || data.view === MIXER_VIEW || data.view === SONG_VIEW ? data.view : INSTRUMENT_IDS[0],
+    masterDb: clamp(finiteOr(data.masterDb, DEFAULT_MASTER_DB), MIN_VOLUME_DB, MAX_VOLUME_DB),
+    instruments: Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, hydrateInstrument(id, data.instruments?.[id], { key, progression })])),
   };
 }
 
 /** @param {SessionSnapshot} snapshot @returns {object} plain JSON, the inverse of `hydrateSession` */
 export function serializeSession(snapshot) {
-  return { ...snapshot, pattern: snapshot.pattern.toJSON() };
+  return {
+    version: SESSION_VERSION,
+    bpm: snapshot.bpm,
+    key: snapshot.key,
+    progression: snapshot.progression,
+    intensity: snapshot.intensity,
+    swing: snapshot.swing,
+    form: snapshot.form,
+    view: snapshot.view,
+    masterDb: snapshot.masterDb,
+    instruments: Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, serializeInstrument(snapshot.instruments[id])])),
+  };
 }
 
 export class SessionStore {
@@ -77,8 +90,8 @@ export class SessionStore {
   }
 
   /** @returns {SessionSnapshot} */
-  load(options) {
-    return hydrateSession(this._storage.load(), options);
+  load() {
+    return hydrateSession(this._storage.load());
   }
 
   /**

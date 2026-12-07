@@ -1,121 +1,185 @@
-// A one-bar pattern of STEPS_PER_CYCLE steps. Each step holds any number of notes (so chords are possible).
+// A TB-303 style pattern: one or more bars of STEPS_PER_CYCLE steps, monophonic. Every step has a gate (on/off), a note, an
+// accent flag, a slide flag and a length. The note of a step that is off is remembered, so switching it on again restores it.
 
 import { STEPS_PER_CYCLE } from './timing.js';
-import { clamp, finiteOr } from './math.js';
 import { canonicalNote } from './theory.js';
-import { DEFAULT_VELOCITY } from './note-event.js';
+import { MIN_PROGRESSION_BARS, MAX_PROGRESSION_BARS } from './progression.js';
+import { clamp } from './math.js';
 
-/** @typedef {{note: string, velocity: number, lengthSteps: number}} StepNote */
+/**
+ * @typedef {object} Step
+ * @property {boolean} on      the gate: does this step sound?
+ * @property {string} note     canonical note name
+ * @property {boolean} accent  accented step (louder, brighter)
+ * @property {boolean} slide   glide into the NEXT note (only audible when that note starts right where this one ends)
+ * @property {number} len      how many steps the note is held, 1..STEPS_PER_CYCLE (it ends early where the next note starts)
+ */
+
+export const DEFAULT_STEP_NOTE = 'C2';
+
+const FLAGS = ['on', 'accent', 'slide'];
+const newStep = () => ({ on: false, note: DEFAULT_STEP_NOTE, accent: false, slide: false, len: 1 });
 
 export class StepPattern {
-  constructor() {
-    /** @type {StepNote[][]} */
-    this._steps = Array.from({ length: STEPS_PER_CYCLE }, () => []);
+  /** @param {number} [bars=1] @throws {RangeError} when `bars` is not a whole number in MIN_PROGRESSION_BARS..MAX_PROGRESSION_BARS */
+  constructor(bars = 1) {
+    if (!Number.isInteger(bars) || bars < MIN_PROGRESSION_BARS || bars > MAX_PROGRESSION_BARS) {
+      throw new RangeError(`bars must be a whole number in ${MIN_PROGRESSION_BARS}..${MAX_PROGRESSION_BARS}, got ${bars}`);
+    }
+    /** @type {Step[]} */
+    this._steps = Array.from({ length: bars * STEPS_PER_CYCLE }, newStep);
   }
 
   /**
-   * Rebuilds a pattern from `toJSON()` output (also accepts the older `length` field).
-   * This is an I/O boundary: malformed steps and notes are dropped, and bad velocities and lengths are repaired,
-   * instead of throwing. (`add` itself is strict.)
+   * Rebuilds a pattern from `toJSON()` output (a whole number of bars; extra steps beyond the longest pattern are ignored).
+   * This is an I/O boundary: malformed steps are skipped and bad fields keep their defaults instead of throwing.
    */
   static fromJSON(data) {
-    const pattern = new StepPattern();
-    if (!Array.isArray(data)) return pattern;
-    data.slice(0, STEPS_PER_CYCLE).forEach((notes, step) => {
-      if (!Array.isArray(notes)) return;
-      for (const n of notes) {
-        if (!n || canonicalNote(n.note) === null) continue; // drop anything that is not a note
-        pattern.add(step, n.note, {
-          velocity: clamp(finiteOr(n.velocity, DEFAULT_VELOCITY), 0, 1),
-          lengthSteps: clamp(Math.round(finiteOr(n.lengthSteps ?? n.length, 1)), 1, STEPS_PER_CYCLE),
-        });
-      }
+    const list = Array.isArray(data) ? data : [];
+    const bars = clamp(Math.ceil(list.length / STEPS_PER_CYCLE), MIN_PROGRESSION_BARS, MAX_PROGRESSION_BARS);
+    const pattern = new StepPattern(bars);
+    list.slice(0, pattern._steps.length).forEach((raw, index) => {
+      if (!raw || typeof raw !== 'object') return;
+      const step = pattern._steps[index];
+      const note = canonicalNote(raw.note);
+      if (note !== null) step.note = note;
+      for (const flag of FLAGS) if (typeof raw[flag] === 'boolean') step[flag] = raw[flag];
+      if (Number.isInteger(raw.len)) step.len = clamp(raw.len, 1, STEPS_PER_CYCLE);
     });
     return pattern;
   }
 
   toJSON() {
-    return this._steps.map((notes) => notes.map((n) => ({ ...n })));
+    return this._steps.map((step) => ({ ...step }));
   }
 
   clone() {
     return StepPattern.fromJSON(this.toJSON());
   }
 
-  /** @returns {StepNote[]} copies of the notes starting on `step`. */
-  notesAt(step) {
-    this._assertStep(step);
-    return this._steps[step].map((n) => ({ ...n }));
+  /** Number of bars. */
+  get bars() { return this._steps.length / STEPS_PER_CYCLE; }
+
+  /** Number of steps (`bars * STEPS_PER_CYCLE`). */
+  get length() { return this._steps.length; }
+
+  /** @returns {Step} a copy of the step */
+  step(index) {
+    this._assertStep(index);
+    return { ...this._steps[index] };
   }
 
-  has(step, note) {
-    this._assertStep(step);
-    const name = this._canonical(note);
-    return this._steps[step].some((n) => n.note === name);
+  /** @returns {Step[]} copies of the steps of one bar @throws {RangeError} for a bad bar */
+  bar(bar) {
+    this._assertBar(bar);
+    return this._steps.slice(bar * STEPS_PER_CYCLE, (bar + 1) * STEPS_PER_CYCLE).map((step) => ({ ...step }));
+  }
+
+  /** Replaces one bar by copies of `steps` (as returned by `bar`). @throws {RangeError} for a bad bar or a wrong number of steps */
+  setBar(bar, steps) {
+    this._assertBar(bar);
+    if (steps.length !== STEPS_PER_CYCLE) throw new RangeError(`A bar has ${STEPS_PER_CYCLE} steps, got ${steps.length}`);
+    steps.forEach((step, i) => { this._steps[bar * STEPS_PER_CYCLE + i] = { ...step }; });
+    return this;
   }
 
   /**
-   * Adds a note (replacing it when that pitch is already on the step). The name is stored in canonical sharp spelling.
-   * Mutators (`add`, `remove`, `toggle`, `clear`) all return `this` for chaining.
-   * @param {number} step 0..STEPS_PER_CYCLE-1
-   * @param {string} note any valid note name, e.g. "Eb3"
-   * @param {{velocity?: number, lengthSteps?: number}} [options] velocity 0..1 (default 0.8), length in whole steps
-   *   1..STEPS_PER_CYCLE (default 1). Values outside those ranges are programmer errors, not clamped.
-   * @throws {RangeError} for a bad step index, a velocity outside 0..1 or a length that is not an integer in range
-   * @throws {TypeError} when `note` is not a note name
+   * Changes fields of one step. Returns `this` so calls chain.
+   * @param {number} index 0..length-1
+   * @param {{on?: boolean, note?: string, accent?: boolean, slide?: boolean, len?: number}} patch
+   * @throws {RangeError} for a bad step index or a `len` outside 1..STEPS_PER_CYCLE
+   * @throws {TypeError} when a flag is not a boolean, `len` is not a whole number or `note` is not a note name
    */
-  add(step, note, { velocity = DEFAULT_VELOCITY, lengthSteps = 1 } = {}) {
-    this._assertStep(step);
-    const name = this._canonical(note);
-    if (!Number.isFinite(velocity) || velocity < 0 || velocity > 1) throw new RangeError(`velocity must be in 0..1, got ${velocity}`);
-    if (!Number.isInteger(lengthSteps) || lengthSteps < 1 || lengthSteps > STEPS_PER_CYCLE) {
-      throw new RangeError(`lengthSteps must be an integer in 1..${STEPS_PER_CYCLE}, got ${lengthSteps}`);
+  set(index, patch) {
+    this._assertStep(index);
+    const next = { ...this._steps[index] };
+    for (const flag of FLAGS) {
+      if (patch[flag] === undefined) continue;
+      if (typeof patch[flag] !== 'boolean') throw new TypeError(`${flag} must be a boolean, got ${JSON.stringify(patch[flag])}`);
+      next[flag] = patch[flag];
     }
-    this.remove(step, name);
-    this._steps[step].push({ note: name, velocity, lengthSteps });
+    if (patch.note !== undefined) {
+      const note = typeof patch.note === 'string' ? canonicalNote(patch.note) : null;
+      if (note === null) throw new TypeError(`Not a note name: ${JSON.stringify(patch.note)}`);
+      next.note = note;
+    }
+    if (patch.len !== undefined) {
+      if (!Number.isInteger(patch.len)) throw new TypeError(`len must be a whole number, got ${JSON.stringify(patch.len)}`);
+      if (patch.len < 1 || patch.len > STEPS_PER_CYCLE) throw new RangeError(`len must be in 1..${STEPS_PER_CYCLE}, got ${patch.len}`);
+      next.len = patch.len;
+    }
+    this._steps[index] = next;
     return this;
   }
 
-  remove(step, note) {
-    this._assertStep(step);
-    const name = this._canonical(note);
-    this._steps[step] = this._steps[step].filter((n) => n.note !== name);
-    return this;
-  }
-
-  /** Adds the note if absent, removes it otherwise. Use `has()` afterwards to see which happened. */
-  toggle(step, note, options) {
-    return this.has(step, note) ? this.remove(step, note) : this.add(step, note, options);
-  }
-
+  /** Turns every step off (keeping the notes it remembers). */
   clear() {
-    this._steps = this._steps.map(() => []);
+    this._steps = this._steps.map((step) => ({ ...step, on: false, accent: false, slide: false, len: 1 }));
+    return this;
+  }
+
+  /**
+   * Makes the pattern `bars` long: longer patterns repeat the existing bars, shorter ones drop the last bars.
+   * @throws {RangeError} for a bad number of bars
+   */
+  resize(bars) {
+    const target = new StepPattern(bars);
+    const source = this._steps;
+    target._steps = target._steps.map((_, i) => ({ ...source[i % source.length] }));
+    this._steps = target._steps;
     return this;
   }
 
   isEmpty() {
-    return this._steps.every((notes) => notes.length === 0);
+    return this._steps.every((step) => !step.on);
   }
 
-  /** Every distinct note name used anywhere in the pattern. */
+  /** Number of steps that sound. */
+  activeCount() {
+    return this._steps.filter((step) => step.on).length;
+  }
+
+  /** Every distinct note name of the steps that sound. */
   usedNotes() {
-    return [...new Set(this._steps.flatMap((notes) => notes.map((n) => n.note)))];
+    return [...new Set(this._steps.filter((step) => step.on).map((step) => step.note))];
   }
 
-  /** Number of steps that contain at least one note. */
-  activeStepCount() {
-    return this._steps.filter((notes) => notes.length > 0).length;
+  /**
+   * How many steps a sounding step is held: its `len`, but only up to the next sounding step (the pattern wraps around).
+   * @returns {number} 0 for a step that is off
+   */
+  heldSteps(index) {
+    this._assertStep(index);
+    if (!this._steps[index].on) return 0;
+    return Math.min(this._steps[index].len, this._gapToNext(index));
   }
 
-  _canonical(note) {
-    const name = typeof note === 'string' ? canonicalNote(note) : null;
-    if (name === null) throw new TypeError(`Not a note name: ${JSON.stringify(note)}`);
-    return name;
+  /**
+   * Which steps really glide into their successor: the slide flag counts only when the next sounding step starts right
+   * where this note ends (no rest in between; the pattern wraps around). A loop in which every note would glide has no
+   * start, so the last note's glide is dropped.
+   * @returns {boolean[]} one flag per step
+   */
+  glides() {
+    const flags = this._steps.map((step, i) => step.on && step.slide && this._gapToNext(i) <= step.len && this._gapToNext(i) < this.length);
+    const sounding = this._steps.map((step, i) => (step.on ? i : -1)).filter((i) => i >= 0);
+    if (sounding.length > 0 && sounding.every((i) => flags[i])) flags[sounding[sounding.length - 1]] = false;
+    return flags;
   }
 
-  _assertStep(step) {
-    if (!Number.isInteger(step) || step < 0 || step >= STEPS_PER_CYCLE) {
-      throw new RangeError(`step must be an integer in 0..${STEPS_PER_CYCLE - 1}, got ${step}`);
+  /** Steps from `index` to the next sounding step (the step itself again when it is the only one: a full loop). */
+  _gapToNext(index) {
+    for (let gap = 1; gap < this.length; gap++) if (this._steps[(index + gap) % this.length].on) return gap;
+    return this.length;
+  }
+
+  _assertStep(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.length) {
+      throw new RangeError(`step must be an integer in 0..${this.length - 1}, got ${index}`);
     }
+  }
+
+  _assertBar(bar) {
+    if (!Number.isInteger(bar) || bar < 0 || bar >= this.bars) throw new RangeError(`bar must be an integer in 0..${this.bars - 1}, got ${bar}`);
   }
 }

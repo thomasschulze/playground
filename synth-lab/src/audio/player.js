@@ -1,5 +1,5 @@
-// Transport-driven player: every step (1/16 of a cycle) it asks each enabled NoteSource for the events that start
-// in that slice and hands them to the sound engine. A cycle is one 4/4 bar, so the slice for tick n is [n/16, (n+1)/16).
+// Transport-driven player: every step (1/16 of a cycle) it asks each track's NoteSource for the events that start
+// in that slice and hands them to that track's sound engine. A cycle is one 4/4 bar, so the slice for tick n is [n/16, (n+1)/16).
 
 import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, clampBpm } from '../domain/timing.js';
 
@@ -14,73 +14,71 @@ export const STEP_NOTATION = `${(STEPS_PER_CYCLE * 4) / CYCLE_BEATS}n`;
 /**
  * Converts the events of one tick into notes the sound engine can play.
  * @param {import('../domain/note-event.js').NoteEvent[]} events
- * @param {{tickTime: number, tickStartCycle: number, bpm: number, gate: number}} context
- *   `tickTime` AudioContext seconds of the tick, `gate` fraction of an event's length the note is held
+ * @param {{tickTime: number, tickStartCycle: number, bpm: number, gate: number, swing?: number}} context
+ *   `tickTime` AudioContext seconds of the tick, `gate` fraction of an event's length the note is held, `swing` how far
+ *   (as a fraction of a step) every second sixteenth of a bar is delayed
  * @returns {import('./sound-engine.js').PlayableNote[]}
  */
-export function toPlayableNotes(events, { tickTime, tickStartCycle, bpm, gate }) {
+export function toPlayableNotes(events, { tickTime, tickStartCycle, bpm, gate, swing = 0 }) {
   const bar = cycleSeconds(bpm);
+  const stepSeconds = bar / STEPS_PER_CYCLE;
   return events.map((event) => ({
     note: event.note,
-    time: tickTime + Math.max(0, event.start - tickStartCycle) * bar,
+    time: tickTime + Math.max(0, event.start - tickStartCycle) * bar + (Math.round(event.start * STEPS_PER_CYCLE) % 2 === 1 ? swing * stepSeconds : 0),
     duration: Math.max(MIN_NOTE_SECONDS, event.lengthCycles * bar * gate),
     velocity: event.velocity,
+    accent: event.accent,
+    slide: event.slide,
   }));
 }
 
 export class Player {
   /**
    * @param {typeof import('tone')} Tone
-   * @param {import('./sound-engine.js').SoundEngine} engine
    * @param {object} [options]
-   * @param {number} [options.gate=0.95]  fraction of each event's length that its note is held (the rest is release)
+   * @param {number} [options.gate=0.95]  fraction of each event's length that its gate is held (the rest is release)
    * @param {(position: {step: number, bar: number}) => void} [options.onStep]
    *   called near the time each step sounds, for display only: it must not change the music
-   * @param {(sourceId: string, error: Error) => void} [options.onSourceError]  a source threw while being queried
-   * @param {(error: Error) => void} [options.onEngineError]  the sound engine threw while playing a note
+   * @param {(trackId: string, error: Error) => void} [options.onSourceError]  a track's source threw while being queried
+   * @param {(trackId: string, error: Error) => void} [options.onEngineError]  a track's sound engine threw while playing a note
    *
-   * Both error callbacks report a failure ONCE and stay quiet while it keeps happening; they fire again after
+   * Both error callbacks report a failure ONCE per track and stay quiet while it keeps happening; they fire again after
    * the source (or engine) has worked for a tick and then fails anew. A failing tick never stops the transport.
    */
-  constructor(Tone, engine, { gate = 0.95, onStep = () => {}, onSourceError = () => {}, onEngineError = () => {} } = {}) {
+  constructor(Tone, { gate = 0.95, onStep = () => {}, onSourceError = () => {}, onEngineError = () => {} } = {}) {
     this._Tone = Tone;
-    this._engine = engine;
     this._gate = gate;
     this._onStep = onStep;
     this._onSourceError = onSourceError;
     this._onEngineError = onEngineError;
-    this._engineFailing = false;
-    this._sources = new Map();
+    this._tracks = new Map();
     this._tick = 0;
     this._eventId = null;
     this._playing = false;
     this._starting = false;
     this._disposed = false;
     this._bpm = 120;
+    this._swing = 0;
   }
 
   get isPlaying() { return this._playing; }
   get bpm() { return this._bpm; }
 
   /**
-   * @param {string} id unique name of the source
+   * @param {string} id unique name of the track
    * @param {import('../domain/note-event.js').NoteSource} source
-   * @param {boolean} [enabled=true] whether the source is heard from the start
+   * @param {import('./sound-engine.js').SoundEngine} engine  plays what the source produces
    * @throws {RangeError} when `id` is already registered
    */
-  addSource(id, source, enabled = true) {
-    if (this._sources.has(id)) throw new RangeError(`Source already registered: ${id}`);
-    this._sources.set(id, { source, enabled, failing: false });
+  addTrack(id, source, engine) {
+    if (this._tracks.has(id)) throw new RangeError(`Track already registered: ${id}`);
+    this._tracks.set(id, { source, engine, sourceFailing: false, engineFailing: false });
   }
 
-  /** @throws {RangeError} for an unknown id */
-  setSourceEnabled(id, enabled) {
-    this._entry(id).enabled = Boolean(enabled);
-  }
-
-  /** @throws {RangeError} for an unknown id */
-  isSourceEnabled(id) {
-    return this._entry(id).enabled;
+  /** Swing: every second sixteenth is delayed by this fraction of a step. Takes effect immediately. @param {number} swing 0..1 @throws {TypeError} for a non-number */
+  setSwing(swing) {
+    if (!Number.isFinite(swing)) throw new TypeError(`swing must be a finite number, got ${swing}`);
+    this._swing = Math.min(1, Math.max(0, swing));
   }
 
   /** Takes effect immediately, also while playing. Out-of-range tempos are clamped. @throws {TypeError} for non-numbers */
@@ -124,37 +122,30 @@ export class Player {
     transport.clear(this._eventId);
     this._eventId = null;
     this._playing = false;
-    this._engine.releaseAll();
-  }
-
-  _entry(id) {
-    const entry = this._sources.get(id);
-    if (!entry) throw new RangeError(`Unknown source: ${id}`);
-    return entry;
+    for (const { engine } of this._tracks.values()) engine.releaseAll();
   }
 
   _onTick(time) {
     const tick = this._tick++;
     const tickStartCycle = tick / STEPS_PER_CYCLE;
     const tickEndCycle = (tick + 1) / STEPS_PER_CYCLE;
-    for (const [id, entry] of this._sources) {
-      if (!entry.enabled) continue;
+    for (const [id, track] of this._tracks) {
       let notes;
       try {
-        const events = entry.source.eventsBetween(tickStartCycle, tickEndCycle);
-        notes = toPlayableNotes(events, { tickTime: time, tickStartCycle, bpm: this._bpm, gate: this._gate });
-        entry.failing = false;
+        const events = track.source.eventsBetween(tickStartCycle, tickEndCycle);
+        notes = toPlayableNotes(events, { tickTime: time, tickStartCycle, bpm: this._bpm, gate: this._gate, swing: this._swing });
+        track.sourceFailing = false;
       } catch (error) {
-        if (!entry.failing) this._onSourceError(id, error);
-        entry.failing = true;
+        if (!track.sourceFailing) this._onSourceError(id, error);
+        track.sourceFailing = true;
         continue;
       }
       try {
-        for (const note of notes) this._engine.playNote(note);
-        if (notes.length > 0) this._engineFailing = false;
+        for (const note of notes) track.engine.playNote(note);
+        if (notes.length > 0) track.engineFailing = false;
       } catch (error) {
-        if (!this._engineFailing) this._onEngineError(error);
-        this._engineFailing = true;
+        if (!track.engineFailing) this._onEngineError(id, error);
+        track.engineFailing = true;
       }
     }
     const step = tick % STEPS_PER_CYCLE;

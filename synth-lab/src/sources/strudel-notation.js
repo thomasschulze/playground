@@ -1,18 +1,7 @@
-// Everything that knows how Strudel writes notes and patterns: reading its note names, and turning step patterns
-// and chord progressions into Strudel source text. Pure string work; nothing here imports a Strudel package.
+// Everything that knows how Strudel writes notes and patterns: reading its note names, and turning a step pattern
+// into Strudel source text. Pure string work; nothing here imports a Strudel package.
 
-import { STEPS_PER_CYCLE } from '../domain/timing.js';
 import { canonicalNote, midiToNote } from '../domain/theory.js';
-import { pick } from '../domain/rng.js';
-
-/** Optional one-line transformations a generated pattern may receive (all valid Strudel). */
-export const VARIATIONS = Object.freeze([
-  '',
-  '.every(4, rev)',
-  '.degradeBy(0.15)',
-  '.sometimes(x => x.fast(2))',
-  '.every(3, x => x.slow(2))',
-]);
 
 const LOOSE_NOTE = /^([a-g])([#bsf]*)(-?\d+)?$/i;
 const STRUDEL_DEFAULT_OCTAVE = 3;
@@ -34,58 +23,20 @@ export function parseLooseNote(value) {
 /** Note name as Strudel mini-notation spells it, e.g. "C#3" -> "c#3". */
 export const noteToMini = (name) => name.toLowerCase();
 
-/** A held note may not run past the bar or over the next onset. */
-function holdLength(pattern, step, wanted) {
-  for (let k = 1; k < wanted; k++) {
-    if (step + k >= STEPS_PER_CYCLE || pattern.notesAt(step + k).length > 0) return k;
-  }
-  return wanted;
-}
-
-function stepToken(notes) {
-  const names = notes.map((n) => noteToMini(n.note));
-  return names.length === 1 ? names[0] : `[${names.join(',')}]`;
-}
-
 /**
- * Mini-notation for one bar: notes sound for their length (`@n`), `~` marks rests.
- * Chords use the longest note length of the step.
+ * Strudel source for a step pattern: `note("c2 ~ e2 ...").gain("1 ~ .7 ...")`, one such pattern per bar joined with `cat(...)`
+ * (a Strudel cycle is a bar). Accented steps get gain 1 and the others 0.7, which StrudelSource reads back as the accent.
+ * Slides and note lengths cannot be written like this and are left out.
  * @param {import('../domain/step-pattern.js').StepPattern} pattern
+ * @param {{title?: string}} [options] `title` becomes a `//` comment (line breaks are flattened)
  */
-export function stepPatternToMini(pattern) {
-  const tokens = [];
-  for (let step = 0; step < STEPS_PER_CYCLE; step++) {
-    const notes = pattern.notesAt(step);
-    if (notes.length === 0) {
-      tokens.push('~');
-      continue;
-    }
-    const length = holdLength(pattern, step, Math.max(...notes.map((n) => n.lengthSteps)));
-    tokens.push(length > 1 ? `${stepToken(notes)}@${length}` : stepToken(notes));
-    step += length - 1;
-  }
-  return tokens.join(' ');
-}
-
-const commentLine = (title) => (title ? `// ${String(title).replace(/\s+/g, ' ').trim()}\n` : '');
-
-/**
- * Strudel source for a step pattern, e.g. `note("c3 ~ e3 ...")`.
- * @param {import('../domain/step-pattern.js').StepPattern} pattern
- * @param {{title?: string, variationRng?: import('../domain/rng.js').Rng}} [options]
- *   `title` becomes a `//` comment (line breaks are flattened); with a `variationRng` one of VARIATIONS is appended
- */
-export function patternToStrudelCode(pattern, { title = '', variationRng = null } = {}) {
-  const variation = variationRng ? pick(variationRng, VARIATIONS) : '';
-  return `${commentLine(title)}note("${stepPatternToMini(pattern)}")${variation}`;
-}
-
-/**
- * One chord per bar, cycling through the progression: `note("<[c3,e3,g3] [a2,c3,e3] ...>")`.
- * @param {string[][]} voicings note names of each chord, one array per bar
- * @param {{title?: string}} [options]
- */
-export function progressionToStrudelCode(voicings, { title = '' } = {}) {
-  const chords = voicings.map((notes) => `[${notes.map(noteToMini).join(',')}]`).join(' ');
-  return `${commentLine(title)}note("<${chords}>")`;
+export function patternToStrudelCode(pattern, { title = '' } = {}) {
+  const bars = Array.from({ length: pattern.bars }, (_, bar) => {
+    const steps = pattern.bar(bar);
+    const notes = steps.map((step) => (step.on ? noteToMini(step.note) : '~'));
+    const gains = steps.map((step) => (step.on ? (step.accent ? '1' : '.7') : '~'));
+    return `note("${notes.join(' ')}").gain("${gains.join(' ')}")`;
+  });
+  const comment = title ? `// ${String(title).replace(/\s+/g, ' ').trim()}\n` : '';
+  return `${comment}${bars.length === 1 ? bars[0] : `cat(\n  ${bars.join(',\n  ')}\n)`}`;
 }

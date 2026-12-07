@@ -8,18 +8,26 @@ export class EvolvingSource {
   /**
    * @param {import('../domain/note-event.js').NoteSource} inner  the source to wrap
    * @param {{evolve: () => void, everyBars: number, enabled?: boolean}} options
-   *   `evolve` changes the material, `everyBars` (positive integer) how often, `enabled` the initial state
+   *   `evolve` changes the material, `everyBars` (positive integer) how often, `enabled` the initial state.
+   *   `enabled` and `everyBars` can be changed later through the properties of the same name.
    * @throws {TypeError} when `evolve` is not a function
    * @throws {RangeError} when `everyBars` is not a positive integer
    */
   constructor(inner, { evolve, everyBars, enabled = false }) {
     if (typeof evolve !== 'function') throw new TypeError('EvolvingSource needs an evolve() function');
-    if (!Number.isInteger(everyBars) || everyBars < 1) throw new RangeError(`everyBars must be a positive integer, got ${everyBars}`);
     this._inner = inner;
     this._evolve = evolve;
-    this._everyBars = everyBars;
     this._lastBar = -1;
+    this.everyBars = everyBars;
     this.enabled = enabled;
+  }
+
+  /** Bars between two evolutions (a positive integer). */
+  get everyBars() { return this._everyBars; }
+
+  set everyBars(bars) {
+    if (!Number.isInteger(bars) || bars < 1) throw new RangeError(`everyBars must be a positive integer, got ${bars}`);
+    this._everyBars = bars;
   }
 
   /** @returns {import('../domain/note-event.js').NoteEvent[]} */

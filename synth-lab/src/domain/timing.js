@@ -7,7 +7,7 @@ export const STEPS_PER_CYCLE = 16;
 export const CYCLE_BEATS = 4;
 
 export const MIN_BPM = 40;
-export const MAX_BPM = 240;
+export const MAX_BPM = 200;
 
 /** Tolerance when mapping a floating-point cycle position to a whole bar or step index. */
 export const CYCLE_EPSILON = 1e-9;

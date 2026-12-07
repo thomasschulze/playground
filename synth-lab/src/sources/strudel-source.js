@@ -1,4 +1,5 @@
 // NoteSource backed by Strudel code. This is the only module that imports a Strudel package.
+// A hap's `gain` becomes the accent (about 1 = accented); Strudel patterns do not slide.
 
 import * as strudelCore from '@strudel/core';
 import * as strudelMini from '@strudel/mini';
@@ -17,14 +18,18 @@ function ensureStrudelScope() {
 
 const firstDefined = (...values) => values.find((v) => v !== undefined && v !== null);
 
-/** Hap value -> { note, velocity } or null when it does not describe a pitch. A bad velocity becomes NaN, which createNoteEvent defaults. */
+/** Strudel's `gain` of an accented step is 1 and of a normal step about 0.7: 0.8 and below is no accent, 1 is full. */
+const ACCENT_GAIN_FLOOR = 0.8;
+const ACCENT_GAIN_SPAN = 0.2;
+
+/** Hap value -> { note, accent } or null when it does not describe a pitch. A bad gain becomes NaN, which createNoteEvent defaults. */
 function readHapValue(value) {
   if (value !== null && typeof value === 'object') {
     const note = parseLooseNote(firstDefined(value.note, value.n));
-    return note ? { note, velocity: Number(firstDefined(value.velocity, value.gain)) } : null;
+    return note ? { note, accent: (Number(firstDefined(value.gain, value.velocity)) - ACCENT_GAIN_FLOOR) / ACCENT_GAIN_SPAN } : null;
   }
   const note = parseLooseNote(value);
-  return note ? { note, velocity: undefined } : null;
+  return note ? { note, accent: 0 } : null;
 }
 
 export class StrudelSource {
@@ -69,7 +74,7 @@ export class StrudelSource {
         note: reading.note,
         start,
         lengthCycles: hap.whole.end.valueOf() - start,
-        velocity: reading.velocity,
+        accent: reading.accent,
       }));
     }
     return events;
