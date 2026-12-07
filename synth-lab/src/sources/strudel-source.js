@@ -1,11 +1,12 @@
 // NoteSource backed by Strudel code. This is the only module that imports a Strudel package.
+// A hap's `gain` becomes the accent (ACCENT_GAIN = accented, NORMAL_GAIN = not); Strudel patterns do not slide.
 
 import * as strudelCore from '@strudel/core';
 import * as strudelMini from '@strudel/mini';
 import * as strudelTonal from '@strudel/tonal';
 import { evaluate as evaluateStrudel } from '@strudel/transpiler';
 import { createNoteEvent } from '../domain/note-event.js';
-import { parseLooseNote } from './strudel-notation.js';
+import { parseLooseNote, gainToAccent } from './strudel-notation.js';
 
 let scopeReady = null;
 
@@ -17,24 +18,20 @@ function ensureStrudelScope() {
 
 const firstDefined = (...values) => values.find((v) => v !== undefined && v !== null);
 
-/** Hap value -> { note, velocity } or null when it does not describe a pitch. A bad velocity becomes NaN, which createNoteEvent defaults. */
+/** Hap value -> { note, accent } or null when it does not describe a pitch. A bad gain becomes NaN, which createNoteEvent defaults. */
 function readHapValue(value) {
   if (value !== null && typeof value === 'object') {
     const note = parseLooseNote(firstDefined(value.note, value.n));
-    return note ? { note, velocity: Number(firstDefined(value.velocity, value.gain)) } : null;
+    return note ? { note, accent: gainToAccent(Number(firstDefined(value.gain, value.velocity))) } : null;
   }
   const note = parseLooseNote(value);
-  return note ? { note, velocity: undefined } : null;
+  return note ? { note, accent: 0 } : null;
 }
 
 export class StrudelSource {
   constructor() {
     this._pattern = null;
-    this._activeCode = '';
   }
-
-  /** The code of the pattern that is currently sounding (the last one that evaluated successfully). */
-  get activeCode() { return this._activeCode; }
 
   /**
    * Evaluates `code` (never rejects). On success the new pattern replaces the old one; on failure the old one keeps sounding.
@@ -49,7 +46,6 @@ export class StrudelSource {
       }
       result.pattern.queryArc(0, 1); // surface runtime errors now, not on the audio clock
       this._pattern = result.pattern;
-      this._activeCode = code;
       return { ok: true };
     } catch (error) {
       return { ok: false, error: error?.message ?? String(error) };
@@ -67,9 +63,9 @@ export class StrudelSource {
       const start = hap.whole.begin.valueOf();
       events.push(createNoteEvent({
         note: reading.note,
-        start,
+        startCycle: start,
         lengthCycles: hap.whole.end.valueOf() - start,
-        velocity: reading.velocity,
+        accent: reading.accent,
       }));
     }
     return events;

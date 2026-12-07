@@ -2,8 +2,6 @@
 // the app simply runs without saved state. That includes the browser refusing access to `localStorage` itself
 // (it throws a SecurityError when storage is blocked), so the backend is resolved lazily inside the guard.
 
-export const SESSION_STORAGE_KEY = 'synth-lab:v1';
-
 /** The no-op backend used when storage is unavailable: nothing is ever found, nothing is kept. */
 const NO_BACKEND = Object.freeze({ getItem: () => null, setItem: () => {} });
 
@@ -16,11 +14,11 @@ function resolveBackend(backend) {
 }
 
 /**
- * @param {string} [key]
+ * @param {string} key  where the data lives (the session store's SESSION_STORAGE_KEY)
  * @param {Pick<Storage, 'getItem'|'setItem'>} [backend] defaults to `localStorage`
- * @returns {{load: () => any, save: (data: any) => void}}
+ * @returns {import('../app/session-store.js').KeyValueStore}
  */
-export function createLocalStore(key = SESSION_STORAGE_KEY, backend) {
+export function createLocalStore(key, backend) {
   return {
     /** @returns {any} the saved JSON, or null when there is none or it cannot be read */
     load() {

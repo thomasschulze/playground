@@ -1,38 +1,35 @@
-// The "evolve" behaviour in one place: how often the sequencer pattern is varied and how strongly.
-// The EvolvingSource asks it `evolve()` on the audio clock; the AppController tells it which key to stay in.
+// The "evolve" behaviour of one instrument: when the Track asks (every few bars, see Track.onBar), the step pattern is
+// replaced by a varied copy drawn from the key it plays in. Bars edited by hand and locked instruments are left alone.
 
-import { evolvePattern, generatorPool } from '../domain/generators.js';
+import { evolvePattern } from '../domain/evolve.js';
+import { resolveContext } from '../domain/instrument-state.js';
 import { randomSeed as newSeed } from '../domain/rng.js';
-
-export const EVOLVE_EVERY_BARS = 2;
-export const EVOLVE_PROBABILITY = 0.25;
 
 export class EvolvePolicy {
   /**
    * @param {object} deps
-   * @param {import('./pattern-store.js').PatternStore} deps.patternStore  the pattern that gets varied
-   * @param {import('../domain/generators.js').GeneratorOptions} deps.key  the key (root, scale, octaves) new notes are drawn from
+   * @param {import('./instrument.js').Instrument} deps.instrument  its pattern is varied; its evolve settings give the strength
+   * @param {() => import('../domain/instrument-state.js').Harmony} deps.songHarmony  the key of a linked instrument
    * @param {() => number} [deps.randomSeed]  returns a fresh seed per variation (injectable for tests)
    */
-  constructor({ patternStore, key, randomSeed = newSeed }) {
-    this._patternStore = patternStore;
+  constructor({ instrument, songHarmony, randomSeed = newSeed }) {
+    this._instrument = instrument;
+    this._songHarmony = songHarmony;
     this._randomSeed = randomSeed;
-    this.everyBars = EVOLVE_EVERY_BARS;
-    this.probability = EVOLVE_PROBABILITY;
-    this.setKey(key);
   }
 
-  /** Where new notes come from from now on. @param {import('../domain/generators.js').GeneratorOptions} key */
-  setKey(key) {
-    this._pool = generatorPool(key);
-  }
-
-  /** Replaces the pattern with a varied copy of itself. */
+  /** Replaces the pattern with a varied copy of itself (does nothing while the instrument is locked). */
   evolve() {
-    this._patternStore.set(evolvePattern(this._patternStore.get(), {
-      pool: this._pool,
+    const instrument = this._instrument;
+    if (instrument.get('locked')) return;
+    const store = instrument.store;
+    const edited = store.edited;
+    store.replace(evolvePattern(store.copy(), {
+      key: resolveContext({ linked: instrument.get('linked'), key: instrument.get('key'), progression: instrument.get('progression') }, this._songHarmony()).key,
+      octave: instrument.get('generatorOptions').octave,
       seed: this._randomSeed(),
-      probability: this.probability,
-    }));
+      probability: instrument.get('evolveSettings').probability,
+      frozen: edited,
+    }), edited);
   }
 }

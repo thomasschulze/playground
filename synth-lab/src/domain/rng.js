@@ -37,3 +37,9 @@ export function pickWeighted(rng, items, weights) {
 export function randomSeed() {
   return Math.floor(Math.random() * 1e9) + 1;
 }
+
+/** The seed of the `index`-th variation of `seed`: index 0 is the seed itself, so the first take is the seed's own music. */
+export const variationSeed = (seed, index) => (index === 0 ? seed : (Math.imul(seed | 0, 0x9e3779b1) + Math.imul(index, 0x85ebca6b)) >>> 0 || 1);
+
+/** A repeatable pseudo-random number in [0, 1) for (`seed`, `index`): the same pair always gives the same number. */
+export const hashUnit = (seed, index) => createRng((Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(index + 1, 0x85ebca6b)) >>> 0)();
