@@ -7,19 +7,22 @@
 
 ## 0. Auftrag in drei Sätzen
 
-1. Prüfe das Backoffice-Repo gegen das Zielbild in diesem Dokument und schreib das Ergebnis als Audit-Report (`docs/testing/audit.md`).
+1. Prüfe das Backoffice-Repo gegen das Zielbild in diesem Dokument und schreib das Ergebnis als Audit-Report (Ablageort nach Doku-Konvention des Repos, Default `docs/testing/audit.md`).
 2. Prüfe dabei auch die **Annahmen dieses Plans**. Wo das Repo ihnen widerspricht, gilt das Repo, und du dokumentierst die Abweichung.
 3. Setze danach Phase für Phase um, mit **Storybook für die Component Library als erstem Umsetzungsschritt**. Jede Phase ist ein eigener, kleiner PR (oder eine Serie davon) mit grüner CI.
 
+> **Ausgangslage:** Das Repo ist modern und gepflegt (Vue 3, TypeScript, ESLint, Prettier, alles aktuell, **kein Pinia**). Es ist vollständig für Agents dokumentiert, hat Hooks und Scripts, und die Doku wird im Workflow automatisch mitgepflegt. Dieser Plan bringt deshalb **keine eigene Doku- oder Workflow-Struktur** mit. Alles, was er erzeugt (Regeln, Reports, Specs, Vorlagen), wird in die vorhandenen Mechanismen eingehängt.
+
 ### Arbeitsregeln
 
-- **Erst lesen, dann ändern.** Vorhandene Doku (README, AGENTS.md/CLAUDE.md, ADRs, `docs/`) hat Vorrang vor diesem Plan, wenn sie etwas ausdrücklich anders festlegt. Konflikte meldest du, statt sie still aufzulösen.
+- **Erst lesen, dann ändern.** Die vorhandene Agent-Doku (AGENTS.md/CLAUDE.md, ggf. verteilte Doku, Skills/Commands, ADRs) hat Vorrang vor diesem Plan, wenn sie etwas ausdrücklich anders festlegt. Konflikte meldest du, statt sie still aufzulösen.
+- **Vorhandene Mechanismen nutzen statt parallele bauen.** Dateipfade in diesem Plan (`docs/testing/…`, `test/…`, „AGENTS.md“) sind Platzhalter. Es gelten die Konventionen des Repos. Neue Prüfungen laufen über die vorhandenen Scripts und Hooks, Doku-Änderungen über den vorhandenen Doku-Workflow.
 - **Keine Tests löschen ohne Ersatz**, der dasselbe Verhalten mindestens gleich gut absichert (belegt durch Mutation Testing oder eine kurze Begründung im PR).
 - **Keine Produktionslogik ändern**, um Tests leichter zu machen, außer es ist ein eigener, klar beschriebener PR (z. B. fehlende `aria-label`s, Testbarkeit über Rollen statt Klassen).
 - **Ratchet statt Big Bang:** Neue Gates (a11y, Visual, Mutation Score) starten als Warnung/Baseline und werden erst scharf, wenn der Bestand sauber ist.
 - **Keine kostenpflichtigen Dienste** (z. B. Chromatic) und keine neuen externen Abhängigkeiten außerhalb der unten genannten ohne Freigabe.
 - **Determinismus ist Pflicht:** Kein Test darf von Uhrzeit, Zeitzone, Locale, Zufall oder Netzwerk abhängen.
-- **Stopp und frage**, wenn: die Component Library in einem anderen Repo liegt, Vue 2 im Einsatz ist, Provider-Verifikation für Pact fehlt, oder eine Phase mehr als ~1 Tag Arbeit bedeuten würde, ohne dass ein Zwischenergebnis mergebar ist.
+- **Stopp und frage**, wenn: die Component Library in einem anderen Repo liegt, Provider-Verifikation für Pact fehlt, oder eine Phase mehr als ~1 Tag Arbeit bedeuten würde, ohne dass ein Zwischenergebnis mergebar ist.
 
 ---
 
@@ -29,7 +32,9 @@
 
 | Bereich | Stand |
 |---|---|
-| Stack | Vue (vermutlich 3), Vue Router, Vite |
+| Stack | Vue 3, Vue Router, Vite, TypeScript, ESLint, Prettier, alles aktuell |
+| State | **kein Pinia**; geteilter Zustand vermutlich über Composables / provide-inject (im Audit klären) |
+| Agent-Setup | vollständige Agent-Doku, Hooks, Scripts, Doku wird im Workflow automatisch aktualisiert |
 | Component Library | eigene, im oder neben dem Repo |
 | Doku | gut, viele Infos im Repo |
 | Contract Tests | Pact (Consumer-Seite), daraus werden Mock-Daten für Unit Tests generiert |
@@ -45,7 +50,7 @@ Spezifikation in Schichten, alles maschinell prüfbar. Code an den Modulgrenzen 
 
 | Schicht | Artefakt im Repo | Werkzeug |
 |---|---|---|
-| Absicht | Feature-Specs, ADRs, AGENTS.md | Markdown |
+| Absicht | Feature-Specs, ADRs, Agent-Doku | Markdown, im vorhandenen Doku-Workflow |
 | Schnittstellen (API) | Pact-Dateien, TS-Typen | Pact, TypeScript strict |
 | Testdaten / Szenarien | MSW-Handler aus Pact-Provider-States | MSW v2 |
 | UI-Bausteine: Zustände | Stories pro Komponente und Zustand | Storybook (`@storybook/vue3-vite`) |
@@ -73,10 +78,10 @@ Die Empfehlungen aus der Vorab-Diskussion sind im Kern valide. Einige brauchen E
 | Pact → MSW per einfachem Mapping | ⚠️ Skizze, nicht fertig | Zu lösen: Pact-Version (V2 `providerState`, V3 `providerStates[]`, V4 `interactions[].type` + `body.content`), konkrete Pfade mit IDs vs. MSW-Pfadmuster, Query-Matching, mehrere Interaktionen pro Endpunkt, Header (Auth). Vorhandenen Generator **erweitern**, nicht ersetzen. |
 | `shallowMount`, `wrapper.vm`, DOM-Snapshots raus | ✅ valide | |
 | Generell `render()` aus Testing Library statt VTU `mount` | ⚠️ nuanciert | Testing Library ist der Standard für Feature-/Seitentests. Für **Library-Komponenten** sind `emitted()`-Events Teil der öffentlichen API und dürfen geprüft werden (Testing Library gibt `emitted()` ebenfalls zurück). Regel ist „nur öffentliche Schnittstelle“, nicht „nur ein bestimmtes Tool“. |
-| Kein `vi.mock` auf eigene Module | ✅ valide, mit Ausnahmen | Erlaubt bleiben: schwere Fremdkomponenten (Charts, Rich-Text-Editor, Karten), Browser-APIs ohne jsdom-Support, Zeit (`vi.useFakeTimers`). Jede Ausnahme wird in AGENTS.md gelistet. |
-| Echte Pinia-Stores | ✅ valide | Falls `@pinia/testing` genutzt wird: `createTestingPinia({ stubActions: false })`. Der Default `stubActions: true` koppelt Tests an Implementierung. |
-| Komplette App mit echtem Router in jedem Test rendern | ⚠️ zu schwer als Default | Für **Seiten- und Flow-Tests** ja. Für einzelne Feature-Komponenten reicht ein Test-Helper `renderWithApp()` (Router mit Memory-History, Pinia, i18n, MSW), der die Komponente direkt rendert. |
-| Storybook mit Vitest-Addon in CI | ✅ valide | Benötigt Vue 3, Vitest ≥ 3 (besser 4) und Browser Mode mit Playwright. Läuft im Browser, nicht in jsdom → CI-Image muss Chromium haben. |
+| Kein `vi.mock` auf eigene Module | ✅ valide, mit Ausnahmen | Erlaubt bleiben: schwere Fremdkomponenten (Charts, Rich-Text-Editor, Karten), Browser-APIs ohne jsdom-Support, Zeit (`vi.useFakeTimers`). Jede Ausnahme wird in der Agent-Doku gelistet. |
+| Echte Stores statt Mocks | ✅ valide, aber angepasst (kein Pinia) | Geteilter Zustand in Composables wird nicht gemockt. **Neues Risiko:** Modul-globale `ref`s/`reactive`s in Composables (Singleton-Muster) überleben zwischen Tests und machen sie reihenfolgeabhängig. Im Audit suchen; Lösung: Zustand über provide/inject oder eine Factory beziehen, sonst ein expliziter Reset-Hook im Test-Setup. Wird Server-State über eine Query-Bibliothek (z. B. TanStack Vue Query) gehalten: pro Test einen frischen Client, Retries aus. |
+| Komplette App mit echtem Router in jedem Test rendern | ⚠️ zu schwer als Default | Für **Seiten- und Flow-Tests** ja. Für einzelne Feature-Komponenten reicht ein Test-Helper `renderWithApp()` (Router mit Memory-History, i18n, provide/inject-Kontext, MSW), der die Komponente direkt rendert. |
+| Storybook mit Vitest-Addon in CI | ✅ valide | Voraussetzungen erfüllt (Vue 3, aktuelles Vitest). Braucht Vitest Browser Mode mit Playwright. Läuft im Browser, nicht in jsdom → CI-Image muss Chromium haben. |
 | Visual Regression mit Chromatic | ⚠️ Kosten / Datenschutz | Kostenpflichtig und lädt Screenshots extern hoch. Für ein Backoffice mit ggf. sensiblen Beispieldaten zuerst die lokale Variante (Vitest `toMatchScreenshot` oder Playwright) prüfen. Entscheidung durch Menschen. |
 | Stryker | ✅ valide | Langsam. Ordnerweise, `--incremental`, nightly oder manuell, nicht bei jedem PR über das ganze Repo. Stryker kann `.vue`-SFCs mutieren. |
 | Playwright gegen `vite preview` mit MSW | ✅ valide | MSW im Browser nur in einem Test-Build aktivieren (Build-Flag/Mode), nie im Produktions-Bundle. Alternative: `page.route()`, wenn MSW im Browser Probleme macht. |
@@ -93,16 +98,17 @@ Die Empfehlungen aus der Vorab-Diskussion sind im Kern valide. Einige brauchen E
 
 ## 3. Phase 0 – Audit (read-only)
 
-**Ergebnis:** `docs/testing/audit.md` nach Vorlage in Anhang D. Kein anderer Code wird geändert.
+**Ergebnis:** Audit-Report nach Vorlage in Anhang D, abgelegt nach Repo-Konvention. Kein anderer Code wird geändert.
+
+Da Stack und Tooling aktuell sind, liegt der Schwerpunkt des Audits auf **C (Pact), D (Unit Tests), E (Zustand/Architektur) und F (Agent-Setup)**. A wird nur kurz festgehalten.
 
 ### A. Grundlagen und Werkzeuge
 
-- [ ] Vue-Version (`package.json`). **Vue 2 → Stopp und melden** (Storybook ab v8 unterstützt Vue 2 nicht mehr).
-- [ ] Vite-, Vitest-, TypeScript-Version, `strict` aktiv? `vue-tsc` in CI?
+- [ ] Versionen kurz notieren (Vue, Vite, Vitest, TypeScript, ESLint Flat Config). Ist Vitest Browser Mode schon im Einsatz?
 - [ ] Paketmanager, Monorepo (pnpm/npm workspaces, Nx, Turbo)?
 - [ ] Node-Version (`.nvmrc`, `engines`), CI-System und -Image (Chromium verfügbar?).
 - [ ] UI-Fremdbibliotheken (Vuetify, PrimeVue, Element Plus, Quasar, Headless UI …) und wie sie mit der eigenen Library zusammenspielen.
-- [ ] State-Management (Pinia? Vuex?), i18n (`vue-i18n`?), HTTP-Client (axios/fetch/ofetch, zentrale Instanz?), Auth-Mechanismus.
+- [ ] i18n (`vue-i18n`?), HTTP-Client (axios/fetch/ofetch, zentrale Instanz?), Auth-Mechanismus, Server-State-Bibliothek (z. B. TanStack Vue Query)?
 
 ### B. Component Library
 
@@ -139,19 +145,24 @@ Zahlen erheben (grob reicht, per `grep`):
 - [ ] Ordnerstruktur (`src/features/*`, `src/views/*`, `src/modules/*`?). Gibt es klare Feature-Grenzen?
 - [ ] Router: Routen zentral? Lazy Loading? Guards für Auth/Rollen? Wo sind Rollen definiert?
 - [ ] Wiederkehrende Muster: Tabellen-/Listen-Seiten, Detail-/Edit-Formulare, Dialoge. Gibt es dafür gemeinsame Composables/Komponenten?
-- [ ] Seiteneffekte: Wo passieren API-Aufrufe (Komponente, Store, Service-Schicht)? Reine Logik von I/O getrennt?
+- [ ] Seiteneffekte: Wo passieren API-Aufrufe (Komponente, Composable, Service-Schicht)? Reine Logik von I/O getrennt?
+- [ ] **Geteilter Zustand ohne Pinia:** Welche Muster gibt es (Composable mit modul-globalem State, provide/inject, Query-Cache)? Liste aller Composables mit modul-globalem `ref`/`reactive`/`shallowRef` → Risiko für Test-Isolation und für Storybook (Zustand leckt zwischen Stories).
 - [ ] Kandidaten für die spätere Regenerations-Übung: 2–3 einfache Seiten mit wenig eigener Logik, die fast nur Library-Komponenten nutzen.
 
 ### F. Doku und Agent-Kontext
 
-- [ ] AGENTS.md / CLAUDE.md / CONTRIBUTING: vorhanden? Gibt es Testregeln? Widersprechen sie diesem Plan?
-- [ ] ADRs vorhanden? Feature-Specs?
-- [ ] Ist dokumentiert, welche Muster für neue Features gelten (Referenz-Feature)?
+Ziel ist nicht, ob Doku existiert (sie existiert), sondern **wo sich dieser Plan einhängt**:
+
+- [ ] Struktur der Agent-Doku: zentrale AGENTS.md/CLAUDE.md, verteilte Dateien pro Ordner, Skills/Commands/Subagents? Wo stehen heute Testregeln, und was sagen sie? Widersprüche zu Anhang A auflisten.
+- [ ] **Hooks:** Welche gibt es (Agent-Hooks wie PostToolUse/Stop, Git-Hooks via husky/lefthook/simple-git-hooks)? Was prüfen oder starten sie (Lint, Typecheck, betroffene Tests, Doku-Update)? Laufzeitbudget?
+- [ ] **Scripts:** Welche `package.json`-Scripts und Tools in `scripts/` gibt es (z. B. Pact-Generierung, Doku-Generierung, Checks)? Namenskonvention?
+- [ ] **Doku-Workflow:** Wie wird Doku automatisch aktualisiert (Hook, CI-Job, Agent-Schritt)? Welche Dateien sind generiert, welche handgepflegt? Wo würden Feature-Specs, Audit-Report und Regenerations-Log hingehören?
+- [ ] ADRs und Feature-Specs: Format und Ort, falls vorhanden. Referenz-Feature dokumentiert?
 
 ### G. CI und Qualitäts-Gates
 
 - [ ] Welche Jobs laufen bei PRs (Lint, Typecheck, Unit, Pact, Build)? Laufzeiten?
-- [ ] Lint-Regeln für Tests (`eslint-plugin-testing-library`, `eslint-plugin-vitest`)?
+- [ ] Lint-Regeln für Tests in der Flat Config (`eslint-plugin-testing-library`, `@vitest/eslint-plugin`)?
 - [ ] Gibt es Budgets (Bundle-Size, Lighthouse)?
 
 ### H. Barrierefreiheit und Visuelles
@@ -187,23 +198,42 @@ Der Agent schlägt jeweils eine Option mit Begründung vor, entscheidet aber nic
 
 Ziel: Gemeinsame Regeln und Werkzeuge, auf denen alle weiteren Phasen aufbauen. Klein halten, schnell mergen.
 
-### 1.1 Testregeln in AGENTS.md
+### 1.1 Testregeln in die vorhandene Agent-Doku
 
-- Abschnitt aus **Anhang A** in AGENTS.md übernehmen (an bestehende Doku anpassen, nicht duplizieren).
-- Optional, aber empfohlen: `eslint-plugin-testing-library` (Vue-Preset) und `eslint-plugin-vitest` einführen, zunächst als `warn`. Damit werden die Regeln maschinell geprüft und nicht nur beschrieben.
+- Inhalt aus **Anhang A** dort einpflegen, wo die Agent-Doku Testregeln erwartet (zentral oder verteilt, z. B. eine Datei im Test-Ordner). An bestehende Formulierungen anpassen, nicht duplizieren. Den vorhandenen Doku-Workflow nutzen.
+- **Regeln maschinell prüfen statt nur beschreiben:** `eslint-plugin-testing-library` (Vue-Konfiguration) und `@vitest/eslint-plugin` in die vorhandene Flat Config, zunächst als `warn`. Verbotene Muster (`shallowMount`, `wrapper.vm`, `vi.mock('@/…')`) zusätzlich per `no-restricted-imports`/`no-restricted-syntax` für Testdateien.
 
-### 1.2 Deterministische Testumgebung
+### 1.2 Wiederholbare Agent-Workflows
+
+Weil mehrere Agents parallel arbeiten, werden die wiederkehrenden Aufgaben als Workflows im **vorhandenen Format** des Repos (Skill, Command, Prompt-Datei, Subagent, je nachdem, was es gibt) festgehalten:
+
+- **„Story schreiben“** für eine Library-Komponente (Zustands-Checkliste, Vorlage aus Anhang B, a11y prüfen, `test:stories` laufen lassen)
+- **„Test migrieren“** für einen Feature-Ordner (Stryker vorher → umbauen nach Regeln → Stryker nachher → Zahlen in PR)
+- **„Seitenzustände testen“** (Pflichtzustände aus Phase 5)
+- später **„Regeneration“** (Ablauf aus Phase 6)
+
+### 1.3 Hooks und Scripts erweitern
+
+In die vorhandenen Hooks/Scripts einhängen, Laufzeitbudget der Hooks beachten:
+
+- Script `check:stories`: Jede Library-Komponente hat eine `*.stories.ts`. Startet als Report, wird nach Phase 2 zum Gate. Kann vom vorhandenen Hook nach Edits an Library-Dateien aufgerufen werden.
+- Script `check:mocks`: generierte MSW-Handler sind aktuell zu den Pact-Dateien (Generator laufen lassen, `git diff --exit-code`).
+- Bei Edits an `*.stories.ts` bzw. Library-Komponenten: betroffene Story-Tests über den vorhandenen „betroffene Tests“-Mechanismus mitlaufen lassen (z. B. `vitest related` bzw. `--project storybook`).
+- Stryker **nicht** in Hooks (zu langsam).
+
+### 1.4 Deterministische Testumgebung
 
 - `TZ` fest setzen (in `vitest.config` über `process.env.TZ` oder im CI-Script), feste Locale für i18n.
 - Globales Setup: MSW-Server mit `onUnhandledRequest: 'error'`, `afterEach` reset.
 - Faker (falls genutzt) mit festem Seed, `vi.setSystemTime` für datumsabhängige Logik.
 - Ein Test-Helper, z. B. `test/render.ts`:
-  - `renderWithApp(component, { route?, role?, scenario?, piniaState? })`
-  - stellt echten Router (Memory-History, echte Routes), Pinia, i18n, Library-Plugin bereit
+  - `renderWithApp(component, { route?, role?, scenario?, provide? })`
+  - stellt echten Router (Memory-History, echte Routes), i18n, Library-Plugin und den App-weiten provide/inject-Kontext bereit (ggf. frischen Query-Client)
+  - setzt modul-globalen Composable-State vor jedem Test zurück, solange es dieses Muster noch gibt
   - setzt Auth/Rolle über denselben Mechanismus wie die App (kein Mock von Guards)
   - Ein Referenztest pro Muster (Liste, Formular), der den Helper nutzt
 
-### 1.3 Pact → MSW-Szenarien
+### 1.5 Pact → MSW-Szenarien
 
 - Vorhandenen Generator erweitern, sodass er **MSW-v2-Handler** erzeugt, gruppiert nach Provider State:
   - `scenario('orders exist')` → Handler-Array
@@ -215,7 +245,7 @@ Ziel: Gemeinsame Regeln und Werkzeuge, auf denen alle weiteren Phasen aufbauen. 
 - Generierte Dateien: eingecheckt oder im Build erzeugt? Entscheidung dokumentieren, CI prüft, dass sie aktuell sind.
 - **Fehlende Szenarien** (leer, 403, 422, 500), die im Audit aufgefallen sind, als Liste an das Team. Neue Pact-Interaktionen werden in Consumer-Tests ergänzt, nicht von Hand in Mock-Dateien.
 
-**DoD Phase 1:** AGENTS.md-Abschnitt gemergt, Test-Helper mit zwei Referenztests, MSW-Szenarien aus Pact nutzbar in Vitest, CI grün.
+**DoD Phase 1:** Testregeln in der Agent-Doku, Lint-Regeln als `warn`, Agent-Workflows angelegt, `check:stories`/`check:mocks` in Scripts/Hooks, Test-Helper mit zwei Referenztests, MSW-Szenarien aus Pact nutzbar in Vitest, CI grün.
 
 ---
 
@@ -232,7 +262,8 @@ npx storybook add @storybook/addon-vitest
 - Prüfen, dass der Vite-Config der App wiederverwendet wird (Aliase, Plugins, CSS/Tokens). Abweichungen in `.storybook/main.ts` minimal halten.
 - `.storybook/preview.ts`:
   - globale Styles und **Design Tokens** importieren
-  - `setup()` aus `@storybook/vue3-vite`: Library-Plugin, i18n, Pinia, Router (Memory-History) registrieren
+  - `setup()` aus `@storybook/vue3-vite`: Library-Plugin, i18n, Router (Memory-History) und den App-weiten provide/inject-Kontext registrieren
+  - Decorator, der modul-globalen Composable-State (bzw. Query-Cache) pro Story zurücksetzt, damit Stories sich nicht gegenseitig beeinflussen
   - `parameters.a11y.test = 'todo'` zum Start (zeigt Verstöße, blockiert nicht), später `'error'`
   - Viewports für die Backoffice-relevanten Breiten
   - Für Feature-Stories später: `msw-storybook-addon` (`initialize()` + `mswLoader`) mit denselben Pact-Szenarien
@@ -281,7 +312,7 @@ Nach der Library: Stories für zusammengesetzte Feature-Komponenten (z. B. `Orde
 - Storybook läuft lokal und als statischer Build in CI.
 - Gruppen 1–3 vollständig mit Zustands-Stories und Play Functions, Gruppen 4–5 begonnen.
 - `test:stories` läuft in CI, a11y im Modus `todo`, Liste der a11y-Verstöße als Issue/Report.
-- Kurzer Abschnitt „Wie schreibe ich eine Story“ in der Doku (Verweis auf Anhang B).
+- Workflow „Story schreiben“ (Phase 1.2) an den echten Erfahrungen nachgeschärft, `check:stories` für die Gruppen 1–3 als Gate aktiv.
 
 ---
 
@@ -370,7 +401,7 @@ Für jede der 2–3 Kandidatenseiten:
    - a11y ohne neue Verstöße?
    - Differential Check: alte und neue Implementierung mit denselben Szenarien vergleichen (gleiche Requests, gleiche sichtbare Ausgabe)
 5. Jede Abweichung ist eine **Lücke in der Spezifikation** → Spec/Test ergänzen, nicht den neuen Code anpassen.
-6. Ergebnis in `docs/testing/regeneration-log.md`: Seite, Lücken, ergänzte Tests, Prompt/Modell/Datum.
+6. Ergebnis im Regenerations-Log (Ort nach Doku-Konvention): Seite, Lücken, ergänzte Tests, Prompt/Modell/Datum.
 
 Der neu erzeugte Code wird **nicht** automatisch gemergt. Ziel ist die Lückenliste.
 
@@ -389,7 +420,7 @@ Der neu erzeugte Code wird **nicht** automatisch gemergt. Ziel ist die Lückenli
 | Playwright-Flows | blockierend für die 2–3 Flows | blockierend |
 | Mutation Score | nightly, Report | Score darf pro Ordner nicht sinken |
 
-**Metriken (monatlich in `docs/testing/metrics.md`):**
+**Metriken (monatlich, Ort nach Doku-Konvention; wenn möglich per Script erzeugt und vom Doku-Workflow aktualisiert):**
 - Anteil Library-Komponenten mit vollständigen Zustands-Stories
 - a11y-Verstöße (Anzahl, Trend)
 - Mutation Score je Feature
@@ -412,7 +443,7 @@ Der neu erzeugte Code wird **nicht** automatisch gemergt. Ziel ist die Lückenli
 
 ---
 
-## Anhang A – Testing-Abschnitt für AGENTS.md
+## Anhang A – Testregeln für die Agent-Doku
 
 ```markdown
 ## Testing
@@ -433,7 +464,8 @@ Ein Test muss grün bleiben, wenn die Komponente bei gleichem Verhalten komplett
 - Queries in dieser Reihenfolge: `getByRole` → `getByLabelText` → `getByText` → `getByTestId` (nur begründet).
 - Interaktion nur mit `userEvent`, nicht mit `fireEvent` oder direkten Methodenaufrufen.
 - Netzwerk nur über MSW-Szenarien aus Pact (`scenario('<provider state>')`). Variation über Factories in `test/factories`.
-- Router, Pinia, i18n immer echt über `renderWithApp`. Startzustand setzen ist erlaubt, Actions stubben nicht.
+- Router, i18n und geteilter Zustand (Composables, provide/inject) immer echt über `renderWithApp`. Startzustand über `provide` setzen ist erlaubt, eigene Composables mocken nicht.
+- Neue Composables mit geteiltem Zustand nicht als modul-globales Singleton bauen, sondern über provide/inject oder eine Factory, damit Tests und Stories isoliert bleiben.
 - Verboten: `shallowMount`, `wrapper.vm`, DOM-Snapshots, `vi.mock` auf eigene Module, Selektoren über CSS-Klassen oder `data-v-*`.
 - Erlaubte Ausnahmen für `vi.mock`: <Liste pflegen, z. B. Chart-Bibliothek, Rich-Text-Editor>.
 - Zeit: `vi.useFakeTimers` / `vi.setSystemTime`. Keine echten Timeouts, kein `Math.random` ohne Seed.
@@ -538,7 +570,7 @@ Pact-Interaktionen / Endpunkte: …
 
 ---
 
-## Anhang D – Audit-Report-Vorlage (`docs/testing/audit.md`)
+## Anhang D – Audit-Report-Vorlage
 
 ```markdown
 # Test-Audit Backoffice – <Datum>
@@ -550,6 +582,8 @@ Pact-Interaktionen / Endpunkte: …
 | Schicht | Status | Befund | Beleg (Datei/Zahl) |
 |---|---|---|---|
 | Absicht/Doku | | | |
+| Agent-Setup (Hooks, Scripts, Doku-Workflow) | | | |
+| Geteilter Zustand / Test-Isolation | | | |
 | Schnittstellen/Pact | | | |
 | Provider-Verifikation | | | |
 | Mock-Szenarien | | | |
@@ -592,14 +626,15 @@ Pact-Interaktionen / Endpunkte: …
 
 ## Anhang E – Vorgeschlagener PR-Schnitt
 
-1. `docs: test audit` (nur `docs/testing/audit.md`)
-2. `docs: testing rules in AGENTS.md` + Lint-Regeln als `warn`
-3. `test: deterministic setup + renderWithApp + reference tests`
-4. `test: pact → msw scenarios + factories`
-5. `chore: storybook setup (vue3-vite, a11y, vitest addon, CI job)`
-6. `test(stories): form components` → 7. `actions/feedback` → 8. `overlays` → 9. `data` → 10. `layout`
-11. `test: visual regression baseline`
-12. ff. `test(<feature>): migrate unit tests` (ein PR pro Feature, mit Stryker-Zahlen)
-13. ff. `test(<feature>): page state tests`
-14. `test(e2e): playwright flows`
-15. `docs(features): specs` + Regenerations-Log
+1. `docs: test audit` (nur der Audit-Report)
+2. `docs: testing rules` in der Agent-Doku + Lint-Regeln als `warn`
+3. `chore: agent workflows + check:stories / check:mocks in scripts and hooks`
+4. `test: deterministic setup + renderWithApp + reference tests`
+5. `test: pact → msw scenarios + factories`
+6. `chore: storybook setup (vue3-vite, a11y, vitest addon, CI job)`
+7. `test(stories): form components` → 8. `actions/feedback` → 9. `overlays` → 10. `data` → 11. `layout`
+12. `test: visual regression baseline`
+13. ff. `test(<feature>): migrate unit tests` (ein PR pro Feature, mit Stryker-Zahlen)
+14. ff. `test(<feature>): page state tests`
+15. `test(e2e): playwright flows`
+16. `docs(features): specs` + Regenerations-Log
