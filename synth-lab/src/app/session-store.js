@@ -3,17 +3,10 @@
 // of another version is simply not recognised and the defaults are used (there is no migration). The storage key carries the
 // version too, so a new schema starts in a fresh slot.
 
-import { sanitizeKey } from '../domain/theory.js';
-import { sanitizeProgression } from '../domain/progression.js';
-import { sanitizeIntensity, sanitizeSwing } from '../domain/song.js';
-import { sanitizeForm } from '../domain/form.js';
-import { clampBpm } from '../domain/timing.js';
-import { clamp, finiteOr } from '../domain/math.js';
-import { MIN_VOLUME_DB, MAX_VOLUME_DB } from '../domain/mixer-state.js';
 import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
 import { hydrateInstrument, serializeInstrument } from '../domain/instrument-state.js';
 import { sanitizeUi } from './ui-state.js';
-import { DEFAULT_BPM, DEFAULT_MASTER_DB } from './session-state.js';
+import { SessionState } from './session-state.js';
 import { defaultTimers } from '../shared/timers.js';
 
 const DEFAULT_PERSIST_DELAY_MS = 300;
@@ -22,17 +15,16 @@ export const SESSION_VERSION = 2;
 export const SESSION_STORAGE_KEY = `synth-lab:v${SESSION_VERSION}`;
 
 /**
- * Everything that is restored on load.
- * @typedef {object} SessionSnapshot
- * @property {number} bpm
- * @property {import('../domain/theory.js').Key} key
- * @property {number[]} progression  the song's chord progression, one scale degree per bar
- * @property {number} intensity
- * @property {number} swing
- * @property {import('../domain/form.js').Form} form
- * @property {number} masterDb
- * @property {import('./ui-state.js').UiSnapshot} ui  what the screen shows (the selected view, each instrument's face)
- * @property {Record<import('../domain/instrument-definitions.js').InstrumentId, import('../domain/instrument-state.js').InstrumentState>} instruments
+ * Everything that is restored on load: the session-wide values (tempo, song, master volume), what the screen shows and every instrument.
+ * @typedef {import('./session-state.js').SessionValues & {
+ *   ui: import('./ui-state.js').UiSnapshot,
+ *   instruments: Record<import('../domain/instrument-definitions.js').InstrumentId, import('../domain/instrument-state.js').InstrumentState>,
+ * }} SessionSnapshot
+ */
+
+/**
+ * A snapshot that was just loaded: its instruments still have changeable patterns, for the Tracks to take over.
+ * @typedef {Omit<SessionSnapshot, 'instruments'> & {instruments: Record<import('../domain/instrument-definitions.js').InstrumentId, import('../domain/instrument-state.js').InstrumentInit>}} LoadedSession
  */
 
 /** Where the saved data goes and comes from. @typedef {{load: () => any, save: (data: any) => void}} KeyValueStore */
@@ -41,37 +33,26 @@ export const SESSION_STORAGE_KEY = `synth-lab:v${SESSION_VERSION}`;
  * Builds a complete, valid snapshot from whatever was saved (possibly nothing, another version or garbage).
  * This is an I/O boundary: bad parts fall back to defaults instead of throwing.
  * @param {any} saved
- * @returns {SessionSnapshot}
+ * @returns {LoadedSession}
  */
 export function hydrateSession(saved) {
   const data = saved && typeof saved === 'object' && saved.version === SESSION_VERSION ? saved : {};
-  const key = sanitizeKey(data.key);
-  const progression = sanitizeProgression(data.progression);
+  const session = SessionState.fromSaved(data).toJSON();
+  const { key, progression } = session;
   return {
-    bpm: clampBpm(finiteOr(data.bpm, DEFAULT_BPM)),
-    key,
-    progression,
-    intensity: sanitizeIntensity(data.intensity),
-    swing: sanitizeSwing(data.swing),
-    form: sanitizeForm(data.form),
-    masterDb: clamp(finiteOr(data.masterDb, DEFAULT_MASTER_DB), MIN_VOLUME_DB, MAX_VOLUME_DB),
+    ...session,
     ui: sanitizeUi(data.ui),
-    instruments: /** @type {SessionSnapshot['instruments']} */ (Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, hydrateInstrument(id, data.instruments?.[id], { key, progression })]))),
+    instruments: /** @type {LoadedSession['instruments']} */ (Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, hydrateInstrument(id, data.instruments?.[id], { key, progression })]))),
   };
 }
 
 /** @param {SessionSnapshot} snapshot @returns {object} plain JSON, the inverse of `hydrateSession` */
 export function serializeSession(snapshot) {
+  const { ui, instruments, ...session } = snapshot;
   return {
     version: SESSION_VERSION,
-    bpm: snapshot.bpm,
-    key: snapshot.key,
-    progression: snapshot.progression,
-    intensity: snapshot.intensity,
-    swing: snapshot.swing,
-    form: snapshot.form,
-    masterDb: snapshot.masterDb,
-    ui: snapshot.ui,
+    ...session,
+    ui,
     instruments: Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, serializeInstrument(snapshot.instruments[id])])),
   };
 }
@@ -86,7 +67,7 @@ export class SessionStore {
     this._pendingSnapshot = null;
   }
 
-  /** @returns {SessionSnapshot} */
+  /** @returns {LoadedSession} */
   load() {
     return hydrateSession(this._storage.load());
   }

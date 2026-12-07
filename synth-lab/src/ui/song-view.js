@@ -2,20 +2,20 @@
 // of sections, each with a number of bars and the instruments that play in it, plus the loop settings.
 
 import { h } from './dom.js';
-import { createSelect, createSwitch, createSlider } from './controls.js';
+import { createSelect, createSwitch, createParamSlider } from './controls.js';
 import { createProgressionEditor } from './progression-editor.js';
 import { ROOT_NOTES, SCALE_TYPES } from '../domain/theory.js';
 import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
-import { MAX_SWING } from '../domain/song.js';
+import { INTENSITY_DEF, SWING_DEF } from '../domain/song.js';
 import {
-  standardForm, totalBars, addSection, removeSection, moveSection, withSectionBars, withActive, withLoopFrom, withLoop,
+  standardForm, totalBars, withSectionAdded, withSectionRemoved, withSectionMoved, withSectionBars, withActive, withLoopFrom, withLoop,
   MIN_SECTION_BARS, MAX_SECTION_BARS, MAX_SECTIONS,
 } from '../domain/form.js';
 import { instrumentColour } from './instrument-theme.js';
 
 /**
  * @param {{controller: import('../app/app-controller.js').AppController}} deps
- * @returns {{element: HTMLElement, refresh: () => void, setPosition: (position: import('../domain/form.js').SongPosition|null) => void}}
+ * @returns {{element: HTMLElement, refresh: () => void, setSongPosition: (position: import('../domain/form.js').SongPosition|null) => void}}
  */
 export function createSongView({ controller }) {
   const edit = (change) => controller.setForm(change(controller.form));
@@ -31,9 +31,9 @@ export function createSongView({ controller }) {
     h('div', { class: 'card-row' }, root.element, scale.element), h('div', { class: 'card-row' }, progression.element));
 
   // ---- performance (the header has these too; on small screens only here)
-  const intensity = createSlider({ label: 'Intensity', min: 0, max: 1, step: 0.01, value: controller.intensity, format: (v) => `${Math.round(v * 100)}%`,
+  const intensity = createParamSlider(INTENSITY_DEF, { value: controller.intensity, format: (v) => `${Math.round(v * 100)}%`,
     onChange: (value) => controller.setIntensity(value) });
-  const swing = createSlider({ label: 'Swing', min: 0, max: MAX_SWING, step: 0.01, value: controller.swing, format: (v) => `${Math.round(v * 100)}%`,
+  const swing = createParamSlider(SWING_DEF, { value: controller.swing, format: (v) => `${Math.round(v * 100)}%`,
     onChange: (value) => controller.setSwing(value) });
   const performanceCard = h('section', { class: 'card song-performance', 'aria-label': 'Performance' },
     h('div', { class: 'card-row' }, intensity.element, swing.element));
@@ -44,7 +44,7 @@ export function createSongView({ controller }) {
     h('thead', {}, h('tr', {}, h('th', { text: '#' }), h('th', { text: 'Bars' }),
       ...INSTRUMENT_IDS.map((id) => h('th', { text: controller.track(id).name })), h('th', { class: 'actions', text: '' }))),
     body);
-  const addButton = h('button', { type: 'button', class: 'btn', text: 'Add section', onClick: () => edit(addSection) });
+  const addButton = h('button', { type: 'button', class: 'btn', text: 'Add section', onClick: () => edit(withSectionAdded) });
   const standardButton = h('button', { type: 'button', class: 'btn ghost', text: 'Standard form', title: '4 / 8 / 8 / 4 / 8 bars: the bass opens, the arp and the lead join in turn',
     onClick: () => controller.setForm(standardForm()) });
   const loop = createSwitch({ label: 'Loop', hint: 'Start over after the last section (off: stop)', value: controller.form.loop, onChange: (value) => edit((f) => withLoop(f, value)) });
@@ -74,9 +74,9 @@ export function createSongView({ controller }) {
         return h('td', {}, button);
       });
       const actions = h('td', { class: 'actions' },
-        h('button', { type: 'button', class: 'icon-button', text: '↑', 'aria-label': `Move section ${index + 1} up`, disabled: index === 0, onClick: () => edit((f) => moveSection(f, index, -1)) }),
-        h('button', { type: 'button', class: 'icon-button', text: '↓', 'aria-label': `Move section ${index + 1} down`, disabled: index === form.sections.length - 1, onClick: () => edit((f) => moveSection(f, index, 1)) }),
-        h('button', { type: 'button', class: 'icon-button', text: '×', 'aria-label': `Remove section ${index + 1}`, disabled: form.sections.length === 1, onClick: () => edit((f) => removeSection(f, index)) }));
+        h('button', { type: 'button', class: 'icon-button', text: '↑', 'aria-label': `Move section ${index + 1} up`, disabled: index === 0, onClick: () => edit((f) => withSectionMoved(f, index, -1)) }),
+        h('button', { type: 'button', class: 'icon-button', text: '↓', 'aria-label': `Move section ${index + 1} down`, disabled: index === form.sections.length - 1, onClick: () => edit((f) => withSectionMoved(f, index, 1)) }),
+        h('button', { type: 'button', class: 'icon-button', text: '×', 'aria-label': `Remove section ${index + 1}`, disabled: form.sections.length === 1, onClick: () => edit((f) => withSectionRemoved(f, index)) }));
       const marker = h('span', { class: 'loop-mark', title: 'The song returns here after the last section', text: form.loop && index === form.loopFrom ? '↻' : '' });
       return h('tr', { class: 'section-row', dataset: { section: String(index) } }, h('td', { class: 'idx' }, String(index + 1), marker), h('td', {}, bars), ...toggles, actions);
     }));
@@ -94,10 +94,10 @@ export function createSongView({ controller }) {
     keyCard, performanceCard, formCard);
   let lastPosition = null;
 
-  function setPosition(position) {
+  function setSongPosition(position) {
     lastPosition = position;
     [...body.children].forEach((row, index) => {
-      const now = position !== null && position.section === index;
+      const now = position !== null && position.sectionIndex === index;
       row.classList.toggle('now', now);
       row.style.setProperty('--progress', now ? String((position.barInSection + 1) / position.sectionBars) : '0');
     });
@@ -110,9 +110,9 @@ export function createSongView({ controller }) {
     intensity.set(controller.intensity);
     swing.set(controller.swing);
     draw();
-    setPosition(lastPosition);
+    setSongPosition(lastPosition);
   }
 
   refresh();
-  return { element, refresh, setPosition };
+  return { element, refresh, setSongPosition };
 }

@@ -16,6 +16,10 @@ import { clamp } from './math.js';
  */
 
 /**
+ * A change to one step: any subset of a step's fields. @typedef {Partial<Step>} StepPatch
+ */
+
+/**
  * What views and sources get: the read half of a StepPattern, live (it follows edits), with no way to change it.
  * @typedef {Pick<StepPattern, 'bars'|'length'|'step'|'bar'|'heldSteps'|'glides'|'toJSON'>} ReadOnlyPattern
  */
@@ -113,9 +117,10 @@ export class StepPattern {
   /**
    * Changes fields of one step. Returns `this` so calls chain.
    * @param {number} index 0..length-1
-   * @param {{on?: boolean, note?: string, accent?: boolean, slide?: boolean, lengthSteps?: number}} patch
-   * @throws {RangeError} for a bad step index or a `lengthSteps` outside 1..STEPS_PER_CYCLE
-   * @throws {TypeError} when a flag is not a boolean, `lengthSteps` is not a whole number or `note` is not a note name
+   * @param {StepPatch} patch
+   * @throws {RangeError} for a step index outside the pattern, a `lengthSteps` outside 1..STEPS_PER_CYCLE, or a `note` string that is not a note name
+   * @throws {TypeError} when a flag is not a boolean, `lengthSteps` is not a whole number or `note` is not a string
+   * (structural values are rejected, never clamped; so is `resize`'s `bars`)
    */
   set(index, patch) {
     this._assertStep(index);
@@ -126,8 +131,9 @@ export class StepPattern {
       next[flag] = patch[flag];
     }
     if (patch.note !== undefined) {
-      const note = typeof patch.note === 'string' ? canonicalNote(patch.note) : null;
-      if (note === null) throw new TypeError(`Not a note name: ${JSON.stringify(patch.note)}`);
+      if (typeof patch.note !== 'string') throw new TypeError(`note must be a string, got ${JSON.stringify(patch.note)}`);
+      const note = canonicalNote(patch.note);
+      if (note === null) throw new RangeError(`Not a note name: ${JSON.stringify(patch.note)}`);
       next.note = note;
     }
     if (patch.lengthSteps !== undefined) {

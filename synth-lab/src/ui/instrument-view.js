@@ -5,14 +5,14 @@ import { h } from './dom.js';
 import { createSegmented, createSwitch } from './controls.js';
 import { createSequencerFace } from './sequencer-face.js';
 import { createSynthFace } from './synth-face.js';
-import { GENERATOR_MODES } from '../domain/pattern-generation.js';
+import { modeLabel } from '../domain/pattern-generation.js';
 import { scaleTypeLabel } from '../domain/theory.js';
-import { FACES } from '../app/ui-state.js';
+import { FACES, SEQUENCER_FACE, SYNTH_FACE } from '../app/ui-state.js';
 import { instrumentColour } from './instrument-theme.js';
 
 /**
- * @param {{id: string, controller: import('../app/app-controller.js').AppController}} deps
- * @returns {{element: HTMLElement, refresh: () => void, setPlayhead: (position: {step: number, bar: number}|null) => void}}
+ * @param {{id: import('../domain/instrument-definitions.js').InstrumentId, controller: import('../app/app-controller.js').AppController}} deps
+ * @returns {{element: HTMLElement, refresh: () => void, setPlayhead: (playhead: {step: number, bar: number}|null) => void}}
  */
 export function createInstrumentView({ id, controller }) {
   const track = controller.track(id);
@@ -24,9 +24,9 @@ export function createInstrumentView({ id, controller }) {
   const advanced = createSwitch({ label: 'Advanced', hint: 'Show the advanced controls (A)', value: ui.advanced(id),
     onChange: (value) => ui.setAdvanced(id, value) });
   const mute = h('button', { type: 'button', class: 'chip-button mute', text: 'M', title: 'Mute (M)', 'aria-label': 'Mute',
-    onClick: () => track.instrument.setMixer({ mute: !track.instrument.get('mixer').mute }) });
+    onClick: () => track.toggleMute() });
   const solo = h('button', { type: 'button', class: 'chip-button solo', text: 'S', title: 'Solo (S)', 'aria-label': 'Solo',
-    onClick: () => track.instrument.setMixer({ solo: !track.instrument.get('mixer').solo }) });
+    onClick: () => track.toggleSolo() });
   const subtitle = h('span', { class: 'subtitle' });
 
   const title = h('header', { class: 'view-title' },
@@ -41,17 +41,16 @@ export function createInstrumentView({ id, controller }) {
   element.style.setProperty('--inst', instrumentColour(id));
 
   function refresh() {
-    const mixer = track.instrument.get('mixer');
+    const mixer = track.get('mixer');
     const showing = ui.face(id);
     face.set(showing);
     advanced.set(ui.advanced(id));
     mute.setAttribute('aria-pressed', String(mixer.mute));
     solo.setAttribute('aria-pressed', String(mixer.solo));
     const { key, progression } = track.context();
-    const mode = GENERATOR_MODES.find((m) => m.id === track.instrument.get('generatorOptions').mode);
-    subtitle.textContent = `${mode.label} · ${key.root} ${scaleTypeLabel(key.scaleType)} · ${progression.length} ${progression.length === 1 ? 'bar' : 'bars'}${track.instrument.get('linked') ? '' : ' · own key'}`;
-    sequencer.element.classList.toggle('hidden', showing !== 'sequencer');
-    synth.element.classList.toggle('hidden', showing !== 'synth');
+    subtitle.textContent = `${modeLabel(track.get('generatorOptions').mode)} · ${key.root} ${scaleTypeLabel(key.scaleType)} · ${progression.length} ${progression.length === 1 ? 'bar' : 'bars'}${track.get('linked') ? '' : ' · own key'}`;
+    sequencer.element.classList.toggle('hidden', showing !== SEQUENCER_FACE);
+    synth.element.classList.toggle('hidden', showing !== SYNTH_FACE);
     sequencer.refresh();
     synth.refresh();
   }

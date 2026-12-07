@@ -58,17 +58,23 @@ const findFamily = (families, id, what) => {
   return found;
 };
 
-/** One bar of a bass rhythm. @param {string} id a BASS_PATTERN_IDS entry @throws {RangeError} for an unknown pattern @returns {BassNote[]} */
-export const bassBar = (id, rng) => findFamily(BASS_FAMILIES, id, 'bass').bar(rng);
+/**
+ * One bar of a bass rhythm.
+ * @param {import('./rng.js').Rng} rng  only the random patterns draw from it
+ * @param {string} id a BASS_PATTERN_IDS entry
+ * @throws {RangeError} for an unknown pattern
+ * @returns {BassNote[]}
+ */
+export const bassBar = (rng, id) => findFamily(BASS_FAMILIES, id, 'bass').bar(rng);
 
 /**
  * One bar of an arpeggio.
- * @param {string} id one of ARP_PATTERN_IDS
  * @param {import('./rng.js').Rng} rng  only the random patterns draw from it
+ * @param {string} id one of ARP_PATTERN_IDS
  * @returns {ArpNote[]}
  * @throws {RangeError} for an unknown pattern
  */
-export const arpeggioBar = (id, rng) => findFamily(ARP_FAMILIES, id, 'arpeggio').bar(rng);
+export const arpeggioBar = (rng, id) => findFamily(ARP_FAMILIES, id, 'arpeggio').bar(rng);
 
 /** The scale degree of arpeggio tone `toneIndex` over the triad on `chord`. */
 export function arpeggioDegree(chord, toneIndex, scaleLength) {

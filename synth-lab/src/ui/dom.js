@@ -5,10 +5,14 @@
 //  - Callbacks are named `onXChange` (a value the user changed) or `onXRequest` (an action the user asked for) and fire ONLY
 //    for user input. Programmatic methods (`set`, `refresh`, `setPlayhead`, ...) never fire them, so state can be pushed
 //    into a control without feedback loops.
-//  - Naming of verbs: on a control (`createSlider(...).set(v)`), a view and the song/session state, `set*` is SILENT: it shows or
-//    stores a value and announces nothing. Changes that the app must hear about go through the controller or the model
-//    (`controller.setBpm`, `instrument.setParams`), which sanitise, persist and publish an event. Pure functions that return a
-//    changed copy (the form) are named `with*`.
+//  - Naming of verbs is LAYER-SCOPED. In ui/, `set*` only SHOWS a value (`createSlider(...).set(v)`, `header.setSongPosition(p)`)
+//    and never fires a callback or touches the state. In app/ it is the other way round: `set*` on the models and the controller
+//    (`controller.setBpm`, `track.setParams`, `ui.setView`) validates, changes the state, persists and announces an event;
+//    `SessionState.set*` is the exception inside app/ - it stores silently and the controller announces. Pure functions that
+//    return a changed copy (the form, the progression) are named `with*`.
+//  - Error policy at this boundary: the UI hands the app values it built from the ParamDefs (so they are valid) and the app
+//    setters are strict; a failure that is a bug (TypeError, RangeError) is not caught here, a failure the user caused (a bad
+//    patch file, bad Strudel code) arrives as an `error` event and shows as a toast.
 //  - Views read state from the AppController and redraw in `refresh()`; they never keep a second copy of it.
 //  - Anything that adds window or document listeners returns `dispose()`.
 

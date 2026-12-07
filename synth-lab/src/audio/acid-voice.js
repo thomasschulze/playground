@@ -1,5 +1,6 @@
 // The 303-style voice: one Tone.MonoSynth (saw or square, 24 dB resonant filter, filter envelope) followed by vibrato and drive.
-// Tone is injected so tests can substitute a fake. Implements the voice half of `Channel` (see app/ports.js).
+// Tone is injected so tests can substitute a fake. It is the voice half of an InstrumentChannel (channel.js, which implements
+// `Channel` from app/ports.js).
 //
 // Gate model: a normal note opens the gate for `duration` (triggerAttackRelease). A slid note does NOT re-open it: if the
 // previous gate is still open at the note's start the pitch glides there with `setNote`, otherwise it is played normally.
@@ -60,9 +61,9 @@ export class AcidVoice {
     this._gateEnd = startTimeSeconds + durationSeconds;
   }
 
-  /** Closes the gate now. */
+  /** Closes the gate now. (The time is given explicitly: `stop()` can run inside a Transport callback, where Tone wants every time spelled out.) */
   releaseAll() {
-    this._synth.triggerRelease();
+    this._synth.triggerRelease(this._Tone.now());
     this._gateEnd = null;
   }
 

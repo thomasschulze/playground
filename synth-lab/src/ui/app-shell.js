@@ -31,7 +31,7 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
   const toast = createToast();
   const header = createHeader({ controller, meters });
   const shortcuts = createShortcuts({ controller });
-  const sidebar = createSidebar({ controller, onSelectRequest: (view) => controller.selectView(view), onHelpRequest: shortcuts.toggleHelp });
+  const sidebar = createSidebar({ controller, onSelectRequest: (view) => controller.ui.setView(view), onHelpRequest: shortcuts.toggleHelp });
   const instruments = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, createInstrumentView({ id, controller })]));
   const song = createSongView({ controller });
   const mixer = createMixerView({ controller, meters });
@@ -47,8 +47,8 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
   }
 
   // ---- what is out of date, redrawn in one frame
-  const dirty = { header: false, song: false, sidebar: false, mixer: false, instruments: new Set(), position: false };
-  let latestPosition = null;
+  const dirty = { header: false, song: false, sidebar: false, mixer: false, instruments: new Set(), playhead: false };
+  let latestPlayhead = null;
   let frame = null;
 
   function flush() {
@@ -59,8 +59,8 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
     for (const id of dirty.instruments) instruments[id].refresh();
     if (dirty.sidebar) sidebar.refresh();
     if (dirty.mixer) mixer.refresh();
-    if (dirty.position) applyPosition(latestPosition);
-    Object.assign(dirty, { header: false, song: false, sidebar: false, mixer: false, position: false });
+    if (dirty.playhead) applyPlayhead(latestPlayhead);
+    Object.assign(dirty, { header: false, song: false, sidebar: false, mixer: false, playhead: false });
     dirty.instruments.clear();
   }
 
@@ -72,12 +72,12 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
     if (frame === null) frame = frames.request(flush);
   }
 
-  /** `position` is the step within the bar, the bar counted from the start of playback and the place in the form; null when playback stopped. */
-  function applyPosition(position) {
-    header.setPosition(position?.song ?? null);
-    song.setPosition(position?.song ?? null);
-    sidebar.setPlayhead(position);
-    for (const id of INSTRUMENT_IDS) instruments[id].setPlayhead(position);
+  /** `playhead` is the step within the bar, the bar counted from the start of playback and the place in the form; null when playback stopped. */
+  function applyPlayhead(playhead) {
+    header.setSongPosition(playhead?.song ?? null);
+    song.setSongPosition(playhead?.song ?? null);
+    sidebar.setPlayhead(playhead);
+    for (const id of INSTRUMENT_IDS) instruments[id].setPlayhead(playhead);
   }
 
   const onEvent = (event) => {
@@ -85,14 +85,16 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
       case 'playing':
         header.setPlaying(event.playing);
         break;
-      case 'position':
-        latestPosition = event.position;
-        markDirty('position');
+      case 'playhead':
+        latestPlayhead = event.playhead;
+        markDirty('playhead');
         break;
       case 'bpm':
-      case 'master':
         // The tempo changes the readouts of synced effects.
-        markDirty('header', 'all-instruments', 'mixer');
+        markDirty('header', 'all-instruments');
+        break;
+      case 'master':
+        markDirty('header', 'mixer');
         break;
       case 'key':
       case 'progression':
@@ -126,7 +128,7 @@ export function createAppShell({ controller, meters, frames = defaultFrames }) {
 
   header.refresh();
   sidebar.refresh();
-  showView(controller.view);
+  showView(controller.ui.view);
 
   return {
     element,

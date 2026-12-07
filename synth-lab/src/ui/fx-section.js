@@ -11,14 +11,14 @@ const choices = (list) => list.map((d) => ({ id: d.id, label: d.label }));
 const milliseconds = (seconds) => (seconds >= 1 ? `${seconds.toFixed(2)} s` : `${Math.round(seconds * 1000)} ms`);
 
 /**
- * @param {{id: string, controller: import('../app/app-controller.js').AppController}} deps
+ * @param {{id: import('../domain/instrument-definitions.js').InstrumentId, controller: import('../app/app-controller.js').AppController}} deps
  * @returns {{element: HTMLElement, refresh: () => void}}
  */
 export function createFxSection({ id, controller }) {
-  const instrument = controller.track(id).instrument;
-  const fx = () => instrument.get('fx');
+  const track = controller.track(id);
+  const fx = () => track.get('fx');
   const initial = fx();
-  const set = (patch) => instrument.setFx(patch);
+  const set = (patch) => track.setFx(patch);
 
   const knob = (key, label) => createKnob({ def: fxDef(key), label, value: initial[key], onChange: (value) => set({ [key]: value }) });
   const knobs = {

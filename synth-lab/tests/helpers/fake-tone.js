@@ -3,9 +3,9 @@
 export function createFakeTone() {
   const nodes = [];
   const transport = {
-    bpm: { value: 120 }, scheduled: [], started: false, cleared: [], stopped: 0,
+    bpm: { value: 120 }, scheduled: [], started: false, cleared: [], stopped: 0, stopTimes: [],
     scheduleRepeat(callback, interval) { this.scheduled.push({ callback, interval }); return this.scheduled.length; },
-    start() { this.started = true; }, stop() { this.stopped++; this.started = false; }, clear(id) { this.cleared.push(id); },
+    start() { this.started = true; }, stop(time) { this.stopped++; this.stopTimes.push(time); this.started = false; }, clear(id) { this.cleared.push(id); },
   };
   const param = (value = 0) => ({ value, ramps: [], rampTo(v, seconds) { this.value = v; this.ramps.push([v, seconds]); } });
 
@@ -40,7 +40,6 @@ export function createFakeTone() {
   class Reverb extends FakeNode {
     constructor(options) {
       super('Reverb', options);
-      this.ready = Promise.resolve();
       this.generations = [];
       this._decay = options.decay; this._preDelay = options.preDelay;
     }
@@ -65,7 +64,9 @@ export function createFakeTone() {
     Meter: simple('Meter', () => ({ getValue: () => 0.25 })),
     getDestination: () => ({ kind: 'destination' }),
     getTransport: () => transport,
-    getDraw: () => ({ schedule: (fn) => fn() }),
+    /** The display clock: runs a callback at once, or never (`tone.drawRuns = false`: a hidden tab, whose animation frames pause). */
+    drawRuns: true,
+    getDraw() { return { schedule: (fn) => { if (tone.drawRuns) fn(); } }; },
     now: () => 0,
     async start() { this.startCalls++; },
   };

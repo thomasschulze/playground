@@ -10,11 +10,10 @@ import { Track } from './app/track.js';
 import { SessionStore, SESSION_STORAGE_KEY } from './app/session-store.js';
 import { SessionState } from './app/session-state.js';
 import { UiState } from './app/ui-state.js';
-import { ChannelBinding } from './app/channel-binding.js';
+import { ChannelBinding, initialChannelStates } from './app/channel-binding.js';
 import { AppController } from './app/app-controller.js';
 import { createLocalStore } from './infra/local-store.js';
 import { INSTRUMENT_IDS } from './domain/instrument-definitions.js';
-import { channelMixes } from './domain/mixer-state.js';
 import { createAppShell } from './ui/app-shell.js';
 import { createMeterLoop } from './ui/meter-loop.js';
 
@@ -22,21 +21,19 @@ function bootstrap(root) {
   const store = new SessionStore({ storage: createLocalStore(SESSION_STORAGE_KEY) });
   const initial = store.load();
 
-  const state = new SessionState(initial);
+  const session = SessionState.fromSaved(initial);
   const ui = new UiState(initial.ui);
-  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: initial.instruments[id], song: state })]));
-  const master = new MasterBus(Tone, state.masterDb);
-  const mixes = channelMixes(INSTRUMENT_IDS.map((id) => initial.instruments[id].mixer));
-  const channels = Object.fromEntries(INSTRUMENT_IDS.map((id, i) => {
-    const { params, fx } = initial.instruments[id];
-    return [id, new InstrumentChannel(Tone, master, { params, fx, mixer: mixes[i], bpm: state.bpm })];
-  }));
+  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: initial.instruments[id], session })]));
+  // The audio is built in the state the session is in, so nothing has to be pushed into it afterwards.
+  const master = new MasterBus(Tone, { volumeDb: session.masterVolumeDb });
+  const channelStates = initialChannelStates({ tracks, session });
+  const channels = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new InstrumentChannel(Tone, { master, ...channelStates[id] })]));
 
-  const player = new Player(Tone);
+  const player = new Player(Tone, { bpm: session.bpm, swing: session.swing });
   for (const id of INSTRUMENT_IDS) player.addLane(id, { source: tracks[id].source, engine: channels[id], onBar: (bar) => tracks[id].onBar(bar) });
 
-  const binding = new ChannelBinding({ tracks, channels, session: state });
-  const controller = new AppController({ player, tracks, channels, master, binding, state, ui, store, ensureAudio: () => Tone.start() });
+  const binding = new ChannelBinding({ tracks, channels, session });
+  const controller = new AppController({ player, tracks, channels, master, binding, session, ui, store, ensureAudio: () => Tone.start() });
   const meters = createMeterLoop(() => controller.levels());
   const shell = createAppShell({ controller, meters });
   root.append(shell.element);

@@ -4,11 +4,13 @@
 // The player is the only owner of the audio clock. Everything that wants to react to it does so through here:
 //  - a lane's `onBar(bar)` runs at the start of every bar BEFORE the lane's source is asked, and is the one place where the
 //    music may change by itself (variation, evolve); sources are pure queries;
-//  - `subscribe` publishes what the display and the user need to know (the position, failures); a listener that throws is
-//    isolated by the emitter and can never drop a note.
+//  - `subscribe` publishes what the application and the display need to know (the bar lines, the step for display, failures);
+//    a listener that throws is isolated by the emitter and can never drop a note.
+// Its tempo and swing are validated by the application (BPM_DEF, SWING_DEF) before they get here; the player does not re-check them.
+// The event and lane types are the application's contract (app/ports.js).
 
-import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, clampBpm } from '../domain/timing.js';
-import { MAX_SWING } from '../domain/song.js';
+import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, BPM_DEF } from '../domain/timing.js';
+import { SWING_DEF } from '../domain/song.js';
 import { createEmitter } from '../shared/emitter.js';
 
 const MIN_NOTE_SECONDS = 0.02;
@@ -41,22 +43,8 @@ export function toPlayableNotes(events, { tickTimeSeconds, tickStartCycle, bpm, 
   }));
 }
 
-/**
- * One voice of the arrangement: what to play, what plays it, and what to do at the start of each bar.
- * @typedef {object} LaneSpec
- * @property {import('../domain/note-event.js').NoteSource} source
- * @property {import('../app/ports.js').SoundEngine} engine
- * @property {(bar: number) => void} [onBar]  called at the start of every bar (counted from the start of playback) before `source` is asked
- */
-
-/**
- * What the player publishes.
- *  - `{type: 'position', step, bar}`: near the time that step sounds (display only: it must not change the music)
- *  - `{type: 'error', laneId, stage, error}`: a lane failed in `stage` 'bar' (its onBar), 'source' (its source) or 'engine'
- *    (its sound engine). A failure is reported ONCE per lane and stage and stays quiet while it keeps happening; it is
- *    reported again after that stage has worked and then fails anew. A failing tick never stops the transport.
- * @typedef {{type: 'position', step: number, bar: number} | {type: 'error', laneId: string, stage: 'bar'|'source'|'engine', error: Error}} PlayerEvent
- */
+/** @typedef {import('../app/ports.js').LaneSpec} LaneSpec */
+/** @typedef {import('../app/ports.js').PlayerEvent} PlayerEvent */
 
 class Lane {
   /** @param {LaneSpec} spec */
@@ -72,9 +60,10 @@ class Lane {
 export class Player {
   /**
    * @param {typeof import('tone')} Tone
-   * @param {{gateFraction?: number}} [options]  `gateFraction`: fraction of each event's length that its gate is held (the rest is release)
+   * @param {{gateFraction?: number, bpm?: number, swing?: number}} [options]  `gateFraction`: fraction of each event's length that its
+   *   gate is held (the rest is release); `bpm` and `swing`: the starting tempo and swing (validated values; see `BPM_DEF`, `SWING_DEF`)
    */
-  constructor(Tone, { gateFraction = 0.95 } = {}) {
+  constructor(Tone, { gateFraction = 0.95, bpm = BPM_DEF.default, swing = SWING_DEF.default } = {}) {
     this._Tone = Tone;
     this._gateFraction = gateFraction;
     this._events = createEmitter();
@@ -86,14 +75,13 @@ export class Player {
     this._starting = false;
     this._stopRequested = false;
     this._disposed = false;
-    this._bpm = 120;
-    this._swing = 0;
+    this._bpm = bpm;
+    this._swing = swing;
   }
 
   get isPlaying() { return this._playing; }
   /** True while `start()` is waiting for the audio to be allowed. */
   get isStarting() { return this._starting; }
-  get bpm() { return this._bpm; }
 
   /** @param {(event: PlayerEvent) => void} listener @returns {() => void} unsubscribe */
   subscribe(listener) {
@@ -110,16 +98,15 @@ export class Player {
     this._lanes.set(id, new Lane(lane));
   }
 
-  /** Swing: every second sixteenth is delayed by this fraction of a step (0..MAX_SWING). Takes effect immediately. @throws {TypeError} for a non-number */
+  /** Swing: every second sixteenth is delayed by this fraction of a step (a validated value, see `SWING_DEF`). Takes effect immediately. */
   setSwing(swing) {
-    if (!Number.isFinite(swing)) throw new TypeError(`swing must be a finite number, got ${swing}`);
-    this._swing = Math.min(MAX_SWING, Math.max(0, swing));
+    this._swing = swing;
   }
 
-  /** Takes effect immediately, also while playing. Out-of-range tempos are clamped. @throws {TypeError} for non-numbers */
+  /** Takes effect immediately, also while playing. A validated tempo (see `BPM_DEF`). */
   setBpm(bpm) {
-    this._bpm = clampBpm(bpm);
-    this._Tone.getTransport().bpm.value = this._bpm;
+    this._bpm = bpm;
+    this._Tone.getTransport().bpm.value = bpm;
   }
 
   /**
@@ -159,7 +146,8 @@ export class Player {
     if (this._starting) this._stopRequested = true;
     if (!this._playing) return;
     const transport = this._Tone.getTransport();
-    transport.stop();
+    // The time is given explicitly: a song that ends stops the player from inside the transport's own tick, where Tone wants it spelled out.
+    transport.stop(this._Tone.now());
     transport.clear(this._eventId);
     this._eventId = null;
     this._playing = false;
@@ -197,6 +185,8 @@ export class Player {
       // a tick without notes says nothing about the engine, so it neither reports nor clears an engine failure
       if (notes.length > 0) this._attempt(id, lane, 'engine', () => { for (const note of notes) lane.engine.playNote(note); });
     }
-    this._Tone.getDraw().schedule(() => { if (this._playing) this._events.emit({ type: 'position', step, bar }); }, time);
+    // The bar line comes from the transport itself, after the lanes have played, so it does not depend on the display.
+    if (step === 0) this._events.emit({ type: 'bar', bar });
+    this._Tone.getDraw().schedule(() => { if (this._playing) this._events.emit({ type: 'step', step, bar }); }, time);
   }
 }

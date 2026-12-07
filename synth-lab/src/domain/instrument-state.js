@@ -18,12 +18,15 @@ import { DEFAULT_STRUDEL_CODE } from './strudel-examples.js';
 
 export { DEFAULT_STRUDEL_CODE };
 
-/** Where an instrument's notes come from. */
+/** Where an instrument's notes come from: the step sequencer or Strudel code. @typedef {'steps'|'strudel'} SourceKind */
+export const STEPS_SOURCE = 'steps';
+export const STRUDEL_SOURCE = 'strudel';
 export const SOURCE_KINDS = Object.freeze([
-  Object.freeze({ id: 'steps', label: 'Steps' }),
-  Object.freeze({ id: 'strudel', label: 'Strudel' }),
+  Object.freeze({ id: STEPS_SOURCE, label: 'Steps' }),
+  Object.freeze({ id: STRUDEL_SOURCE, label: 'Strudel' }),
 ]);
-const isSourceKind = (id) => SOURCE_KINDS.some((kind) => kind.id === id);
+/** @param {any} id @returns {boolean} is `id` one of SOURCE_KINDS? */
+export const isSourceKind = (id) => SOURCE_KINDS.some((kind) => kind.id === id);
 
 /** Random velocity variation at playback, 0..1 (a playback setting: changing it never regenerates the pattern). */
 export const HUMANIZE_DEF = rangeDef('humanize', 'Humanize', 0, 1, 0.01, 0);
@@ -37,7 +40,7 @@ export const MIN_INTENSITY_DEF = rangeDef('minIntensity', 'From intensity', 0, 1
  * Everything one instrument owns. The sequencer and the synth are two faces of this one object.
  * @typedef {object} InstrumentState
  * @property {import('./synth-params.js').SynthParams} params
- * @property {'steps'|'strudel'} source  where the notes come from (a SOURCE_KINDS id)
+ * @property {SourceKind} source  where the notes come from
  * @property {boolean} linked          follow the song's key, scale and progression (false: use `key` and `progression` below)
  * @property {import('./theory.js').Key} key  the instrument's own key (used while it is not linked)
  * @property {number[]} progression    the instrument's own chord progression (used while it is not linked)
@@ -51,6 +54,12 @@ export const MIN_INTENSITY_DEF = rangeDef('minIntensity', 'From intensity', 0, 1
  * @property {string} code             Strudel editor text
  * @property {import('./fx-params.js').FxParams} fx
  * @property {import('./mixer-state.js').MixerState} mixer
+ */
+
+/**
+ * The same state with a pattern that can be changed: what an `Instrument` is built from (the model takes the pattern over).
+ * `InstrumentState` (read-only pattern) is what the model hands out and what is persisted.
+ * @typedef {Omit<InstrumentState, 'pattern'> & {pattern: StepPattern}} InstrumentInit
  */
 
 /** @param {number} value @returns {number} 0..1 */
@@ -78,7 +87,7 @@ const defaultHarmony = () => ({ key: sanitizeKey(undefined), progression: saniti
  * The starting state of instrument `id`, linked to the song, with its pattern generated in the song's key and progression.
  * @param {InstrumentId} id
  * @param {Harmony} [song]
- * @returns {InstrumentState}
+ * @returns {InstrumentInit}
  * @throws {RangeError} for an unknown id
  */
 export function defaultInstrument(id, song = defaultHarmony()) {
@@ -88,7 +97,7 @@ export function defaultInstrument(id, song = defaultHarmony()) {
   const key = sanitizeKey(song.key);
   return {
     params: sanitizeSynthParams({ ...defaultSynthParams(), ...def.params }),
-    source: 'steps',
+    source: STEPS_SOURCE,
     linked: true,
     key,
     progression,
@@ -111,7 +120,7 @@ export function defaultInstrument(id, song = defaultHarmony()) {
  * @param {InstrumentId} id
  * @param {any} saved
  * @param {Harmony} song  the song's key and progression
- * @returns {InstrumentState}
+ * @returns {InstrumentInit}
  */
 export function hydrateInstrument(id, saved, song) {
   const base = defaultInstrument(id, song);
@@ -119,11 +128,11 @@ export function hydrateInstrument(id, saved, song) {
   const linked = saved.linked !== false;
   const own = { key: sanitizeKey(saved.key ?? base.key), progression: sanitizeProgression(saved.progression ?? base.progression) };
   const bars = resolveContext({ linked, ...own }, song).progression.length;
-  const pattern = Array.isArray(saved.pattern) ? StepPattern.fromJSON(saved.pattern) : /** @type {StepPattern} */ (base.pattern);
+  const pattern = Array.isArray(saved.pattern) ? StepPattern.fromJSON(saved.pattern) : base.pattern;
   if (pattern.bars !== bars) pattern.resize(bars);
   return {
     params: sanitizeSynthParams(saved.params ?? base.params),
-    source: isSourceKind(saved.source) ? saved.source : 'steps',
+    source: isSourceKind(saved.source) ? saved.source : STEPS_SOURCE,
     linked,
     ...own,
     pattern,

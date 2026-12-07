@@ -1,19 +1,21 @@
 // Polls the audio meters once per animation frame and hands each level to whoever watches it. Meters are display only,
 // so this lives in the UI and never touches the audio clock.
 
+/** An instrument or the master. @typedef {import('../app/app-controller.js').MeterId} MeterId */
+
 /**
  * Something that hands out meter levels. `watch` returns the function that stops watching.
  * @typedef {object} Meters
- * @property {(id: string, listener: (level: number) => void) => (() => void)} watch
+ * @property {(id: MeterId, listener: (level: number) => void) => (() => void)} watch
  * @property {() => void} dispose
  */
 
 /**
- * @param {() => Record<string, number>} readLevels  e.g. `controller.levels`
+ * @param {() => Record<MeterId, number>} readLevels  e.g. `() => controller.levels()` (a method: it needs its controller)
  * @returns {Meters}
  */
 export function createMeterLoop(readLevels) {
-  /** @type {Map<string, Set<(level: number) => void>>} */
+  /** @type {Map<MeterId, Set<(level: number) => void>>} */
   const watchers = new Map();
   let frame = requestAnimationFrame(tick);
 

@@ -9,17 +9,17 @@ import { BASIC_SYNTH_PARAMS, ADVANCED_SYNTH_PARAMS } from '../domain/synth-param
 import { optionLabel } from '../domain/param-def.js';
 
 /**
- * @param {{id: string, controller: import('../app/app-controller.js').AppController}} deps
+ * @param {{id: import('../domain/instrument-definitions.js').InstrumentId, controller: import('../app/app-controller.js').AppController}} deps
  * @returns {{element: HTMLElement, refresh: () => void}}
  */
 export function createSynthFace({ id, controller }) {
   const track = controller.track(id);
-  const initial = track.instrument.get('params');
+  const initial = track.get('params');
   /** key -> {element, set} */
   const controls = new Map();
 
   function build(def) {
-    const set = (value) => track.instrument.setParams({ [def.key]: value });
+    const set = (value) => track.setParams({ [def.key]: value });
     let control;
     if (def.kind === 'range') {
       control = createKnob({ def, value: initial[def.key], onChange: set });
@@ -47,7 +47,7 @@ export function createSynthFace({ id, controller }) {
   const fx = createFxSection({ id, controller });
 
   function savePatch() {
-    downloadJson(`${track.name.toLowerCase()}-patch.json`, track.patch());
+    downloadJson(`${track.name.toLowerCase()}-patch.json`, track.exportPatch());
   }
 
   async function loadPatch() {
@@ -62,7 +62,7 @@ export function createSynthFace({ id, controller }) {
   const element = h('div', { class: 'face synth-face' }, basic, advanced, fx.element);
 
   function refresh() {
-    const params = track.instrument.get('params');
+    const params = track.get('params');
     for (const [key, control] of controls) control.set(params[key]);
     advanced.classList.toggle('hidden', !controller.ui.advanced(id));
     fx.refresh();

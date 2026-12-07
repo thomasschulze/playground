@@ -15,10 +15,10 @@ import {
 } from '../src/domain/pattern-generation.js';
 import { isEmpty, activeCount, usedNotes } from './helpers/patterns.js';
 import {
-  sanitizeProgression, addBar, removeBar, stepDegree, DEFAULT_PROGRESSION, MAX_PROGRESSION_BARS,
+  sanitizeProgression, withBarAdded, withBarRemoved, withDegreeStepped, DEFAULT_PROGRESSION, MAX_PROGRESSION_BARS,
 } from '../src/domain/progression.js';
 import {
-  standardForm, sanitizeForm, totalBars, positionAt, addSection, removeSection, moveSection, withSectionBars, withActive,
+  standardForm, sanitizeForm, totalBars, positionAt, withSectionAdded, withSectionRemoved, withSectionMoved, withSectionBars, withActive,
   withLoopFrom, withLoop, MAX_SECTIONS, MAX_SECTION_BARS,
 } from '../src/domain/form.js';
 import { passesIntensity, sanitizeIntensity, sanitizeSwing, MAX_SWING } from '../src/domain/song.js';
@@ -43,12 +43,12 @@ test('bass patterns: all eight exist with Music Lab\'s rhythms and fit in one ba
   assert.deepEqual(BASS_PATTERN_IDS, ['whole', 'half', 'eighths', 'octaves', 'pulse16', 'offbeat', 'gallop', 'syncopated']);
   assert.deepEqual(BASS_PATTERN_IDS, BASS_FAMILIES.map((f) => f.id));
   for (const id of BASS_PATTERN_IDS) {
-    for (const { step, lengthSteps } of bassBar(id, createRng(1))) assert.ok(step >= 0 && lengthSteps >= 1 && step + lengthSteps <= STEPS_PER_CYCLE, `${id}: ${step}+${lengthSteps}`);
+    for (const { step, lengthSteps } of bassBar(createRng(1), id)) assert.ok(step >= 0 && lengthSteps >= 1 && step + lengthSteps <= STEPS_PER_CYCLE, `${id}: ${step}+${lengthSteps}`);
   }
-  assert.equal(bassBar('pulse16', createRng(1)).length, 16);
-  assert.deepEqual(bassBar('offbeat', createRng(1)).map((n) => n.step), [2, 6, 10, 14]);
-  assert.deepEqual(bassBar('octaves', createRng(1)).map((n) => n.octaveOffset), [0, 1, 0, 1, 0, 1, 0, 1]);
-  assert.throws(() => bassBar('waltz', createRng(1)), RangeError);
+  assert.equal(bassBar(createRng(1), 'pulse16').length, 16);
+  assert.deepEqual(bassBar(createRng(1), 'offbeat').map((n) => n.step), [2, 6, 10, 14]);
+  assert.deepEqual(bassBar(createRng(1), 'octaves').map((n) => n.octaveOffset), [0, 1, 0, 1, 0, 1, 0, 1]);
+  assert.throws(() => bassBar(createRng(1), 'waltz'), RangeError);
   for (const family of [...BASS_FAMILIES, ...ARP_FAMILIES]) assert.equal(PATTERN_LABELS[family.id], family.label);
   assert.equal(Object.keys(PATTERN_LABELS).length, BASS_FAMILIES.length + ARP_FAMILIES.length);
   assert.deepEqual(GENERATOR_MODES.map((m) => m.id), MODES.map((m) => m.id), 'the modes are one registry');
@@ -61,13 +61,13 @@ test('arpeggio patterns: six of them, 16 or 8 notes or a few random ones, tones 
   assert.deepEqual(ARP_PATTERN_IDS, ['up16', 'updown16', 'up8', 'broken8', 'random8', 'sparse']);
   const counts = { up16: 16, updown16: 16, up8: 8, broken8: 8, random8: 8, sparse: 5 };
   for (const id of ARP_PATTERN_IDS) {
-    const bar = arpeggioBar(id, createRng(3));
+    const bar = arpeggioBar(createRng(3), id);
     assert.equal(bar.length, counts[id], id);
     assert.ok(bar.every((n) => n.toneIndex >= 0 && n.toneIndex <= 5 && n.step >= 0 && n.step + n.lengthSteps <= STEPS_PER_CYCLE), id);
   }
-  assert.deepEqual(arpeggioBar('broken8', createRng(1)).map((n) => n.toneIndex), [0, 2, 1, 3, 2, 4, 3, 5]);
-  assert.notDeepEqual(arpeggioBar('random8', createRng(1)), arpeggioBar('random8', createRng(2)));
-  assert.throws(() => arpeggioBar('waltz', createRng(1)), RangeError);
+  assert.deepEqual(arpeggioBar(createRng(1), 'broken8').map((n) => n.toneIndex), [0, 2, 1, 3, 2, 4, 3, 5]);
+  assert.notDeepEqual(arpeggioBar(createRng(1), 'random8'), arpeggioBar(createRng(2), 'random8'));
+  assert.throws(() => arpeggioBar(createRng(1), 'waltz'), RangeError);
   // tone 3..5 are the triad one octave (one scale length) up
   assert.deepEqual([0, 1, 2, 3, 4, 5].map((i) => arpeggioDegree(0, i, 7)), [0, 2, 4, 7, 9, 11]);
   assert.deepEqual(chordDegrees(5), [5, 7, 9]);
@@ -305,15 +305,15 @@ test('progression: sanitising, bar counting, add/remove limits, degree stepping 
   assert.deepEqual(sanitizeProgression([0, 9, -3, 'x', 2.6]), [0, 6, 0, 0, 3]);
   assert.equal(sanitizeProgression(new Array(20).fill(1)).length, MAX_PROGRESSION_BARS);
   let p = [0];
-  for (let i = 0; i < 10; i++) p = addBar(p);
+  for (let i = 0; i < 10; i++) p = withBarAdded(p);
   assert.equal(p.length, 8);
-  assert.deepEqual(addBar([0, 5]), [0, 5, 5], 'a new bar copies the last chord');
-  for (let i = 0; i < 10; i++) p = removeBar(p);
+  assert.deepEqual(withBarAdded([0, 5]), [0, 5, 5], 'a new bar copies the last chord');
+  for (let i = 0; i < 10; i++) p = withBarRemoved(p);
   assert.equal(p.length, 1);
-  assert.deepEqual(stepDegree([0, 5, 2], 1, 1), [0, 6, 2]);
-  assert.deepEqual(stepDegree([0, 6], 1, 1), [0, 0], 'wraps up');
-  assert.deepEqual(stepDegree([0, 6], 0, -1), [6, 6], 'wraps down');
-  assert.throws(() => stepDegree([0], 3, 1), RangeError);
+  assert.deepEqual(withDegreeStepped([0, 5, 2], 1, 1), [0, 6, 2]);
+  assert.deepEqual(withDegreeStepped([0, 6], 1, 1), [0, 0], 'wraps up');
+  assert.deepEqual(withDegreeStepped([0, 6], 0, -1), [6, 6], 'wraps down');
+  assert.throws(() => withDegreeStepped([0], 3, 1), RangeError);
 });
 
 // ---------- form
@@ -328,17 +328,17 @@ test('form: the standard form maps Music Lab\'s 4/8/8/4/8 onto the three instrum
 
 test('form.positionAt: section, bar within the section, and the loop back to the loop section', () => {
   const form = standardForm();
-  assert.deepEqual(positionAt(form, 0), { section: 0, sections: 5, barInSection: 0, sectionBars: 4, active: ['bass'] });
+  assert.deepEqual(positionAt(form, 0), { sectionIndex: 0, sectionCount: 5, barInSection: 0, sectionBars: 4, active: ['bass'] });
   assert.equal(positionAt(form, 3).barInSection, 3);
-  assert.deepEqual(positionAt(form, 4), { section: 1, sections: 5, barInSection: 0, sectionBars: 8, active: ['bass', 'arp'] });
-  assert.equal(positionAt(form, 31).section, 4);
-  assert.deepEqual([positionAt(form, 32).section, positionAt(form, 32).barInSection], [1, 0], 'after the last section the song returns to the loop section');
-  assert.deepEqual([positionAt(form, 32 + 28).section, positionAt(form, 32 + 28).barInSection], [1, 0], 'and again after one more pass (28 bars from the loop point)');
-  assert.deepEqual(positionAt(form, 32 + 27).section, 4);
+  assert.deepEqual(positionAt(form, 4), { sectionIndex: 1, sectionCount: 5, barInSection: 0, sectionBars: 8, active: ['bass', 'arp'] });
+  assert.equal(positionAt(form, 31).sectionIndex, 4);
+  assert.deepEqual([positionAt(form, 32).sectionIndex, positionAt(form, 32).barInSection], [1, 0], 'after the last section the song returns to the loop section');
+  assert.deepEqual([positionAt(form, 32 + 28).sectionIndex, positionAt(form, 32 + 28).barInSection], [1, 0], 'and again after one more pass (28 bars from the loop point)');
+  assert.deepEqual(positionAt(form, 32 + 27).sectionIndex, 4);
   const intro = withLoopFrom(form, 0);
-  assert.equal(positionAt(intro, 32).section, 0);
+  assert.equal(positionAt(intro, 32).sectionIndex, 0);
   const ends = withLoop(form, false);
-  assert.equal(positionAt(ends, 31).section, 4);
+  assert.equal(positionAt(ends, 31).sectionIndex, 4);
   assert.equal(positionAt(ends, 32), null, 'a song without loop ends');
   assert.deepEqual(positionAt(form, 14).active, INSTRUMENT_IDS, 'section 3 has all three instruments');
 });
@@ -346,20 +346,20 @@ test('form.positionAt: section, bar within the section, and the loop back to the
 test('form editing: add, remove, move, bars, per-section instruments, loop point; limits hold; the input is never changed', () => {
   const form = standardForm();
   const snapshot = JSON.stringify(form);
-  assert.equal(addSection(form).sections.length, 6);
-  assert.deepEqual(addSection(form).sections[5], { bars: 4, active: ['bass'] });
+  assert.equal(withSectionAdded(form).sections.length, 6);
+  assert.deepEqual(withSectionAdded(form).sections[5], { bars: 4, active: ['bass'] });
   let big = form;
-  for (let i = 0; i < 40; i++) big = addSection(big);
+  for (let i = 0; i < 40; i++) big = withSectionAdded(big);
   assert.equal(big.sections.length, MAX_SECTIONS);
-  assert.equal(removeSection(form, 0).sections.length, 4);
-  assert.equal(removeSection(form, 0).loopFrom, 1);
+  assert.equal(withSectionRemoved(form, 0).sections.length, 4);
+  assert.equal(withSectionRemoved(form, 0).loopFrom, 1);
   let one = form;
-  for (let i = 0; i < 9; i++) one = removeSection(one, 0);
+  for (let i = 0; i < 9; i++) one = withSectionRemoved(one, 0);
   assert.equal(one.sections.length, 1, 'the last section stays');
   assert.equal(one.loopFrom, 0, 'the loop point stays valid');
-  assert.deepEqual(moveSection(form, 0, 1).sections.map((s) => s.bars), [8, 4, 8, 4, 8]);
-  assert.deepEqual(moveSection(form, 0, -1), form, 'moving past the top does nothing');
-  assert.deepEqual(moveSection(form, 4, 1), form);
+  assert.deepEqual(withSectionMoved(form, 0, 1).sections.map((s) => s.bars), [8, 4, 8, 4, 8]);
+  assert.deepEqual(withSectionMoved(form, 0, -1), form, 'moving past the top does nothing');
+  assert.deepEqual(withSectionMoved(form, 4, 1), form);
   assert.equal(withSectionBars(form, 0, 99).sections[0].bars, MAX_SECTION_BARS);
   assert.equal(withSectionBars(form, 0, 0).sections[0].bars, 1);
   assert.deepEqual(withActive(form, 0, 'lead', true).sections[0].active, ['bass', 'lead']);
@@ -367,7 +367,7 @@ test('form editing: add, remove, move, bars, per-section instruments, loop point
   assert.deepEqual(withActive(form, 0, 'lead', true).sections[0].active, ['bass', 'lead'], 'instrument order stays canonical');
   assert.throws(() => withActive(form, 0, 'kazoo', true), RangeError);
   assert.throws(() => withActive(form, 9, 'bass', true), RangeError);
-  assert.throws(() => removeSection(form, -1), RangeError);
+  assert.throws(() => withSectionRemoved(form, -1), RangeError);
   assert.throws(() => withLoopFrom(form, 5), RangeError);
   assert.equal(withLoopFrom(form, 3).loopFrom, 3);
   assert.equal(JSON.stringify(form), snapshot);
@@ -416,15 +416,17 @@ test('SessionState.isSounding combines the form and the intensity; copies are re
   assert.throws(() => song.setIntensity(NaN), TypeError);
   assert.throws(() => song.setSwing('x'), TypeError);
   assert.throws(() => song.setBpm(undefined), TypeError);
-  assert.throws(() => song.setMasterDb(NaN), TypeError);
+  assert.throws(() => song.setMasterVolumeDb(NaN), TypeError);
   assert.throws(() => song.setKey({ root: 'H' }), RangeError);
   assert.throws(() => song.setProgression([]), RangeError);
   assert.equal(song.intensity, 0.4, 'a rejected value leaves the state as it was');
   song.setBpm(9999);
-  song.setMasterDb(99);
+  song.setMasterVolumeDb(99);
   song.setSwing(9);
-  assert.deepEqual([song.bpm, song.masterDb, song.swing], [200, 6, MAX_SWING], 'out of range is clamped');
-  assert.equal(new SessionState({ bpm: 'x', masterDb: NaN }).bpm, 124, 'the constructor repairs saved data');
+  assert.deepEqual([song.bpm, song.masterVolumeDb, song.swing], [200, 6, MAX_SWING], 'out of range is clamped');
+  assert.equal(SessionState.fromSaved({ bpm: 'x', masterVolumeDb: NaN }).bpm, 124, 'fromSaved repairs saved data');
+  assert.deepEqual(SessionState.fromSaved(song.toJSON()).toJSON(), song.toJSON(), 'toJSON and fromSaved round-trip');
+  assert.equal(SessionState.fromSaved(null).masterVolumeDb, -5, 'unusable saved data gives the defaults');
 });
 
 test('link / unlink: resolveContext gives the song\'s key and progression while linked, the instrument\'s own otherwise', () => {

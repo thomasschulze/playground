@@ -52,6 +52,17 @@ const fitRange = (def, value) => {
   return def.integer ? Math.round(clamped) : clamped;
 };
 
+/**
+ * Strict counterpart of `sanitizeValue` for ONE range value from code: a number outside the range is clamped (and rounded for an
+ * integer def), anything that is not a finite number is a TypeError.
+ * @param {RangeDef} def @param {any} value @returns {number}
+ * @throws {TypeError} for a value that is not a finite number
+ */
+export function requireInRange(def, value) {
+  if (!Number.isFinite(value)) throw new TypeError(`${def.key} must be a finite number, got ${JSON.stringify(value)}`);
+  return fitRange(def, value);
+}
+
 /** Forces `value` into the definition's range or option list; anything unusable becomes the default. */
 export function sanitizeValue(def, value) {
   if (def.kind === 'toggle') return typeof value === 'boolean' ? value : def.default;
@@ -90,8 +101,7 @@ export function patchSet(defs, current, patch) {
       if (!def.options.includes(value)) throw new RangeError(`${key} must be one of ${def.options.join(', ')}, got ${JSON.stringify(value)}`);
       next[key] = value;
     } else {
-      if (!Number.isFinite(value)) throw new TypeError(`${key} must be a finite number, got ${JSON.stringify(value)}`);
-      next[key] = fitRange(def, value);
+      next[key] = requireInRange(def, value);
     }
   }
   return next;

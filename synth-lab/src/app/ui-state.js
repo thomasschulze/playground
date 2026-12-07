@@ -7,17 +7,22 @@ import { INSTRUMENT_IDS, isInstrumentId } from '../domain/instrument-definitions
 import { requireBoolean } from '../domain/math.js';
 import { VIEWS, isView } from './views.js';
 
+/** @typedef {import('../domain/instrument-definitions.js').InstrumentId} InstrumentId */
+
+/** Which face of an instrument is up: its step sequencer or its synth. @typedef {'sequencer'|'synth'} FaceId */
+export const SEQUENCER_FACE = 'sequencer';
+export const SYNTH_FACE = 'synth';
 /** The two faces of an instrument. */
 export const FACES = Object.freeze([
-  Object.freeze({ id: 'sequencer', label: 'Sequencer' }),
-  Object.freeze({ id: 'synth', label: 'Synth' }),
+  Object.freeze({ id: SEQUENCER_FACE, label: 'Sequencer' }),
+  Object.freeze({ id: SYNTH_FACE, label: 'Synth' }),
 ]);
 const isFace = (id) => FACES.some((face) => face.id === id);
 
 /**
  * @typedef {object} UiSnapshot
  * @property {import('./views.js').ViewId} view
- * @property {Record<import('../domain/instrument-definitions.js').InstrumentId, {face: 'sequencer'|'synth', advanced: boolean}>} instruments
+ * @property {Record<import('../domain/instrument-definitions.js').InstrumentId, {face: FaceId, advanced: boolean}>} instruments
  */
 
 /** Builds a complete, valid snapshot from whatever was saved. I/O boundary: bad parts fall back to defaults. @param {any} data @returns {UiSnapshot} */
@@ -26,14 +31,14 @@ export function sanitizeUi(data) {
     view: isView(data?.view) ? data.view : VIEWS[0].id,
     instruments: /** @type {UiSnapshot['instruments']} */ (Object.fromEntries(INSTRUMENT_IDS.map((id) => {
       const saved = data?.instruments?.[id];
-      return [id, { face: isFace(saved?.face) ? saved.face : 'sequencer', advanced: saved?.advanced === true }];
+      return [id, { face: isFace(saved?.face) ? saved.face : SEQUENCER_FACE, advanced: saved?.advanced === true }];
     }))),
   };
 }
 
 /**
  * Events: `{type: 'view', view}`, `{type: 'face', id, face}`, `{type: 'advanced', id, advanced}`.
- * @typedef {{type: 'view', view: import('./views.js').ViewId} | {type: 'face', id: string, face: string} | {type: 'advanced', id: string, advanced: boolean}} UiEvent
+ * @typedef {{type: 'view', view: import('./views.js').ViewId} | {type: 'face', id: InstrumentId, face: FaceId} | {type: 'advanced', id: InstrumentId, advanced: boolean}} UiEvent
  */
 
 export class UiState {
@@ -50,10 +55,10 @@ export class UiState {
 
   get view() { return this._view; }
 
-  /** @param {string} id @returns {'sequencer'|'synth'} */
+  /** @param {InstrumentId} id @returns {FaceId} */
   face(id) { return this._entry(id).face; }
 
-  /** @param {string} id @returns {boolean} */
+  /** @param {InstrumentId} id @returns {boolean} */
   advanced(id) { return this._entry(id).advanced; }
 
   /** @param {import('./views.js').ViewId} view @throws {RangeError} for anything that is not in VIEWS */
@@ -63,14 +68,14 @@ export class UiState {
     this._events.emit({ type: 'view', view });
   }
 
-  /** @param {string} id @param {'sequencer'|'synth'} face @throws {RangeError} for an unknown instrument or face */
+  /** @param {InstrumentId} id @param {FaceId} face @throws {RangeError} for an unknown instrument or face */
   setFace(id, face) {
     if (!isFace(face)) throw new RangeError(`Unknown face: ${JSON.stringify(face)}`);
     this._entry(id).face = face;
     this._events.emit({ type: 'face', id, face });
   }
 
-  /** @param {string} id @param {boolean} advanced @throws {RangeError} for an unknown instrument @throws {TypeError} for a non-boolean */
+  /** @param {InstrumentId} id @param {boolean} advanced @throws {RangeError} for an unknown instrument @throws {TypeError} for a non-boolean */
   setAdvanced(id, advanced) {
     const entry = this._entry(id);
     entry.advanced = requireBoolean(advanced, 'advanced');

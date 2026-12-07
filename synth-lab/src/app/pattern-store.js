@@ -5,15 +5,14 @@
 import { createEmitter } from '../shared/emitter.js';
 import { StepPattern } from '../domain/step-pattern.js';
 import { STEPS_PER_CYCLE } from '../domain/timing.js';
-
-const flagsFor = (flags, bars) => Array.from({ length: bars }, (_, i) => Array.isArray(flags) && flags[i] === true);
+import { sanitizeEdited } from '../domain/instrument-state.js';
 
 export class PatternStore {
   /** @param {StepPattern} [pattern] the store takes it over: change it only through the store @param {boolean[]} [edited] */
   constructor(pattern = new StepPattern(), edited = []) {
     this._pattern = pattern;
     this._view = pattern.readOnly();
-    this._edited = flagsFor(edited, pattern.bars);
+    this._edited = sanitizeEdited(edited, pattern.bars);
     this._changes = createEmitter();
   }
 
@@ -29,9 +28,6 @@ export class PatternStore {
   /** An independent, changeable copy of the pattern. @returns {StepPattern} */
   copy() { return this._pattern.clone(); }
 
-  /** The pattern and its edited flags as JSON. */
-  toJSON() { return { pattern: this._pattern.toJSON(), edited: this.edited }; }
-
   /** @param {() => void} listener called once after every change @returns {() => void} unsubscribe */
   subscribe(listener) { return this._changes.subscribe(listener); }
 
@@ -39,13 +35,13 @@ export class PatternStore {
   replace(pattern, edited = []) {
     this._pattern = pattern;
     this._view = pattern.readOnly();
-    this._edited = flagsFor(edited, pattern.bars);
+    this._edited = sanitizeEdited(edited, pattern.bars);
     this._changes.emit();
   }
 
   /**
    * Changes one step by hand: its bar counts as edited, so generation leaves it alone until Generate is pressed again.
-   * @param {number} index @param {{on?: boolean, note?: string, accent?: boolean, slide?: boolean, lengthSteps?: number}} patch
+   * @param {number} index @param {import('../domain/step-pattern.js').StepPatch} patch
    * @throws {RangeError|TypeError} as `StepPattern.set` does (nothing changes then)
    */
   editStep(index, patch) {
@@ -65,7 +61,7 @@ export class PatternStore {
   resize(bars) {
     if (bars === this.bars) return;
     this._pattern.resize(bars);
-    this._edited = flagsFor(this._edited, bars);
+    this._edited = sanitizeEdited(this._edited, bars);
     this._changes.emit();
   }
 }

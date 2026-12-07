@@ -3,11 +3,12 @@
 
 import { h } from './dom.js';
 import { chordLabel } from '../domain/theory.js';
-import { MIN_PROGRESSION_BARS, MAX_PROGRESSION_BARS, addBar, removeBar, stepDegree } from '../domain/progression.js';
+import { MIN_PROGRESSION_BARS, MAX_PROGRESSION_BARS, withBarAdded, withBarRemoved, withDegreeStepped } from '../domain/progression.js';
 
 /**
  * @param {{label: string, onChange: (progression: number[]) => void}} deps  `onChange` fires for user input only
  * @returns {{element: HTMLElement, set: (progression: number[], scaleType: string, options?: {readOnly?: boolean}) => void, setPlaying: (bar: number|null) => void}}
+ *   `set` shows a progression; `setPlaying` marks the chip of the bar that sounds
  */
 export function createProgressionEditor({ label, onChange }) {
   let progression = [];
@@ -15,14 +16,14 @@ export function createProgressionEditor({ label, onChange }) {
   let readOnly = false;
 
   const remove = h('button', { type: 'button', class: 'icon-button', text: '−', 'aria-label': 'Remove the last bar', title: 'Remove the last bar',
-    onClick: () => onChange(removeBar(progression)) });
+    onClick: () => onChange(withBarRemoved(progression)) });
   const add = h('button', { type: 'button', class: 'icon-button', text: '+', 'aria-label': 'Add a bar', title: 'Add a bar',
-    onClick: () => onChange(addBar(progression)) });
+    onClick: () => onChange(withBarAdded(progression)) });
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': label });
   const summary = h('span', { class: 'chip-summary' });
   const element = h('div', { class: 'progression' }, chips, h('div', { class: 'chip-tools' }, remove, add), summary);
 
-  const step = (bar, delta) => onChange(stepDegree(progression, bar, delta));
+  const step = (bar, delta) => onChange(withDegreeStepped(progression, bar, delta));
 
   function draw() {
     chips.replaceChildren(...progression.map((degree, bar) => {

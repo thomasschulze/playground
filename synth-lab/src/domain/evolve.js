@@ -5,7 +5,7 @@ import { createRng, chance, pick, pickWeighted, randomInt } from './rng.js';
 import { clamp } from './math.js';
 import { STEPS_PER_CYCLE } from './timing.js';
 import { noteToMidi, scalePool } from './theory.js';
-import { rangeDef, selectDef, toggleDef, sanitizeSet, patchSet, defaultsOf } from './param-def.js';
+import { rangeDef, selectDef, toggleDef, sanitizeSet, patchSet, defaultsOf, findDef } from './param-def.js';
 
 export const EVOLVE_EVERY_BARS_CHOICES = Object.freeze([1, 2, 4, 8]);
 
@@ -37,11 +37,11 @@ export const patchEvolve = (current, patch) => /** @type {EvolveSettings} */ (pa
  * @param {import('./theory.js').Key} settings.key
  * @param {number} settings.octave  the instrument's octave offset: new notes come from the key around that register
  * @param {number} [settings.seed=1]  the result depends on `seed` only
- * @param {number} [settings.probability=0.2]  0..1 (0 returns an identical copy)
+ * @param {number} [settings.probability]  0..1 (0 returns an identical copy); default: the default of `EVOLVE_PARAMS`
  * @param {boolean[]} [settings.frozen]  bars (by index) that must not change
  * @returns {import('./step-pattern.js').StepPattern}
  */
-export function evolvePattern(pattern, { key, octave, seed = 1, probability = 0.2, frozen = [] }) {
+export function evolvePattern(pattern, { key, octave, seed = 1, probability = findDef(EVOLVE_PARAMS, 'probability').default, frozen = [] }) {
   const pool = scalePool(key, octave);
   const poolMidi = pool.map(noteToMidi);
   const nearestIndex = (note) => {

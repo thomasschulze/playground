@@ -5,7 +5,7 @@ import { AcidVoice } from '../src/audio/acid-voice.js';
 import { ChannelStrip, REVERB_DEBOUNCE_MS } from '../src/audio/channel-strip.js';
 import { InstrumentChannel } from '../src/audio/channel.js';
 import { MasterBus } from '../src/audio/master-bus.js';
-import { faderToDb } from '../src/domain/mixer-state.js';
+import { floorToSilence } from '../src/domain/mixer-state.js';
 import { Player, toPlayableNotes, STEP_NOTATION } from '../src/audio/player.js';
 import { toVoiceOptions, oscillatorOptions, envelopeOctaves, noteVelocity, filterQ, MAX_ENV_OCTAVES } from '../src/audio/voice-mapping.js';
 import { defaultSynthParams } from '../src/domain/synth-params.js';
@@ -134,10 +134,10 @@ function setupStrip(fx = defaultFxParams(), bpm = 120) {
   const tone = createFakeTone();
   const timers = [];
   const master = { input: { kind: 'masterInput' } };
-  const strip = new ChannelStrip(tone, master, fx, bpm, {
+  const strip = new ChannelStrip(tone, { master, fx, bpm, timers: {
     schedule: (fn, ms) => { timers.push({ fn, ms, cancelled: false }); return timers.length - 1; },
     cancelTimer: (id) => { if (id !== null && timers[id]) timers[id].cancelled = true; },
-  });
+  } });
   const run = () => timers.filter((t) => !t.cancelled).forEach((t) => { t.cancelled = true; t.fn(); });
   return { tone, strip, timers, run, master, reverb: () => nodesOf(tone, 'Reverb')[0], delay: () => nodesOf(tone, 'FeedbackDelay')[0] };
 }
@@ -170,8 +170,8 @@ test('ChannelStrip.applyMixer: fader in dB (bottom = silence), pan, and the mute
   strip.applyMixer({ volumeDb: -60, pan: 0.25, audible: false });
   assert.equal(volume.volume.value, -Infinity);
   assert.equal(gate.gain.value, 0);
-  assert.equal(faderToDb(-60), -Infinity);
-  assert.equal(faderToDb(-59.9), -59.9);
+  assert.equal(floorToSilence(-60), -Infinity);
+  assert.equal(floorToSilence(-59.9), -59.9);
 });
 
 test('ChannelStrip.applyFx: delay time follows the tempo at once, sends and feedback are set', () => {
@@ -224,7 +224,7 @@ test('ChannelStrip.dispose cancels a pending reverb regeneration and frees every
 
 test('ChannelStrip with the default timers regenerates once after the debounce', async () => {
   const tone = createFakeTone();
-  const strip = new ChannelStrip(tone, { input: {} }, defaultFxParams(), 120); // no timers given: the real ones
+  const strip = new ChannelStrip(tone, { master: { input: {} }, fx: defaultFxParams(), bpm: 120 }); // no timers given: the real ones
   strip.applyFx(defaultFxParams(), 100);
   strip.applyFx(defaultFxParams(), 90);
   await new Promise((resolve) => setTimeout(resolve, REVERB_DEBOUNCE_MS + 80));
@@ -234,7 +234,7 @@ test('ChannelStrip with the default timers regenerates once after the debounce',
 test('InstrumentChannel wires voice -> strip and forwards everything', () => {
   const tone = createFakeTone();
   const master = { input: {} };
-  const channel = new InstrumentChannel(tone, master, { params: defaultSynthParams(), fx: defaultFxParams(), mixer: { volumeDb: -3, pan: 0.2, audible: false }, bpm: 120 });
+  const channel = new InstrumentChannel(tone, { master, params: defaultSynthParams(), fx: defaultFxParams(), mixer: { volumeDb: -3, pan: 0.2, audible: false }, bpm: 120 });
   assert.equal(nodesOf(tone, 'Volume')[0].volume.value, -3);
   assert.equal(nodesOf(tone, 'Gain')[4].gain.value, 0, 'starts muted when not audible');
   assert.equal(nodesOf(tone, 'Distortion')[0].connections[0], nodesOf(tone, 'Gain')[0], 'the voice feeds the strip');
@@ -251,7 +251,7 @@ test('InstrumentChannel wires voice -> strip and forwards everything', () => {
 
 test('MasterBus: volume -> limiter -> soft clip -> destination, with a meter', () => {
   const tone = createFakeTone();
-  const master = new MasterBus(tone, -6);
+  const master = new MasterBus(tone, { volumeDb: -6 });
   const [volume] = nodesOf(tone, 'Volume');
   assert.equal(volume.volume.value, -6);
   assert.deepEqual(master.input.connections, [volume]);
@@ -304,15 +304,13 @@ function setupPlayer() {
 }
 const idleSource = { eventsBetween: () => [] };
 
-test('Player.setSwing: a number is clamped and kept, anything else is a TypeError', () => {
-  const { player } = setupPlayer();
+test('Player: swing and tempo start as given and are applied as they are (the application validates them)', () => {
+  const tone = createFakeTone();
+  const player = new Player(tone, { bpm: 90, swing: 0.2 });
+  assert.equal(player._swing, 0.2);
   player.setSwing(0.3);
   assert.equal(player._swing, 0.3);
-  player.setSwing(5);
-  assert.equal(player._swing, MAX_SWING);
-  assert.throws(() => player.setSwing('lots'), TypeError);
-  assert.throws(() => player.setSwing(NaN), TypeError);
-  assert.equal(player._swing, MAX_SWING);
+  assert.equal(MAX_SWING >= 0.3, true);
 });
 
 test('Player: start requires audio start, schedules one tick per 16th, stop clears and releases every lane', async () => {
@@ -345,9 +343,22 @@ test('Player ticks query every lane slice by slice, play notes on its own engine
   assert.deepEqual(slices, [[0, 1 / 16], [0, 1 / 16], [1 / 16, 2 / 16], [1 / 16, 2 / 16]]);
   assert.deepEqual(played.map(([name, n]) => [name, n.note, n.startTimeSeconds, n.accent]), [['bass', 'C2', 1, 1], ['lead', 'C4', 1, 1]]);
   assert.ok(Math.abs(played[0][1].durationSeconds - 0.125 * 0.95) < 1e-9);
-  assert.deepEqual(events, [{ type: 'position', step: 0, bar: 0 }, { type: 'position', step: 1, bar: 0 }]);
+  assert.deepEqual(events, [{ type: 'bar', bar: 0 }, { type: 'step', step: 0, bar: 0 }, { type: 'step', step: 1, bar: 0 }]);
   for (let i = 0; i < 16; i++) tick(2 + i);
-  assert.deepEqual(events.at(-1), { type: 'position', step: 1, bar: 1 });
+  assert.deepEqual(events.at(-1), { type: 'step', step: 1, bar: 1 });
+  assert.deepEqual(events.filter((e) => e.type === 'bar'), [{ type: 'bar', bar: 0 }, { type: 'bar', bar: 1 }]);
+});
+
+test('Player: the bar line is published by the transport itself, after the lanes played; only the step events ride the display clock', async () => {
+  const { tone, player, played, engine, events } = setupPlayer();
+  player.addLane('a', { source: { eventsBetween: () => [ev] }, engine: engine('a') });
+  tone.drawRuns = false; // a hidden tab: animation frames pause, the audio clock does not
+  await player.start();
+  const tick = tone.transport.scheduled[0].callback;
+  for (let i = 0; i < 33; i++) tick(i);
+  assert.deepEqual(events, [{ type: 'bar', bar: 0 }, { type: 'bar', bar: 1 }, { type: 'bar', bar: 2 }], 'no step events without the display clock, but every bar line');
+  assert.equal(played.length, 33, 'and every tick played');
+
 });
 
 test('Player: a lane\'s onBar runs once at the start of every bar, before its source is asked, and in lane order', async () => {
@@ -381,14 +392,13 @@ test('Player: sources are asked the same way whatever the listeners do (a throwi
   assert.equal(played.length, 5, 'all five ticks played their note');
 });
 
-test('Player: tempo changes are live and clamped, a rejected tempo leaves the old one', () => {
+test('Player: tempo changes are live, also while playing', async () => {
   const { tone, player } = setupPlayer();
   player.setBpm(90);
   assert.equal(tone.transport.bpm.value, 90);
-  player.setBpm(9999); assert.equal(player.bpm, MAX_BPM);
-  player.setBpm(1); assert.equal(player.bpm, MIN_BPM);
-  assert.throws(() => player.setBpm('nonsense'), TypeError);
-  assert.equal(player.bpm, MIN_BPM);
+  await player.start();
+  player.setBpm(150);
+  assert.equal(tone.transport.bpm.value, 150);
 });
 
 test('Player: a failing bar hook, source or engine is reported once per lane and stage, and again only after recovery', async () => {
@@ -418,7 +428,7 @@ test('Player: a failing bar hook, source or engine is reported once per lane and
   tick(101);
   assert.equal(errors.length, 4, 'a new failure after recovery is reported again');
   assert.equal(tone.transport.stopped, 0, 'the transport keeps running');
-  assert.ok(events.some((e) => e.type === 'position'), 'positions are still published');
+  assert.ok(events.some((e) => e.type === 'step'), 'steps are still published');
 });
 
 test('Player: start() twice while audio is still starting schedules once; a failed Tone.start() leaves it stopped', async () => {
@@ -510,5 +520,12 @@ test('Player: unsubscribe stops a listener', async () => {
   tick(0);
   off();
   tick(1);
-  assert.equal(heard, 1);
+  assert.equal(heard, 2, "the bar line and the step of the first tick; nothing after unsubscribing");
+});
+
+test('Player.stop gives Tone an explicit time (a song that ends stops it from inside the transport tick)', async () => {
+  const { tone, player } = setupPlayer();
+  await player.start();
+  player.stop();
+  assert.deepEqual(tone.transport.stopTimes, [tone.now()]);
 });

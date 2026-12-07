@@ -40,7 +40,7 @@ export const SYNTH_PARAMS = Object.freeze([
   range('accentAmount', 'Accent', 0, 1, 0.01, 0.7),
   range('slideSeconds', 'Slide', 0.01, 0.4, 0.005, 0.08, { scale: 'log', unit: 's' }),
 
-  range('unisonSpreadCents', 'Osc detune', 0, 60, 1, 0, { unit: 'ct', advanced: true }),
+  range('unisonSpreadCents', 'Osc spread', 0, 60, 1, 0, { unit: 'ct', advanced: true }),
   select('filterType', 'Filter type', ['lowpass', 'bandpass', 'highpass'], 'lowpass', { advanced: true }),
   select('filterRolloff', 'Filter slope', [-12, -24, -48], -24, { advanced: true, unit: 'dB' }),
   range('filterAttack', 'Filter attack', 0.001, 0.3, 0.001, 0.003, { scale: 'log', unit: 's', advanced: true }),

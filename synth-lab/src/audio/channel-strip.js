@@ -6,7 +6,7 @@
 // one regeneration, 250 ms after the last change, and never from inside an audio callback.
 
 import { toFxSettings, MAX_DELAY_SECONDS } from '../domain/fx-params.js';
-import { faderToDb } from '../domain/mixer-state.js';
+import { floorToSilence } from '../domain/mixer-state.js';
 import { defaultTimers } from '../shared/timers.js';
 
 export const REVERB_DEBOUNCE_MS = 250;
@@ -17,12 +17,13 @@ const REVERB_EPSILON = 1e-3;
 export class ChannelStrip {
   /**
    * @param {typeof import('tone')} Tone
-   * @param {import('../app/ports.js').MasterInput} master  the bus to feed
-   * @param {import('../domain/fx-params.js').FxParams} fx
-   * @param {number} bpm
-   * @param {import('../shared/timers.js').Timers} [timers]  injectable for tests
+   * @param {object} options
+   * @param {import('../app/ports.js').MasterInput} options.master  the bus to feed
+   * @param {import('../domain/fx-params.js').FxParams} options.fx
+   * @param {number} options.bpm
+   * @param {import('../shared/timers.js').Timers} [options.timers]  injectable for tests
    */
-  constructor(Tone, master, fx, bpm, timers = defaultTimers) {
+  constructor(Tone, { master, fx, bpm, timers = defaultTimers }) {
     const settings = toFxSettings(fx, bpm);
     this._timers = timers;
     this._timer = null;
@@ -49,9 +50,6 @@ export class ChannelStrip {
     this._gate.connect(this._meter);
   }
 
-  /** Resolves when the reverb's impulse response matches the latest settings (needed before offline rendering). */
-  get ready() { return this._reverb.ready; }
-
   /**
    * Re-derives every effect value from `fx` and the tempo. Delay values change at once; the reverb is regenerated
    * (debounced) only when its decay or pre-delay actually differ from what is applied.
@@ -70,7 +68,7 @@ export class ChannelStrip {
 
   /** @param {import('../app/ports.js').ChannelMix} mixer */
   applyMixer({ volumeDb, pan, audible }) {
-    this._volume.volume.value = faderToDb(volumeDb);
+    this._volume.volume.value = floorToSilence(volumeDb);
     this._pan.pan.value = pan;
     this._gate.gain.rampTo(audible ? 1 : 0, GATE_RAMP_SECONDS);
   }

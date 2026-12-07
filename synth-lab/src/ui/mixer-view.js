@@ -3,10 +3,10 @@
 
 import { h } from './dom.js';
 import { createKnob } from './knob.js';
-import { createFader, createMeter } from './controls.js';
+import { createParamFader, createMeter } from './controls.js';
 import { fxDef } from '../domain/fx-params.js';
 import { INSTRUMENT_IDS } from '../domain/instrument-definitions.js';
-import { MIN_VOLUME_DB, MAX_VOLUME_DB, PAN_DEF } from '../domain/mixer-state.js';
+import { MIN_VOLUME_DB, VOLUME_DEF, MASTER_VOLUME_DEF, PAN_DEF } from '../domain/mixer-state.js';
 import { instrumentColour } from './instrument-theme.js';
 
 const formatDb = (db) => (db <= MIN_VOLUME_DB ? '−∞ dB' : `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toFixed(1)} dB`);
@@ -31,16 +31,16 @@ export function createMixerView({ controller, meters }) {
     const initial = state();
     const name = track.name;
     const dot = h('span', { class: 'dot', 'aria-hidden': 'true' });
-    const delaySend = createKnob({ def: fxDef('delaySend'), label: 'Delay', small: true, value: initial.fx.delaySend, onChange: (v) => track.instrument.setFx({ delaySend: v }) });
-    const reverbSend = createKnob({ def: fxDef('reverbSend'), label: 'Reverb', small: true, value: initial.fx.reverbSend, onChange: (v) => track.instrument.setFx({ reverbSend: v }) });
-    const pan = createKnob({ def: PAN_DEF, label: 'Pan', small: true, value: initial.mixer.pan, format: formatPan, onChange: (v) => track.instrument.setMixer({ pan: v }) });
+    const delaySend = createKnob({ def: fxDef('delaySend'), label: 'Delay', small: true, value: initial.fx.delaySend, onChange: (v) => track.setFx({ delaySend: v }) });
+    const reverbSend = createKnob({ def: fxDef('reverbSend'), label: 'Reverb', small: true, value: initial.fx.reverbSend, onChange: (v) => track.setFx({ reverbSend: v }) });
+    const pan = createKnob({ def: PAN_DEF, label: 'Pan', small: true, value: initial.mixer.pan, format: formatPan, onChange: (v) => track.setMixer({ pan: v }) });
     const readout = h('output', { class: 'db' });
-    const fader = createFader({ label: `${name} volume`, min: MIN_VOLUME_DB, max: MAX_VOLUME_DB, value: initial.mixer.volumeDb, reset: 0, format: formatDb,
-      onChange: (v) => track.instrument.setMixer({ volumeDb: v }) });
+    const fader = createParamFader(VOLUME_DEF, { label: `${name} volume`, value: initial.mixer.volumeDb, reset: VOLUME_DEF.default, format: formatDb,
+      onChange: (v) => track.setMixer({ volumeDb: v }) });
     const meter = createMeter({ label: `${name} level` });
     watch(id, meter.set);
-    const mute = h('button', { type: 'button', class: 'chip-button mute', text: 'M', 'aria-label': `Mute ${name}`, onClick: () => track.instrument.setMixer({ mute: !state().mixer.mute }) });
-    const solo = h('button', { type: 'button', class: 'chip-button solo', text: 'S', 'aria-label': `Solo ${name}`, onClick: () => track.instrument.setMixer({ solo: !state().mixer.solo }) });
+    const mute = h('button', { type: 'button', class: 'chip-button mute', text: 'M', 'aria-label': `Mute ${name}`, onClick: () => track.toggleMute() });
+    const solo = h('button', { type: 'button', class: 'chip-button solo', text: 'S', 'aria-label': `Solo ${name}`, onClick: () => track.toggleSolo() });
     const element = h('div', { class: 'strip', dataset: { instrument: id } },
       h('header', { class: 'strip-head' }, dot, h('span', { text: name })),
       h('div', { class: 'strip-knobs' }, delaySend.element, reverbSend.element, pan.element),
@@ -65,8 +65,8 @@ export function createMixerView({ controller, meters }) {
 
   function createMasterStrip() {
     const readout = h('output', { class: 'db' });
-    const fader = createFader({ label: 'Master volume', min: MIN_VOLUME_DB, max: MAX_VOLUME_DB, value: controller.masterDb, reset: 0, format: formatDb,
-      onChange: (v) => controller.setMasterVolume(v) });
+    const fader = createParamFader(MASTER_VOLUME_DEF, { label: 'Master volume', value: controller.masterVolumeDb, reset: 0, format: formatDb,
+      onChange: (v) => controller.setMasterVolumeDb(v) });
     const meter = createMeter({ label: 'Master level' });
     watch('master', meter.set);
     const element = h('div', { class: 'strip master' },
@@ -74,7 +74,7 @@ export function createMixerView({ controller, meters }) {
       h('div', { class: 'strip-knobs spacer-knobs' }),
       h('div', { class: 'strip-level' }, fader.element, meter.element),
       readout);
-    return { element, refresh() { fader.set(controller.masterDb); readout.textContent = formatDb(controller.masterDb); } };
+    return { element, refresh() { fader.set(controller.masterVolumeDb); readout.textContent = formatDb(controller.masterVolumeDb); } };
   }
 
   function refresh() {

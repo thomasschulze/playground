@@ -1,6 +1,6 @@
 // The mixer's rules and shape: the state of one channel strip, its bounds, and which channels are heard given mute and solo.
 
-import { rangeDef, toggleDef, defaultsOf, sanitizeSet, patchSet, findDef } from './param-def.js';
+import { rangeDef, toggleDef, sanitizeSet, patchSet, sanitizeValue, findDef } from './param-def.js';
 
 export const MIN_VOLUME_DB = -60;
 export const MAX_VOLUME_DB = 6;
@@ -22,11 +22,15 @@ export const MIXER_PARAMS = Object.freeze([
   toggleDef('solo', 'Solo', false),
 ]);
 
-/** The definition of the pan knob. */
+/** The definitions of a channel's fader and of the pan knob. */
+export const VOLUME_DEF = findDef(MIXER_PARAMS, 'volumeDb');
 export const PAN_DEF = findDef(MIXER_PARAMS, 'pan');
 
-/** The master volume's definition (same fader range as a channel). */
-export const MASTER_VOLUME_DEF = Object.freeze({ ...findDef(MIXER_PARAMS, 'volumeDb'), key: 'masterDb', label: 'Master', default: -5 });
+/** The master volume's definition (same fader range as a channel, its own default). */
+export const MASTER_VOLUME_DEF = rangeDef('masterVolumeDb', 'Master', VOLUME_DEF.min, VOLUME_DEF.max, VOLUME_DEF.step, -5, { unit: 'dB' });
+
+/** Repairs a master volume from saved data. @returns {number} */
+export const sanitizeMasterVolumeDb = (value) => sanitizeValue(MASTER_VOLUME_DEF, value);
 
 /** @param {Partial<MixerState>} [data] @returns {MixerState} */
 export const sanitizeMixer = (data) => /** @type {MixerState} */ (sanitizeSet(MIXER_PARAMS, data));
@@ -34,8 +38,8 @@ export const sanitizeMixer = (data) => /** @type {MixerState} */ (sanitizeSet(MI
 /** Applies a patch strictly (see `patchSet` in param-def.js). @param {MixerState} current @param {Partial<MixerState>} patch @returns {MixerState} */
 export const patchMixer = (current, patch) => /** @type {MixerState} */ (patchSet(MIXER_PARAMS, current, patch));
 
-/** Fader value (dB) -> output volume: the bottom of the fader is silence. */
-export const faderToDb = (db) => (db <= MIN_VOLUME_DB ? -Infinity : db);
+/** What the fader says (dB) -> the gain to apply (dB): the bottom of the fader is silence (-Infinity), the rest is unchanged. */
+export const floorToSilence = (db) => (db <= MIN_VOLUME_DB ? -Infinity : db);
 
 /** @typedef {{mute: boolean, solo: boolean}} ChannelSwitches */
 

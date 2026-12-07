@@ -4,13 +4,13 @@ import {
   canonicalNote, shiftNote, patchKey, noteToMidi, midiToNote, SCALE_TYPES, SCALES, scaleTypeLabel, isScaleType, rootMidi, degreeToMidi, chordDegrees, chordLabel, scalePool, sanitizeKey,
 } from '../src/domain/theory.js';
 import { StepPattern } from '../src/domain/step-pattern.js';
-import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, clampBpm, barOf, MIN_BPM, MAX_BPM } from '../src/domain/timing.js';
+import { STEPS_PER_CYCLE, CYCLE_BEATS, cycleSeconds, requireBpm, sanitizeBpm, BPM_DEF, barOf, MIN_BPM, MAX_BPM } from '../src/domain/timing.js';
 import { createNoteEvent, DEFAULT_VELOCITY } from '../src/domain/note-event.js';
 import { createRng, randomInt, pick, pickWeighted, chance, randomSeed } from '../src/domain/rng.js';
 import { clamp, finiteOr, requireFinite, requireBoolean, requireFunction } from '../src/domain/math.js';
 import { STEP_NOTATION } from '../src/audio/player.js';
 import { DIVISIONS, REVERB_LENGTHS, syncedSeconds, syncedDecaySeconds, MAX_REVERB_SECONDS, MIN_REVERB_SECONDS } from '../src/domain/tempo-sync.js';
-import { audibleChannels, channelMixes, faderToDb, MIN_VOLUME_DB, sanitizeMixer, patchMixer, MIXER_PARAMS } from '../src/domain/mixer-state.js';
+import { audibleChannels, channelMixes, floorToSilence, MIN_VOLUME_DB, sanitizeMixer, patchMixer, MIXER_PARAMS } from '../src/domain/mixer-state.js';
 import { SYNTH_PARAMS, BASIC_SYNTH_PARAMS, ADVANCED_SYNTH_PARAMS, defaultSynthParams, sanitizeSynthParams, synthDef, patchSynthParams } from '../src/domain/synth-params.js';
 import { FX_PARAMS, defaultFxParams, sanitizeFxParams, fxDef, toFxSettings, MAX_DELAY_SECONDS } from '../src/domain/fx-params.js';
 import { sanitizeValue, patchSet, optionLabel } from '../src/domain/param-def.js';
@@ -86,10 +86,12 @@ test('timing: one cycle is a whole note, so one step is Tone notation "16n"', ()
   assert.equal(STEP_NOTATION, '16n');
   assert.equal(cycleSeconds(120), 2);
   assert.equal(MAX_BPM, 200);
-  assert.equal(clampBpm(9999), MAX_BPM);
-  assert.equal(clampBpm(1), MIN_BPM);
-  assert.throws(() => clampBpm('fast'), TypeError);
-  assert.throws(() => clampBpm(NaN), TypeError);
+  assert.equal(requireBpm(9999), MAX_BPM);
+  assert.equal(requireBpm(1), MIN_BPM);
+  assert.throws(() => requireBpm('fast'), TypeError);
+  assert.throws(() => requireBpm(NaN), TypeError);
+  assert.deepEqual([MIN_BPM, MAX_BPM], [BPM_DEF.min, BPM_DEF.max], 'the range is the definition\'s');
+  assert.deepEqual([sanitizeBpm('fast'), sanitizeBpm(9999), sanitizeBpm(undefined)], [BPM_DEF.default, MAX_BPM, BPM_DEF.default], 'saved data is repaired, not rejected');
 });
 
 test('createNoteEvent defaults non-finite fields so no NaN reaches the engine', () => {
@@ -118,7 +120,7 @@ test('StepPattern: strict set, canonical notes, copies out, chaining', () => {
   assert.throws(() => new StepPattern(1.5), TypeError, 'a bar count that is not whole is the wrong kind of value');
   assert.throws(() => new StepPattern(9), RangeError, 'and one out of range is the wrong value');
   assert.throws(() => p.step(-1), RangeError);
-  assert.throws(() => p.set(0, { note: 'banana' }), TypeError);
+  assert.throws(() => p.set(0, { note: 'banana' }), RangeError, 'a string that is not a note name is the wrong value');
   assert.throws(() => p.set(0, { note: 60 }), TypeError);
   assert.throws(() => p.set(0, { accent: 'yes' }), TypeError);
   assert.equal(p.step(0).accent, true, 'a rejected set leaves the step unchanged');
@@ -333,6 +335,19 @@ test('registries: the standard form follows the instrument definitions, the shor
   assert.throws(() => withActive(form, 0, 'kazoo', true), RangeError);
   assert.throws(() => withLoop(form, 1), TypeError);
   assert.equal(withSectionBars(form, 0, 99).sections[0].bars, 16);
+  assert.throws(() => withSectionBars(form, 0, NaN), TypeError);
+  assert.throws(() => withSectionBars(form, 0, 'x'), TypeError);
+  // the form remembers which instruments it was made for: a fourth instrument added later plays per its plan, not nowhere
+  const saved = JSON.parse(JSON.stringify(standardForm(INSTRUMENT_DEFINITIONS.slice(0, 3))));
+  const four = [...INSTRUMENT_DEFINITIONS, { id: 'pad', name: 'Pad', standardSections: [1, 2] }];
+  const repaired = sanitizeForm(saved, four);
+  assert.deepEqual(repaired.instruments, [...INSTRUMENT_IDS, 'pad']);
+  assert.deepEqual(repaired.sections.map((s) => s.active.includes('pad')), [false, true, true, false, false], 'a new instrument plays where its plan says');
+  assert.deepEqual(repaired.sections.map((s) => s.active.filter((id) => id !== 'pad')), saved.sections.map((s) => s.active), 'the saved choices are kept');
+  const everywhere = sanitizeForm(saved, [...INSTRUMENT_DEFINITIONS, { id: 'pad', name: 'Pad' }]);
+  assert.ok(everywhere.sections.every((s) => s.active.includes('pad')), 'a new instrument without a plan plays everywhere');
+  assert.equal(sanitizeForm(saved, INSTRUMENT_DEFINITIONS).sections.every((s, i) => s.active.join() === saved.sections[i].active.join()), true, 'nothing changes when no instrument is new');
+  assert.throws(() => withActive(repaired, 0, 'kazoo', true), RangeError);
   assert.equal(withLoopFrom(form, 2).loopFrom, 2);
   // views: ONE ordered table; the number keys cannot collide
   assert.deepEqual(VIEWS.map((v) => v.id), [...INSTRUMENT_IDS, 'song', 'mixer']);
@@ -366,8 +381,8 @@ test('fx settings: derived once in the domain, tempo-synced or free, delay cappe
   assert.equal(s.reverbPreDelaySeconds, 0.125);
   assert.equal(toFxSettings({ ...fx, delaySync: false, delayTimeMs: 1000, reverbSync: false, reverbDecaySeconds: 3, reverbPreDelayMs: 50 }, 120).reverbDecaySeconds, 3);
   assert.ok(toFxSettings({ ...fx, delaySync: false, delayTimeMs: 99999 }, 120).delayTimeSeconds <= MAX_DELAY_SECONDS);
-  assert.equal(faderToDb(MIN_VOLUME_DB), -Infinity);
-  assert.equal(faderToDb(-6), -6);
+  assert.equal(floorToSilence(MIN_VOLUME_DB), -Infinity);
+  assert.equal(floorToSilence(-6), -6);
   assert.deepEqual(channelMixes([{ volumeDb: -3, pan: 0.5, mute: true, solo: false }, { volumeDb: 0, pan: 0, mute: false, solo: false }]),
     [{ volumeDb: -3, pan: 0.5, audible: false }, { volumeDb: 0, pan: 0, audible: true }]);
   assert.equal(barOf(1 - 1e-12), 1, 'a position a hair before a bar line is that bar');

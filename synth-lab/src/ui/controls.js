@@ -1,7 +1,11 @@
-// Small custom controls shared by the views: segmented control, switch, select field, vertical fader, level meter.
+// Small custom controls shared by the views: segmented control, switch, select field, vertical fader, level meter, slider,
+// number field, and the controls that are built from a parameter definition (`createParamSlider`, `createParamFader`,
+// `createParamField`): their label, bounds and options all come from the ParamDef, the same one the model validates with.
+// Layer convention (see dom.js): `set` on a control only shows a value and never fires `onChange`.
 
 import { h } from './dom.js';
 import { clamp } from '../domain/math.js';
+import { optionLabel } from '../domain/param-def.js';
 
 /**
  * A row of mutually exclusive buttons (role="radiogroup"). Arrow keys move the selection.
@@ -191,4 +195,51 @@ export function createNumber({ label, min, max, value, onChange, hint }) {
     onChange: () => { const next = Number(input.value); if (Number.isFinite(next)) onChange(next); } });
   const element = h('label', { class: 'field compact' }, h('span', { class: 'field-label', text: label }), input);
   return { element, set(next) { if (document.activeElement !== input) input.value = String(next); } };
+}
+
+/** @typedef {import('../domain/param-def.js').ParamDef} ParamDef */
+
+/**
+ * A slider for a range definition: bounds, step and (unless given) the label come from `def`.
+ * @param {ParamDef} def
+ * @param {{value: number, format: (value: number) => string, onChange: (value: number) => void, label?: string, hideLabel?: boolean}} options
+ */
+export function createParamSlider(def, { value, format, onChange, label = def.label, hideLabel = false }) {
+  return createSlider({ label, min: def.min, max: def.max, step: def.step, value, format, onChange, hideLabel });
+}
+
+/**
+ * A vertical fader for a range definition (`reset`, the double-click value, is the definition's default unless given).
+ * @param {ParamDef} def
+ * @param {{label?: string, value: number, format: (value: number) => string, onChange: (value: number) => void, reset?: number}} options
+ */
+export function createParamFader(def, { label = def.label, value, format, onChange, reset = 0 }) {
+  return createFader({ label, min: def.min, max: def.max, value, reset, format, onChange });
+}
+
+/** A whole-number range this small is chosen from a list instead of typed. */
+const MAX_LIST_CHOICES = 8;
+const percent = (v) => `${Math.round(v * 100)}%`;
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+
+/**
+ * The control for one parameter definition, derived from it: a select for options and for a short whole-number range, a number
+ * field for a long one, a slider for a continuous one. Its label, bounds and options all come from `def`.
+ * @param {ParamDef} def
+ * @param {{value: any, onChange: (value: any) => void, format?: (value: number) => string}} options
+ * @returns {{element: HTMLElement, set: (value: any) => void}}
+ */
+export function createParamField(def, { value, onChange, format = percent }) {
+  if (def.kind === 'select') {
+    const field = createSelect({ label: def.label, compact: true, options: def.options.map((o) => ({ id: String(o), label: optionLabel(def, o) })),
+      value: String(value), onChange: (v) => onChange(typeof def.options[0] === 'number' ? Number(v) : v) });
+    return { element: field.element, set: (v) => field.set(String(v)) };
+  }
+  if (def.kind === 'range' && def.integer && def.max - def.min < MAX_LIST_CHOICES) {
+    const values = Array.from({ length: def.max - def.min + 1 }, (_, i) => def.min + i);
+    const field = createSelect({ label: def.label, compact: true, options: values.map((n) => ({ id: String(n), label: signed(n) })), value: String(value), onChange: (v) => onChange(Number(v)) });
+    return { element: field.element, set: (v) => field.set(String(v)) };
+  }
+  if (def.kind === 'range' && def.integer) return createNumber({ label: def.label, min: def.min, max: def.max, value, onChange });
+  return createParamSlider(def, { value, format, onChange });
 }

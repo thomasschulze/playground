@@ -1,4 +1,5 @@
 // A chord progression: one scale degree per bar. Its length is the length of an instrument's pattern.
+// Naming: `with*` returns a changed copy; `sanitize*` repairs anything (I/O boundary); `require*` is the strict check for values from code.
 
 import { clamp, finiteOr } from './math.js';
 
@@ -15,17 +16,17 @@ export function sanitizeProgression(progression) {
 }
 
 /** One bar more (a copy of the last chord), at most MAX_PROGRESSION_BARS. @returns {number[]} */
-export function addBar(progression) {
+export function withBarAdded(progression) {
   return progression.length >= MAX_PROGRESSION_BARS ? [...progression] : [...progression, progression[progression.length - 1]];
 }
 
 /** The last bar removed, at least MIN_PROGRESSION_BARS stay. @returns {number[]} */
-export function removeBar(progression) {
+export function withBarRemoved(progression) {
   return progression.length <= MIN_PROGRESSION_BARS ? [...progression] : progression.slice(0, -1);
 }
 
 /** One bar's degree changed by `delta`, wrapping around 0..MAX_CHORD_DEGREE. @throws {RangeError} for a bad bar index @returns {number[]} */
-export function stepDegree(progression, bar, delta) {
+export function withDegreeStepped(progression, bar, delta) {
   if (!Number.isInteger(bar) || bar < 0 || bar >= progression.length) throw new RangeError(`No bar ${bar} in a progression of ${progression.length}`);
   const size = MAX_CHORD_DEGREE + 1;
   return progression.map((d, i) => (i === bar ? (((d + delta) % size) + size) % size : d));

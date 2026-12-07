@@ -9,7 +9,7 @@ import { instrumentColour } from './instrument-theme.js';
 
 /**
  * @param {{controller: import('../app/app-controller.js').AppController, onSelectRequest: (view: import('../app/views.js').ViewId) => void, onHelpRequest: () => void}} deps
- * @returns {{element: HTMLElement, refresh: () => void, setActive: (view: import('../app/views.js').ViewId) => void, setPlayhead: (position: {step: number, bar: number}|null) => void}}
+ * @returns {{element: HTMLElement, refresh: () => void, setActive: (view: import('../app/views.js').ViewId) => void, setPlayhead: (playhead: {step: number, bar: number}|null) => void}}
  */
 export function createSidebar({ controller, onSelectRequest, onHelpRequest }) {
   const items = new Map();
@@ -39,7 +39,7 @@ export function createSidebar({ controller, onSelectRequest, onHelpRequest }) {
   const shownBar = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, 0]));
 
   function drawTicks(id) {
-    const pattern = controller.track(id).instrument.store.view;
+    const pattern = controller.track(id).pattern;
     const offset = Math.min(shownBar[id], pattern.bars - 1) * STEPS_PER_CYCLE;
     [...items.get(id).ticks.children].forEach((tick, step) => tick.classList.toggle('on', pattern.step(offset + step).on));
   }
@@ -57,15 +57,15 @@ export function createSidebar({ controller, onSelectRequest, onHelpRequest }) {
         else button.removeAttribute('aria-current');
       }
     },
-    setPlayhead(position) {
+    setPlayhead(next) {
       for (const id of INSTRUMENT_IDS) {
         const ticks = items.get(id).ticks.children;
         if (playhead !== null) ticks[playhead].classList.remove('now');
-        const bar = position ? position.bar % controller.track(id).instrument.store.bars : 0;
+        const bar = next ? next.bar % controller.track(id).pattern.bars : 0;
         if (bar !== shownBar[id]) { shownBar[id] = bar; drawTicks(id); }
-        if (position) ticks[position.step].classList.add('now');
+        if (next) ticks[next.step].classList.add('now');
       }
-      playhead = position ? position.step : null;
+      playhead = next ? next.step : null;
     },
   };
 }

@@ -22,7 +22,7 @@ export class EvolvePolicy {
   evolve() {
     const instrument = this._instrument;
     if (instrument.get('locked')) return;
-        const store = instrument.store;
+    const store = instrument.store;
     const edited = store.edited;
     store.replace(evolvePattern(store.copy(), {
       key: resolveContext({ linked: instrument.get('linked'), key: instrument.get('key'), progression: instrument.get('progression') }, this._songHarmony()).key,

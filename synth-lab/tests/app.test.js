@@ -9,8 +9,9 @@ import { UiState, FACES, sanitizeUi } from '../src/app/ui-state.js';
 import { VIEWS, SONG_VIEW, MIXER_VIEW, isView, isInstrumentView } from '../src/app/views.js';
 import { Instrument } from '../src/app/instrument.js';
 import { Track } from '../src/app/track.js';
+import { PatternGenerator } from '../src/app/pattern-generator.js';
 import { EvolvePolicy } from '../src/app/evolve-policy.js';
-import { ChannelBinding } from '../src/app/channel-binding.js';
+import { ChannelBinding, initialChannelStates } from '../src/app/channel-binding.js';
 import { AppController } from '../src/app/app-controller.js';
 import { createLocalStore } from '../src/infra/local-store.js';
 import { StepPattern } from '../src/domain/step-pattern.js';
@@ -96,7 +97,7 @@ test('PatternStore: owns the pattern and its edited flags; every change is one o
   assert.deepEqual(store.edited, [true, true], 'the edited bar is marked in the same operation');
   assert.equal(store.view.step(19).note, 'E3');
   assert.throws(() => store.editStep(99, { on: true }), RangeError);
-  assert.throws(() => store.editStep(0, { note: 'H9' }), TypeError);
+  assert.throws(() => store.editStep(0, { note: 'H9' }), RangeError);
   assert.equal(heard, 1, 'a rejected edit announces nothing and marks nothing');
   assert.deepEqual(store.edited, [true, true]);
 
@@ -120,7 +121,7 @@ test('PatternStore: owns the pattern and its edited flags; every change is one o
   assert.equal(heard, 4);
 });
 
-test('PatternStore: the view is live and read-only, copy() is independent, edited is a copy, toJSON has both', () => {
+test('PatternStore: the view is live and read-only, copy() is independent, edited is a copy', () => {
   const store = new PatternStore(new StepPattern().set(0, { on: true, note: 'C2' }));
   const view = store.view;
   assert.equal(typeof view.set, 'undefined', 'no way to change the pattern through the view');
@@ -135,9 +136,7 @@ test('PatternStore: the view is live and read-only, copy() is independent, edite
   store.replace(new StepPattern().set(0, { on: true, note: 'A2' }));
   assert.equal(view.step(0).note, 'C2', 'a view stays with the pattern it was taken from; take `store.view` again after a replace');
   assert.equal(store.view.step(0).note, 'A2');
-  const json = store.toJSON();
-  assert.deepEqual(Object.keys(json), ['pattern', 'edited']);
-  assert.deepEqual(store.view.toJSON(), json.pattern);
+  assert.deepEqual(Object.keys(store.view.toJSON()).length > 0, true);
 });
 
 // ---------- session
@@ -174,6 +173,7 @@ test('hydrateSession sanitises every field and round-trips through serializeSess
   base.form = { ...standardForm(), loopFrom: 2, loop: false };
   base.ui = { view: SONG_VIEW, instruments: { ...base.ui.instruments, lead: { face: 'synth', advanced: true } } };
   base.bpm = 150;
+  base.masterVolumeDb = -12;
   const json = JSON.parse(JSON.stringify(serializeSession(base)));
   assert.equal(json.version, SESSION_VERSION);
   assert.ok(!('name' in json.instruments.bass), 'names and colours are not persisted');
@@ -181,6 +181,8 @@ test('hydrateSession sanitises every field and round-trips through serializeSess
   assert.deepEqual(json.ui.instruments.lead, { face: 'synth', advanced: true });
   const again = hydrateSession(json);
   assert.deepEqual(serializeSession(again), serializeSession(base));
+  assert.equal(again.masterVolumeDb, -12);
+  assert.equal(json.masterVolumeDb, -12, 'saved under the same name the session state uses');
   assert.equal(again.instruments.lead.params.cutoff, 3000);
   assert.equal(again.instruments.lead.source, 'strudel');
   assert.deepEqual([again.progression, again.intensity, again.swing, again.ui.view], [[0, 3, 4, 6], 0.4, 0.2, SONG_VIEW]);
@@ -190,13 +192,13 @@ test('hydrateSession sanitises every field and round-trips through serializeSess
   assert.equal(shorter.instruments.bass.edited.length, 3);
 
   const messy = hydrateSession({
-    version: SESSION_VERSION, bpm: 9999, key: { root: 'H', scaleType: 'nope' }, ui: { view: 'tape' }, masterDb: 99,
+    version: SESSION_VERSION, bpm: 9999, key: { root: 'H', scaleType: 'nope' }, ui: { view: 'tape' }, masterVolumeDb: 99,
     instruments: { bass: { params: { cutoff: 'x' }, pattern: 5 }, lead: 'junk' },
   });
   assert.equal(messy.bpm, MAX_BPM);
   assert.deepEqual(messy.key, KEY);
   assert.equal(messy.ui.view, 'bass');
-  assert.equal(messy.masterDb, 6);
+  assert.equal(messy.masterVolumeDb, 6);
   assert.equal(hydrateSession({ version: SESSION_VERSION, bpm: 1 }).bpm, MIN_BPM);
   assert.ok(!isEmpty(messy.instruments.bass.pattern));
   assert.deepEqual([messy.intensity, messy.swing, messy.progression.length > 0], [1, 0, true], 'missing song fields fall back to defaults');
@@ -381,8 +383,8 @@ test('Instrument: parts are immutable values handed out without copying; state i
 
 function makeTrack(id, { session = new SessionState(), ...deps } = {}) {
   let n = 0;
-  const track = new Track({ id, state: defaultInstrument(id, session), song: session, randomSeed: () => ++n * 31, ...deps });
-  return { track, session, instrument: track.instrument, pattern: () => track.instrument.store.view };
+  const track = new Track({ id, state: defaultInstrument(id, session), session, randomSeed: () => ++n * 31, ...deps });
+  return { track, session, pattern: () => track.pattern };
 }
 
 test('EvolvePolicy varies the pattern in the key; a locked instrument and edited bars are left alone', () => {
@@ -418,12 +420,14 @@ test('EvolvePolicy varies the pattern in the key; a locked instrument and edited
 });
 
 test('Track.onBar: a new pass varies the pattern first, then evolve lands on top; nothing at bar 0 or while Strudel is the source', () => {
-  const { track, instrument } = makeTrack('bass');
-  instrument.setGeneratorOptions({ variation: 'fresh' });
-  instrument.setEvolveSettings({ enabled: true, everyBars: 4, probability: 1 });
   const calls = [];
-  track.patternGenerator.onPassStart = (pass) => calls.push(`pass${pass}`);
-  track.evolvePolicy.evolve = () => calls.push('evolve');
+  // the Track's collaborators are private; a test replaces them through the constructor
+  const { track } = makeTrack('bass', {
+    makePatternGenerator: (deps) => ({ ...new PatternGenerator(deps), generate: () => true, retune() {}, reset() {}, onPassStart: (pass) => calls.push(`pass${pass}`) }),
+    makeEvolvePolicy: () => ({ evolve: () => calls.push('evolve') }),
+  });
+  track.tuneGenerator({ variation: 'fresh' });
+  track.setEvolveSettings({ enabled: true, everyBars: 4, probability: 1 });
   track.onBar(0);
   assert.deepEqual(calls, [], 'bar 0 is the pattern as generated');
   track.onBar(1);
@@ -433,14 +437,14 @@ test('Track.onBar: a new pass varies the pattern first, then evolve lands on top
   assert.deepEqual(calls, ['pass1', 'evolve'], 'in this order: the new pass first, evolve on top of it');
   track.onBar(8);
   assert.deepEqual(calls.slice(2), ['pass2', 'evolve']);
-  instrument.setSource('strudel');
+  track.setSource('strudel');
   track.onBar(12);
   assert.equal(calls.length, 4, 'the step pattern is not playing, so it is not changed');
 });
 
 test('Track.onBar: variation "fresh" draws a new pattern each pass, "keep" never changes it; reset goes back to the seed', () => {
   const fresh = makeTrack('lead');
-  fresh.instrument.setGeneratorOptions({ variation: 'fresh' });
+  fresh.track.tuneGenerator({ variation: 'fresh' });
   const first = JSON.stringify(fresh.pattern().toJSON());
   fresh.track.onBar(4);
   const second = JSON.stringify(fresh.pattern().toJSON());
@@ -449,7 +453,7 @@ test('Track.onBar: variation "fresh" draws a new pattern each pass, "keep" never
   assert.equal(JSON.stringify(fresh.pattern().toJSON()), first, 'playback starts over with the pattern of the seed');
 
   const keep = makeTrack('lead');
-  keep.instrument.setGeneratorOptions({ variation: 'keep' });
+  keep.track.tuneGenerator({ variation: 'keep' });
   const before = JSON.stringify(keep.pattern().toJSON());
   keep.track.onBar(4);
   keep.track.onBar(8);
@@ -457,98 +461,98 @@ test('Track.onBar: variation "fresh" draws a new pattern each pass, "keep" never
   assert.equal(JSON.stringify(keep.pattern().toJSON()), before);
 
   const locked = makeTrack('lead');
-  locked.instrument.setGeneratorOptions({ variation: 'fresh' });
-  locked.instrument.setLocked(true);
+  locked.track.tuneGenerator({ variation: 'fresh' });
+  locked.track.setLocked(true);
   const own = JSON.stringify(locked.pattern().toJSON());
   locked.track.onBar(4);
   assert.equal(JSON.stringify(locked.pattern().toJSON()), own, 'a locked instrument keeps its pattern');
 });
 
 test('Track: humanize is a playback setting - it changes how the notes sound, never the pattern, and does not regenerate', () => {
-  const { track, instrument } = makeTrack('lead');
+  const { track } = makeTrack('lead');
   const announced = [];
-  instrument.subscribe((part) => announced.push(part));
-  const pattern = JSON.stringify(instrument.store.view.toJSON());
+  track.subscribe((part) => announced.push(part));
+  const pattern = JSON.stringify(track.pattern.toJSON());
   const velocities = () => track.source.eventsBetween(14, 15).map((e) => e.velocity);
   const plain = velocities();
   assert.ok(plain.length > 0);
-  track.instrument.setHumanize(1);
+  track.setHumanize(1);
   assert.deepEqual(announced, ['humanize'], 'no pattern announcement');
-  assert.equal(JSON.stringify(instrument.store.view.toJSON()), pattern);
+  assert.equal(JSON.stringify(track.pattern.toJSON()), pattern);
   const human = velocities();
   assert.notDeepEqual(human, plain);
   assert.deepEqual(velocities(), human, 'repeatable');
   assert.ok(human.every((v, i) => v <= plain[i] + 1e-9));
 });
 
-test('Track.setGeneratorOptions regenerates from the seed; every mode works; locked keeps the pattern but remembers the options', () => {
-  const { track, instrument, pattern } = makeTrack('bass');
-  track.setGeneratorOptions({ mode: 'bass', bassPattern: 'eighths', density: 1 });
+test('Track.tuneGenerator regenerates from the seed; every mode works; locked keeps the pattern but remembers the options', () => {
+  const { track, pattern } = makeTrack('bass');
+  track.tuneGenerator({ mode: 'bass', bassPattern: 'eighths', density: 1 });
   assert.equal(activeCount(pattern()), 4 * 8, 'eighths: 8 notes in each of the 4 bars');
-  track.setGeneratorOptions({ mode: 'arpeggio', arpPattern: 'up16', density: 1 });
+  track.tuneGenerator({ mode: 'arpeggio', arpPattern: 'up16', density: 1 });
   assert.equal(activeCount(pattern()), 4 * 16);
-  track.setGeneratorOptions({ mode: 'phrase', density: 1 });
+  track.tuneGenerator({ mode: 'phrase', density: 1 });
   const dense = activeCount(pattern());
-  track.setGeneratorOptions({ density: 0 });
+  track.tuneGenerator({ density: 0 });
   assert.ok(activeCount(pattern()) < dense, 'a sparser phrase has fewer notes');
-  assert.throws(() => track.setGeneratorOptions({ mode: 'nope' }), RangeError, 'a bad mode is rejected');
-  assert.equal(instrument.get('generatorOptions').mode, 'phrase');
-  instrument.setLocked(true);
+  assert.throws(() => track.tuneGenerator({ mode: 'nope' }), RangeError, 'a bad mode is rejected');
+  assert.equal(track.get('generatorOptions').mode, 'phrase');
+  track.setLocked(true);
   const frozen = JSON.stringify(pattern().toJSON());
-  track.setGeneratorOptions({ density: 1 });
-  assert.equal(instrument.get('generatorOptions').density, 1, 'the option is remembered');
+  track.tuneGenerator({ density: 1 });
+  assert.equal(track.get('generatorOptions').density, 1, 'the option is remembered');
   assert.equal(JSON.stringify(pattern().toJSON()), frozen, 'but a locked pattern stays');
 });
 
 test('Track.generate: a new seed each press, deterministic from the seed, in the instrument key, locked is left alone', () => {
-  const { track, instrument, pattern, session } = makeTrack('lead');
+  const { track, pattern, session } = makeTrack('lead');
   const first = JSON.stringify(pattern().toJSON());
-  const seed = instrument.get('generatorOptions').seed;
+  const seed = track.get('generatorOptions').seed;
   assert.equal(track.generate(), true);
-  assert.notEqual(instrument.get('generatorOptions').seed, seed, 'Generate draws a new seed');
+  assert.notEqual(track.get('generatorOptions').seed, seed, 'Generate draws a new seed');
   assert.notEqual(JSON.stringify(pattern().toJSON()), first);
-  track.setGeneratorOptions({ seed });
+  track.tuneGenerator({ seed });
   assert.equal(JSON.stringify(pattern().toJSON()), first, 'putting the old seed back gives the old pattern');
   session.setKey({ root: 'D', scaleType: 'dorian' });
   track.onSongHarmonyChanged();
   track.generate();
   const pool = new Set(track.rowNotes());
   assert.ok(usedNotes(pattern()).every((note) => pool.has(note)));
-  instrument.setLocked(true);
+  track.setLocked(true);
   const frozen = JSON.stringify(pattern().toJSON());
-  const frozenSeed = instrument.get('generatorOptions').seed;
+  const frozenSeed = track.get('generatorOptions').seed;
   assert.equal(track.generate(), false);
   assert.equal(JSON.stringify(pattern().toJSON()), frozen);
-  assert.equal(instrument.get('generatorOptions').seed, frozenSeed, 'a refused Generate keeps the seed');
+  assert.equal(track.get('generatorOptions').seed, frozenSeed, 'a refused Generate keeps the seed');
 });
 
 test('Track link / unlink: a linked instrument follows the song, an unlinked one keeps its own key and progression', () => {
   const { track: lead, session } = makeTrack('lead');
   const { track: bass } = makeTrack('bass', { session });
-  const rootOf = (track) => track.instrument.store.view.bar(0).find((step) => step.on).note;
+  const rootOf = (track) => track.pattern.bar(0).find((step) => step.on).note;
   assert.deepEqual(lead.context().key, session.key);
-  lead.setLinked(false);
-  assert.equal(lead.instrument.get('linked'), false);
+  lead.relink(false);
+  assert.equal(lead.get('linked'), false);
   assert.deepEqual(lead.context(), { key: session.key, progression: session.progression }, 'unlinking starts from the song');
   lead.setOwnKey({ root: 'F#', scaleType: 'phrygian' });
   lead.setOwnProgression([0, 4]);
   assert.deepEqual(lead.context(), { key: { root: 'F#', scaleType: 'phrygian' }, progression: [0, 4] });
-  assert.equal(lead.instrument.store.bars, 2);
+  assert.equal(lead.pattern.bars, 2);
   const pool = new Set(lead.rowNotes());
-  assert.ok(usedNotes(lead.instrument.store.view).every((note) => pool.has(note)), 'generated in its own scale');
+  assert.ok(usedNotes(lead.pattern).every((note) => pool.has(note)), 'generated in its own scale');
 
-  const own = JSON.stringify(lead.instrument.store.view.toJSON());
+  const own = JSON.stringify(lead.pattern.toJSON());
   session.setKey({ root: 'G' });
   session.setProgression([0, 3, 4, 0, 5]);
   lead.onSongHarmonyChanged();
   bass.onSongHarmonyChanged();
-  assert.equal(JSON.stringify(lead.instrument.store.view.toJSON()), own, 'an unlinked instrument ignores the song');
-  assert.equal(bass.instrument.store.bars, 5, 'a linked one follows it');
-  assert.equal(bass.instrument.store.edited.length, 5);
+  assert.equal(JSON.stringify(lead.pattern.toJSON()), own, 'an unlinked instrument ignores the song');
+  assert.equal(bass.pattern.bars, 5, 'a linked one follows it');
+  assert.equal(bass.editedBars.length, 5);
   assert.ok(rootOf(bass).startsWith('G'), 'and its bass line follows the root of the new key');
 
-  lead.setLinked(true);
-  assert.equal(lead.instrument.store.bars, 5, 're-linking brings the song progression back');
+  lead.relink(true);
+  assert.equal(lead.pattern.bars, 5, 're-linking brings the song progression back');
   assert.deepEqual(lead.context().key, { root: 'G', scaleType: 'aeolian' });
 });
 
@@ -558,30 +562,30 @@ test('Track: the pattern is as long as the progression (16 steps a bar); a locke
   for (const length of [1, 3, 8]) {
     session.setProgression(Array.from({ length }, (_, i) => i % 7));
     bass.onSongHarmonyChanged();
-    assert.equal(bass.instrument.store.view.length, length * 16);
+    assert.equal(bass.pattern.length, length * 16);
   }
   session.setProgression([0, 5, 2, 6]);
   bass.onSongHarmonyChanged();
-  arp.setLinked(false);
+  arp.relink(false);
   arp.setOwnProgression([0, 3]);
-  assert.equal(arp.instrument.store.view.length, 32);
-  assert.equal(bass.instrument.store.view.length, 64);
-  bass.instrument.setLocked(true);
-  const lockedNotes = bass.instrument.store.view.bar(0).map((step) => step.note);
+  assert.equal(arp.pattern.length, 32);
+  assert.equal(bass.pattern.length, 64);
+  bass.setLocked(true);
+  const lockedNotes = bass.pattern.bar(0).map((step) => step.note);
   session.setProgression([0, 1]);
   bass.onSongHarmonyChanged();
-  assert.equal(bass.instrument.store.view.length, 32, 'a locked pattern is cut to the progression, not regenerated');
-  assert.deepEqual(bass.instrument.store.view.bar(0).map((step) => step.note), lockedNotes);
+  assert.equal(bass.pattern.length, 32, 'a locked pattern is cut to the progression, not regenerated');
+  assert.deepEqual(bass.pattern.bar(0).map((step) => step.note), lockedNotes);
 });
 
 test('Track: a manual edit marks its bar and keeps it through option changes until Generate is pressed again', () => {
-  const { track, instrument, pattern, session } = makeTrack('bass');
+  const { track, pattern, session } = makeTrack('bass');
   const bar = (n) => pattern().bar(n).map((step) => ({ ...step }));
   track.editStep(16 + 3, { on: true, note: 'E3', accent: true, slide: false });
-  assert.deepEqual(instrument.store.edited, [false, true, false, false]);
+  assert.deepEqual(track.editedBars, [false, true, false, false]);
   const mine = bar(1);
   const other = bar(2);
-  track.setGeneratorOptions({ bassPattern: 'pulse16', density: 1 });
+  track.tuneGenerator({ bassPattern: 'pulse16', density: 1 });
   assert.deepEqual(bar(1), mine, 'the edited bar stays');
   assert.notDeepEqual(bar(2), other, 'the others follow the new settings');
   session.setKey({ root: 'E' });
@@ -589,78 +593,115 @@ test('Track: a manual edit marks its bar and keeps it through option changes unt
   assert.deepEqual(bar(1), mine, 'also when the key changes');
   track.generate();
   assert.notDeepEqual(bar(1), mine, 'Generate replaces it');
-  assert.deepEqual(instrument.store.edited, [false, false, false, false]);
+  assert.deepEqual(track.editedBars, [false, false, false, false]);
 });
 
-test('Track: step edits go through the pattern store and are strict; clear empties it; stepsToCode writes Strudel code', () => {
-  const { track, instrument, pattern } = makeTrack('arp');
+test('Track: step edits go through the pattern store and are strict; clear empties it; writeStepsAsCode writes Strudel code', () => {
+  const { track, pattern } = makeTrack('arp');
   const announced = [];
-  instrument.subscribe((part) => announced.push(part));
+  track.subscribe((part) => announced.push(part));
   track.editStep(3, { on: true, note: 'E4', accent: true, slide: true });
   assert.deepEqual(pattern().step(3), { on: true, note: 'E4', accent: true, slide: true, lengthSteps: 1 });
   assert.deepEqual(announced, ['pattern']);
   assert.throws(() => track.editStep(99, { on: true }), RangeError);
   track.clearPattern();
   assert.ok(isEmpty(pattern()));
-  assert.deepEqual(instrument.store.edited, [true, true, true, true]);
-  track.setGeneratorOptions({ mode: 'phrase' });
-  const code = track.stepsToCode();
-  assert.equal(instrument.get('code'), code);
+  assert.deepEqual(track.editedBars, [true, true, true, true]);
+  track.tuneGenerator({ mode: 'phrase' });
+  track.writeStepsAsCode();
+  const code = track.get('code');
   assert.match(code, /^\/\/ Arp · .+ · C Aeolian \(minor\)\n/);
 });
 
 test('Track: the Strudel source plays the code once it is evaluated; broken code keeps the last good pattern; steps are untouched', async () => {
-  const { track, instrument } = makeTrack('bass');
+  const { track } = makeTrack('bass');
   const stepsEvents = track.source.eventsBetween(0, 1);
   assert.ok(stepsEvents.length > 0);
-  instrument.setCode('note("c2 c3")');
-  instrument.setSource('strudel');
+  track.setCode('note("c2 c3")');
+  track.setSource('strudel');
   assert.deepEqual(track.source.eventsBetween(0, 1), [], 'Strudel mode before the code is evaluated is silent');
   assert.deepEqual(await track.evaluateCode(), { ok: true });
   assert.deepEqual(track.source.eventsBetween(0, 1).map((e) => e.note), ['C2', 'C3']);
-  instrument.setCode('note("c2"');
+  track.setCode('note("c2"');
   assert.equal((await track.evaluateCode()).ok, false);
   assert.equal(track.source.eventsBetween(0, 1).length, 2, 'the last good pattern keeps playing');
-  instrument.setSource('steps');
+  track.setSource('steps');
   assert.deepEqual(track.source.eventsBetween(0, 1).map((e) => e.note), stepsEvents.map((e) => e.note));
 });
 
 test('Track.source is pure: asking never changes the pattern, however often and in whatever order', () => {
-  const { track, instrument } = makeTrack('bass');
-  instrument.setGeneratorOptions({ variation: 'fresh' });
-  instrument.setEvolveSettings({ enabled: true, everyBars: 1, probability: 1 });
-  const before = JSON.stringify(instrument.store.view.toJSON());
+  const { track } = makeTrack('bass');
+  track.tuneGenerator({ variation: 'fresh' });
+  track.setEvolveSettings({ enabled: true, everyBars: 1, probability: 1 });
+  const before = JSON.stringify(track.pattern.toJSON());
   for (let tick = 0; tick < 6 * 16; tick++) track.source.eventsBetween(tick / 16, (tick + 1) / 16);
   track.source.eventsBetween(40, 41);
   track.source.eventsBetween(0, 1);
-  assert.equal(JSON.stringify(instrument.store.view.toJSON()), before);
+  assert.equal(JSON.stringify(track.pattern.toJSON()), before);
 });
 
 test('Track: evolving at the bar line (onBar) replaces the pattern; the song form and intensity gate only the sound', () => {
-  const { track, instrument } = makeTrack('bass');
-  instrument.setEvolveSettings({ enabled: true, everyBars: 1, probability: 1 });
-  const before = JSON.stringify(instrument.store.view.toJSON());
+  const { track } = makeTrack('bass');
+  track.setEvolveSettings({ enabled: true, everyBars: 1, probability: 1 });
+  const before = JSON.stringify(track.pattern.toJSON());
   for (let bar = 1; bar <= 3; bar++) track.onBar(bar);
-  assert.notEqual(JSON.stringify(instrument.store.view.toJSON()), before);
+  assert.notEqual(JSON.stringify(track.pattern.toJSON()), before);
 });
 
 test('Track.patch / loadPatch round-trip the voice and effects; anything else is a PatchFormatError and changes nothing', () => {
-  const { track, instrument } = makeTrack('lead');
-  instrument.setParams({ cutoff: 1500, waveform: 'square' });
-  instrument.setFx({ delaySend: 0.6 });
-  const file = JSON.parse(JSON.stringify(track.patch()));
+  const { track } = makeTrack('lead');
+  track.setParams({ cutoff: 1500, waveform: 'square' });
+  track.setFx({ delaySend: 0.6 });
+  const file = JSON.parse(JSON.stringify(track.exportPatch()));
   const other = makeTrack('arp');
   other.track.loadPatch(file);
-  assert.equal(other.instrument.get('params').cutoff, 1500);
-  assert.equal(other.instrument.get('params').waveform, 'square');
-  assert.equal(other.instrument.get('fx').delaySend, 0.6);
-  const before = JSON.stringify(other.instrument.state.params);
+  assert.equal(other.track.get('params').cutoff, 1500);
+  assert.equal(other.track.get('params').waveform, 'square');
+  assert.equal(other.track.get('fx').delaySend, 0.6);
+  const before = JSON.stringify(other.track.state.params);
   for (const bad of [null, 5, {}, { format: 'other' }, { format: file.format, params: 'x' }]) {
     assert.throws(() => other.track.loadPatch(bad), PatchFormatError);
   }
-  assert.equal(JSON.stringify(other.instrument.state.params), before);
+  assert.equal(JSON.stringify(other.track.state.params), before);
   other.track.loadPatch({ format: file.format, params: { cutoff: 700 } });
-  assert.equal(other.instrument.get('params').cutoff, 700);
+  assert.equal(other.track.get('params').cutoff, 700);
+});
+
+test('Track: the model and its collaborators are private; reading is get/state/pattern, changing is a verb; unknown parts are a RangeError', () => {
+  const { track } = makeTrack('bass');
+  for (const hidden of ['instrument', 'patternGenerator', 'evolvePolicy', 'strudel', 'store']) assert.equal(track[hidden], undefined, `${hidden} is not reachable`);
+  assert.equal(typeof track.pattern.set, 'undefined', 'the pattern is a read-only view');
+  assert.throws(() => { track.pattern.bars = 9; }, TypeError, 'and it cannot be changed through the Track either');
+  assert.throws(() => track.get('kazoo'), RangeError);
+  assert.throws(() => track.get('pattern'), RangeError, 'the pattern has its own getter');
+  assert.equal(new Instrument('bass', defaultInstrument('bass')).get('params') !== undefined, true);
+  assert.throws(() => new Instrument('bass', defaultInstrument('bass')).get('nope'), RangeError);
+  // thin verbs only forward: they announce the part and do nothing else
+  const announced = [];
+  track.subscribe((part) => announced.push(part));
+  const before = JSON.stringify(track.pattern.toJSON());
+  track.toggleMute(); track.toggleSolo(); track.toggleEvolve(); track.toggleLock(); track.setHumanize(0.4); track.setMinIntensity(0.2);
+  assert.deepEqual(announced, ['mixer', 'mixer', 'evolveSettings', 'locked', 'humanize', 'minIntensity']);
+  assert.equal(JSON.stringify(track.pattern.toJSON()), before, 'none of them touches the pattern');
+  assert.deepEqual([track.get('mixer').mute, track.get('mixer').solo, track.get('evolveSettings').enabled, track.get('locked')], [true, true, true, true]);
+  track.useExample('Acid line');
+  assert.match(track.get('code'), /note/);
+  assert.throws(() => track.useExample('nope'), RangeError);
+});
+
+test('Instrument.setLinked / setKey / setProgression announce and store, they never regenerate (the Track workflows do)', () => {
+  const probe = new Instrument('lead', defaultInstrument('lead'));
+  const before = JSON.stringify(probe.store.view.toJSON());
+  probe.setLinked(false);
+  probe.setKey({ root: 'F' });
+  probe.setProgression([0, 3]);
+  assert.equal(JSON.stringify(probe.store.view.toJSON()), before, 'the model leaves the pattern as it was');
+  const { track, pattern } = makeTrack('lead');
+  const first = JSON.stringify(pattern().toJSON());
+  track.relink(false);
+  track.setOwnProgression([0, 3]);
+  assert.notEqual(JSON.stringify(pattern().toJSON()), first, 'the Track workflow regenerates');
+  assert.equal(pattern().bars, 2);
 });
 
 // ---------- channel binding
@@ -679,7 +720,7 @@ function fakeChannels() {
 }
 
 function makeTracks(session) {
-  return Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: defaultInstrument(id, session), song: session })]));
+  return Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: defaultInstrument(id, session), session })]));
 }
 
 test('ChannelBinding: an instrument\'s voice and effects go to its own channel only; every mixer change re-sends every mix (solo crosses instruments)', () => {
@@ -687,27 +728,27 @@ test('ChannelBinding: an instrument\'s voice and effects go to its own channel o
   const tracks = makeTracks(session);
   const channels = fakeChannels();
   const binding = new ChannelBinding({ tracks, channels, session });
-  binding.applyAll();
+  binding.applyMixers();
   const audible = () => INSTRUMENT_IDS.map((id) => channels[id].applied.mixer.at(-1).audible);
   assert.deepEqual(audible(), [true, true, true]);
   const paramCalls = INSTRUMENT_IDS.map((id) => channels[id].applied.params.length);
 
-  tracks.lead.instrument.setParams({ cutoff: 2222 });
+  tracks.lead.setParams({ cutoff: 2222 });
   assert.equal(channels.lead.applied.params.at(-1).cutoff, 2222);
   assert.equal(channels.bass.applied.params.length, paramCalls[0], 'the other channels are not touched');
-  tracks.arp.instrument.setFx({ delaySend: 0.9 });
+  tracks.arp.setFx({ delaySend: 0.9 });
   assert.equal(channels.arp.applied.fx.at(-1)[0].delaySend, 0.9);
   assert.equal(channels.arp.applied.fx.at(-1)[1], session.bpm);
 
-  tracks.bass.instrument.setMixer({ mute: true });
+  tracks.bass.setMixer({ mute: true });
   assert.deepEqual(audible(), [false, true, true]);
-  tracks.lead.instrument.setMixer({ solo: true });
+  tracks.lead.setMixer({ solo: true });
   assert.deepEqual(audible(), [false, true, false], 'a solo on one channel silences the others, which were not changed');
-  tracks.arp.instrument.setMixer({ solo: true });
+  tracks.arp.setMixer({ solo: true });
   assert.deepEqual(audible(), [false, true, true], 'several solos');
-  tracks.bass.instrument.setMixer({ solo: true });
+  tracks.bass.setMixer({ solo: true });
   assert.deepEqual(audible(), [true, true, true], 'solo overrides the channel\'s own mute');
-  tracks.lead.instrument.setMixer({ volumeDb: -20, pan: -0.7 });
+  tracks.lead.setMixer({ volumeDb: -20, pan: -0.7 });
   assert.deepEqual(channels.lead.applied.mixer.at(-1), { volumeDb: -20, pan: -0.7, audible: true });
 
   const fxCalls = channels.bass.applied.fx.length;
@@ -717,7 +758,7 @@ test('ChannelBinding: an instrument\'s voice and effects go to its own channel o
   assert.equal(channels.bass.applied.fx.length, fxCalls + 1);
 
   binding.dispose();
-  tracks.lead.instrument.setParams({ cutoff: 100 });
+  tracks.lead.setParams({ cutoff: 100 });
   assert.notEqual(channels.lead.applied.params.at(-1).cutoff, 100, 'a disposed binding no longer listens');
 });
 
@@ -731,7 +772,7 @@ function fakePlayer() {
     setSwing(swing) { this.swing = swing; },
     async start() { this.isPlaying = true; this.calls.push('start'); },
     stop() { this.isPlaying = false; this.calls.push('stop'); },
-    setBpm(bpm) { this.bpm = Math.min(MAX_BPM, Math.max(MIN_BPM, bpm)); },
+    setBpm(bpm) { this.bpm = bpm; },
   };
 }
 
@@ -739,16 +780,16 @@ function setupController(overrides = {}) {
   const calls = [];
   const player = overrides.player ?? fakePlayer();
   const initial = hydrateSession(null);
-  const state = new SessionState(initial);
+  const state = SessionState.fromSaved(initial);
   const ui = new UiState(initial.ui);
-  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: initial.instruments[id], song: state })]));
+  const tracks = Object.fromEntries(INSTRUMENT_IDS.map((id) => [id, new Track({ id, state: initial.instruments[id], session: state })]));
   const channels = fakeChannels();
   const master = { volume: null, setVolume(db) { this.volume = db; }, level: () => 0.25, input: {}, dispose() {} };
   const binding = new ChannelBinding({ tracks, channels, session: state });
   const saves = [];
   const store = { scheduleSave: (getSnapshot) => saves.push(getSnapshot) };
   const controller = new AppController({
-    player, tracks, channels, master, binding, state, ui, store,
+    player, tracks, channels, master, binding, session: state, ui, store,
     ensureAudio: async () => calls.push('ensureAudio'), ...overrides,
   });
   const events = [];
@@ -756,15 +797,18 @@ function setupController(overrides = {}) {
   return { controller, player, tracks, channels, master, saves, events, calls, initial, state, ui, binding };
 }
 
-test('AppController: construction applies the tempo, swing, master volume and the mixer rules to the audio', () => {
-  const { player, master, channels, initial } = setupController();
-  assert.equal(player.bpm, initial.bpm);
-  assert.equal(player.swing, initial.swing);
-  assert.equal(master.volume, initial.masterDb);
+test('the audio is built in the state of the session (initialChannelStates), so constructing the controller pushes nothing into it', () => {
+  const { player, master, channels, initial, state, tracks } = setupController();
+  assert.deepEqual([player.calls, master.volume], [[], null], 'nothing is pushed into the player or the master');
+  for (const id of INSTRUMENT_IDS) assert.deepEqual([channels[id].applied.params, channels[id].applied.fx, channels[id].applied.mixer], [[], [], []]);
+  const states = initialChannelStates({ tracks, session: state });
+  assert.deepEqual(Object.keys(states), INSTRUMENT_IDS);
   for (const id of INSTRUMENT_IDS) {
-    const [applied] = channels[id].applied.mixer;
-    assert.deepEqual(applied, { volumeDb: initial.instruments[id].mixer.volumeDb, pan: initial.instruments[id].mixer.pan, audible: true });
+    const { mixer, params, fx } = initial.instruments[id];
+    assert.deepEqual(states[id], { params, fx, mixer: { volumeDb: mixer.volumeDb, pan: mixer.pan, audible: true }, bpm: initial.bpm });
   }
+  tracks.lead.setMixer({ solo: true });
+  assert.deepEqual(INSTRUMENT_IDS.map((id) => initialChannelStates({ tracks, session: state })[id].mixer.audible), [false, true, false], 'mute and solo are evaluated over all channels');
 });
 
 test('AppController: togglePlay starts and stops and tells listeners; a double click while starting is ignored', async () => {
@@ -804,7 +848,7 @@ test('AppController.stop is idempotent: silent when already stopped, and it canc
   events.length = 0;
   controller.stop();
   controller.stop();
-  assert.deepEqual(events, [{ type: 'playing', playing: false }, { type: 'position', position: null }]);
+  assert.deepEqual(events, [{ type: 'playing', playing: false }, { type: 'playhead', playhead: null }]);
   assert.equal(player.calls.filter((c) => c === 'stop').length, 1);
   player.isStarting = true;
   controller.stop();
@@ -815,7 +859,7 @@ test('AppController: a failing audio start, audition or listener is reported as 
   const { controller, player, events } = setupController();
   player.start = async () => { throw new Error('AudioContext could not start'); };
   await controller.togglePlay();
-  assert.deepEqual(events.filter((e) => e.type !== 'instrument'), [{ type: 'error', message: 'AudioContext could not start' }, { type: 'playing', playing: false }, { type: 'position', position: null }]);
+  assert.deepEqual(events.filter((e) => e.type !== 'instrument'), [{ type: 'error', message: 'AudioContext could not start' }, { type: 'playing', playing: false }, { type: 'playhead', playhead: null }]);
   let fail = true;
   const audition = setupController({ ensureAudio: async () => { if (fail) throw new Error('blocked'); } });
   await audition.controller.auditionNote('bass', 'C2');
@@ -837,32 +881,39 @@ test('AppController: a throwing view listener is routed to the error event, once
   assert.deepEqual(events.filter((e) => e.type === 'error'), [{ type: 'error', message: 'the view crashed' }], 'one report, even though the failing listener also failed on the error event');
 });
 
-test('AppController: the Player\'s position and failures come out as controller events; the end of a song stops playback', async () => {
+test('AppController: the Player\'s steps and failures come out as controller events; the bar line ends a song that does not loop', async () => {
   const { controller, player, events, state } = setupController();
   await controller.togglePlay();
   events.length = 0;
-  player.emit({ type: 'position', step: 3, bar: 5 });
-  assert.deepEqual(events, [{ type: 'position', position: { step: 3, bar: 5, song: state.positionAt(5) } }]);
+  player.emit({ type: 'step', step: 3, bar: 5 });
+  assert.deepEqual(events, [{ type: 'playhead', playhead: { step: 3, bar: 5, song: state.songPositionAt(5) } }]);
   events.length = 0;
+  player.emit({ type: 'bar', bar: 5 });
+  assert.deepEqual(events, [], 'a bar line inside the song says nothing');
   player.emit({ type: 'error', laneId: 'lead', stage: 'source', error: new Error('boom') });
   assert.deepEqual(events, [{ type: 'error', message: 'Lead: boom' }]);
   events.length = 0;
   state.setForm({ ...state.form, loop: false });
-  player.emit({ type: 'position', step: 0, bar: 10_000 });
-  assert.ok(!player.isPlaying, 'a song that does not loop has ended');
-  assert.deepEqual(events.map((e) => e.type), ['playing', 'position']);
+  player.emit({ type: 'step', step: 0, bar: 10_000 });
+  assert.ok(player.isPlaying, 'the display clock alone does not end the song (it pauses in a hidden tab)');
+  assert.deepEqual(events, [], 'and a step beyond the song shows nothing');
+  player.emit({ type: 'bar', bar: 10_000 });
+  assert.ok(!player.isPlaying, 'a song that does not loop has ended at its bar line');
+  assert.deepEqual(events.map((e) => e.type), ['playing', 'playhead']);
 });
 
 test('AppController.restore evaluates the Strudel text of every instrument saved in Strudel mode; a failure is an error event', async () => {
   const { controller, tracks, events } = setupController();
-  tracks.bass.instrument.setCode('note("c2 c3")');
-  tracks.bass.instrument.setSource('strudel');
-  tracks.arp.instrument.setCode('note("c4"');
-  tracks.arp.instrument.setSource('strudel');
+  tracks.bass.setCode('note("c2 c3")');
+  tracks.bass.setSource('strudel');
+  tracks.arp.setCode('note("c4"');
+  tracks.arp.setSource('strudel');
   events.length = 0;
   await controller.restore();
   assert.deepEqual(tracks.bass.source.eventsBetween(0, 1).map((e) => e.note), ['C2', 'C3'], 'it sounds after a reload');
-  assert.equal(tracks.lead.strudel.eventsBetween(0, 1).length, 0, 'steps instruments are not evaluated');
+  tracks.lead.setCode('note("c5")');
+  tracks.lead.setSource('strudel');
+  assert.equal(tracks.lead.source.eventsBetween(0, 1).length, 0, 'an instrument that was in steps mode was not evaluated');
   const errors = events.filter((e) => e.type === 'error');
   assert.equal(errors.length, 1);
   assert.match(errors[0].message, /^Arp: /);
@@ -876,7 +927,7 @@ test('AppController: a BPM change re-derives every channel\'s synced effects and
   for (const id of INSTRUMENT_IDS) {
     const [fx, bpm] = channels[id].applied.fx.at(-1);
     assert.equal(bpm, 150);
-    assert.deepEqual(fx, controller.instrumentState(id).fx);
+    assert.deepEqual(fx, controller.track(id).get('fx'));
   }
   controller.setBpm(9999);
   assert.equal(controller.bpm, MAX_BPM);
@@ -889,35 +940,34 @@ test('AppController: a BPM change re-derives every channel\'s synced effects and
 
 test('AppController: instrument changes are announced once, persisted, and reach the controller\'s subscribers with their part', () => {
   const { controller, events, saves, tracks } = setupController();
-  tracks.lead.instrument.setParams({ cutoff: 2222 });
-  tracks.arp.instrument.setFx({ delaySend: 0.9 });
+  tracks.lead.setParams({ cutoff: 2222 });
+  tracks.arp.setFx({ delaySend: 0.9 });
   assert.deepEqual(events.map((e) => [e.type, e.id, e.part]), [['instrument', 'lead', 'params'], ['instrument', 'arp', 'fx']]);
   assert.equal(saves.length, 2, 'every change schedules a save');
   assert.equal(saves.at(-1)().instruments.lead.params.cutoff, 2222);
   assert.throws(() => controller.track('kazoo'), RangeError);
-  assert.throws(() => controller.instrumentState('kazoo'), RangeError);
   assert.equal(controller.track('lead'), tracks.lead);
 });
 
 test('AppController: master volume, key, view, face and levels', () => {
   const { controller, master, events, saves } = setupController();
-  controller.setMasterVolume(-12);
+  controller.setMasterVolumeDb(-12);
   assert.equal(master.volume, -12);
-  controller.setMasterVolume(100);
-  assert.equal(controller.masterDb, 6);
-  assert.throws(() => controller.setMasterVolume(NaN), TypeError);
+  controller.setMasterVolumeDb(100);
+  assert.equal(controller.masterVolumeDb, 6);
+  assert.throws(() => controller.setMasterVolumeDb(NaN), TypeError);
   controller.setKey({ root: 'A' });
   assert.deepEqual(controller.key, { root: 'A', scaleType: 'aeolian' });
   assert.throws(() => controller.setKey({ scaleType: 'nope' }), RangeError);
   assert.equal(controller.key.scaleType, 'aeolian', 'a bad scale is rejected and the key stays');
   controller.setKey({ scaleType: 'dorian' });
-  assert.deepEqual(controller.track('bass').rowNotes(), scalePool({ root: 'A', scaleType: 'dorian' }, controller.instrumentState('bass').generatorOptions.octave));
-  controller.selectView('lead');
-  controller.selectView(MIXER_VIEW);
-  controller.selectView(SONG_VIEW);
-  assert.equal(controller.view, SONG_VIEW);
-  assert.throws(() => controller.selectView('tape'), RangeError);
-  assert.equal(controller.view, SONG_VIEW);
+  assert.deepEqual(controller.track('bass').rowNotes(), scalePool({ root: 'A', scaleType: 'dorian' }, controller.track('bass').get('generatorOptions').octave));
+  controller.ui.setView('lead');
+  controller.ui.setView(MIXER_VIEW);
+  controller.ui.setView(SONG_VIEW);
+  assert.equal(controller.ui.view, SONG_VIEW);
+  assert.throws(() => controller.ui.setView('tape'), RangeError);
+  assert.equal(controller.ui.view, SONG_VIEW);
   controller.ui.setFace('lead', 'synth');
   controller.ui.setAdvanced('lead', true);
   assert.deepEqual(controller.levels(), { bass: 0.5, lead: 0.5, arp: 0.5, master: 0.25 });
@@ -929,21 +979,21 @@ test('AppController: master volume, key, view, face and levels', () => {
 
 test('AppController: a key or progression change gives the linked instruments new music in it', () => {
   const { controller, tracks } = setupController();
-  const bars = (id) => tracks[id].instrument.store.bars;
+  const bars = (id) => tracks[id].pattern.bars;
   controller.setProgression([0, 3, 4, 0, 5]);
   assert.deepEqual(INSTRUMENT_IDS.map(bars), [5, 5, 5]);
-  tracks.lead.setLinked(false);
+  tracks.lead.relink(false);
   controller.setProgression([0, 3]);
   assert.deepEqual(INSTRUMENT_IDS.map(bars), [2, 5, 2]);
-  const before = JSON.stringify(tracks.bass.instrument.store.view.toJSON());
+  const before = JSON.stringify(tracks.bass.pattern.toJSON());
   controller.setKey({ root: 'F#' });
-  assert.notEqual(JSON.stringify(tracks.bass.instrument.store.view.toJSON()), before);
+  assert.notEqual(JSON.stringify(tracks.bass.pattern.toJSON()), before);
   assert.throws(() => controller.setProgression([]), RangeError);
   assert.deepEqual(controller.progression, [0, 3]);
 });
 
 test('AppController song settings: intensity, swing and form are applied, persisted and announced; numbers are strict', () => {
-  const { controller, player, events, saves } = setupController();
+  const { controller, player, events, saves, state } = setupController();
   controller.setIntensity(0.4);
   controller.setIntensity(7);
   assert.equal(controller.intensity, 1);
@@ -959,15 +1009,15 @@ test('AppController song settings: intensity, swing and form are applied, persis
   assert.deepEqual(events.map((e) => e.type), ['intensity', 'intensity', 'swing', 'swing', 'form']);
   const saved = saves.at(-1)();
   assert.deepEqual([saved.intensity, saved.swing, saved.form.loopFrom], [1, MAX_SWING, 3]);
-  assert.equal(controller.positionAt(0).section, 0);
-  assert.equal(controller.positionAt(10_000), null, 'a song that does not loop ends');
+  assert.equal(state.songPositionAt(0).sectionIndex, 0);
+  assert.equal(state.songPositionAt(10_000), null, 'a song that does not loop ends');
 });
 
 test('AppController intensity gating: an instrument below its threshold is silent in the source, and only there', () => {
   const { controller, tracks, channels } = setupController();
   const sounds = (id, bar = 14) => tracks[id].source.eventsBetween(bar, bar + 1).length > 0;
-  tracks.lead.instrument.setMinIntensity(0.6);
-  tracks.arp.instrument.setMinIntensity(0.3);
+  tracks.lead.setMinIntensity(0.6);
+  tracks.arp.setMinIntensity(0.3);
   controller.setIntensity(1);
   assert.deepEqual(INSTRUMENT_IDS.map((id) => sounds(id)), [true, true, true], 'section 3 plays every instrument at full intensity');
   controller.setIntensity(0.5);
@@ -975,13 +1025,13 @@ test('AppController intensity gating: an instrument below its threshold is silen
   controller.setIntensity(0.2);
   assert.deepEqual(INSTRUMENT_IDS.map((id) => sounds(id)), [true, false, false]);
   controller.setIntensity(0);
-  tracks.bass.instrument.setMinIntensity(0.1);
+  tracks.bass.setMinIntensity(0.1);
   assert.deepEqual(INSTRUMENT_IDS.map((id) => sounds(id)), [false, false, false]);
-  assert.ok(INSTRUMENT_IDS.every((id) => channels[id].applied.mixer.at(-1).audible), 'the mixer mute is not involved');
+  assert.ok(INSTRUMENT_IDS.every((id) => channels[id].applied.mixer.length === 0), 'the mixer is not involved: intensity gates the source only');
 });
 
 test('AppController: playback follows the form; an instrument sounds only in sections where it is active', () => {
-  const { controller, tracks } = setupController();
+  const { controller, tracks, state } = setupController();
   // standard form: bars 0-3 bass only, 4-11 bass+arp, 12-19 all three, 20-23 arp only, 24-31 bass+lead
   const active = (id, bar) => tracks[id].source.eventsBetween(bar, bar + 1).length > 0;
   assert.deepEqual(INSTRUMENT_IDS.map((id) => active(id, 1)), [true, false, false]);
@@ -990,21 +1040,28 @@ test('AppController: playback follows the form; an instrument sounds only in sec
   assert.deepEqual(INSTRUMENT_IDS.map((id) => active(id, 26)), [true, true, false]);
   controller.setIntensity(1);
   assert.deepEqual(INSTRUMENT_IDS.map((id) => active(id, 14)), [true, true, true]);
-  const loops = controller.positionAt(32 + 5);
-  assert.equal(loops.section, 1, 'the song loops back to the loop section');
+  const loops = state.songPositionAt(32 + 5);
+  assert.equal(loops.sectionIndex, 1, 'the song loops back to the loop section');
 });
 
 test('AppController.loadPatch applies a patch to one instrument; a file that is not a patch is an error event and changes nothing', () => {
   const { controller, tracks, events } = setupController();
-  tracks.lead.instrument.setParams({ cutoff: 1500 });
-  const file = JSON.parse(JSON.stringify(tracks.lead.patch()));
+  tracks.lead.setParams({ cutoff: 1500 });
+  const file = JSON.parse(JSON.stringify(tracks.lead.exportPatch()));
   events.length = 0;
   controller.loadPatch('bass', file);
-  assert.equal(tracks.bass.instrument.get('params').cutoff, 1500);
-  const before = JSON.stringify(tracks.arp.instrument.state.params);
+  assert.equal(tracks.bass.get('params').cutoff, 1500);
+  const before = JSON.stringify(tracks.arp.state.params);
   controller.loadPatch('arp', { nope: true });
-  assert.equal(JSON.stringify(tracks.arp.instrument.state.params), before);
+  assert.equal(JSON.stringify(tracks.arp.state.params), before);
   assert.deepEqual(events.filter((e) => e.type === 'error'), [{ type: 'error', message: 'Arp: That file is not a Synth Lab patch.' }]);
+});
+
+test('AppController.loadPatch reports only a PatchFormatError; anything else is a bug and propagates', () => {
+  const { controller, tracks, events } = setupController();
+  tracks.lead.loadPatch = () => { throw new TypeError('a bug'); };
+  assert.throws(() => controller.loadPatch('lead', {}), TypeError);
+  assert.deepEqual(events.filter((e) => e.type === 'error'), []);
 });
 
 test('AppController.snapshot is a complete session and dispose stops listening and persisting', () => {

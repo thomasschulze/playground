@@ -1,13 +1,13 @@
 // The master bus: every channel feeds `input`; it ends in a volume, a limiter, a soft clip and the speakers.
 // Tone is injected. Implements `Master` (see app/ports.js).
 
-import { faderToDb } from '../domain/mixer-state.js';
+import { floorToSilence } from '../domain/mixer-state.js';
 
 export class MasterBus {
-  /** @param {typeof import('tone')} Tone @param {number} volumeDb */
-  constructor(Tone, volumeDb) {
+  /** @param {typeof import('tone')} Tone @param {{volumeDb: number}} options  the master volume to start at (see `MASTER_VOLUME_DEF`) */
+  constructor(Tone, { volumeDb }) {
     this.input = new Tone.Gain(1);
-    this._volume = new Tone.Volume(faderToDb(volumeDb));
+    this._volume = new Tone.Volume(floorToSilence(volumeDb));
     this._limiter = new Tone.Limiter(-3);
     // Tone's limiter is a fast compressor and can overshoot; tanh keeps whatever is left below full scale.
     this._softClip = new Tone.WaveShaper((x) => Math.tanh(x));
@@ -16,8 +16,9 @@ export class MasterBus {
     this._softClip.connect(this._meter);
   }
 
+  /** @param {number} db a validated master volume (see `MASTER_VOLUME_DEF`) */
   setVolume(db) {
-    this._volume.volume.value = faderToDb(db);
+    this._volume.volume.value = floorToSilence(db);
   }
 
   level() {

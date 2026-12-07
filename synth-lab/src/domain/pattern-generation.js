@@ -7,8 +7,9 @@
 // `generatePattern` is a dispatch over the MODES registry (notes of the mode -> thinning -> 303 layer -> variation).
 // Determinism: the same key + progression + options + pass index gives the same pattern, and so does the same input plus the
 // SAME `previous` pass (a "vary" pass keeps half of what came before, so it depends on it; pass 0 never does).
-// Error policy: options are sanitised (this is where the UI and saved sessions enter); a bad key in `generatePattern` is a
-// programmer error and throws.
+// Error policy: options are sanitised (this is where the UI and saved sessions enter) and so is the progression (an unusable
+// one becomes the default progression, and it is cut to MAX_PROGRESSION_BARS bars; a header that wants a strict check calls
+// `requireProgression` itself); a bad key in `generatePattern` is a programmer error and throws.
 
 import { createRng, variationSeed } from './rng.js';
 import { StepPattern } from './step-pattern.js';
@@ -49,30 +50,31 @@ export const MAX_SEED = 2_000_000_000;
  */
 
 /**
- * The generator modes. `thinned`: the density thins the notes of the mode (a phrase uses density itself).
- * @type {readonly {id: string, label: string, thinned: boolean, notes: (context: ModeContext) => GenerationNotes}[]}
+ * The generator modes. `thinned`: the density thins the notes of the mode (a phrase uses density itself); `options`: the keys of
+ * the GeneratorOptions that shape this mode (the UI shows exactly these, besides the ones every mode has).
+ * @type {readonly {id: 'bass'|'arpeggio'|'phrase', label: string, thinned: boolean, options: readonly string[], notes: (context: ModeContext) => GenerationNotes}[]}
  */
 export const MODES = Object.freeze([
   Object.freeze({
-    id: 'bass', label: 'Bass', thinned: true,
+    id: 'bass', label: 'Bass', thinned: true, options: Object.freeze(['bassPattern']),
     notes: ({ chords, options, rng, midiOf }) => ({
       phrase: null,
-      notes: chords.flatMap((chord, bar) => bassBar(options.bassPattern, rng).map((n) => ({
+      notes: chords.flatMap((chord, bar) => bassBar(rng, options.bassPattern).map((n) => ({
         step: bar * STEPS_PER_CYCLE + n.step, lengthSteps: n.lengthSteps, midi: midiOf(chord, n.octaveOffset),
       }))),
     }),
   }),
   Object.freeze({
-    id: 'arpeggio', label: 'Arpeggio', thinned: true,
+    id: 'arpeggio', label: 'Arpeggio', thinned: true, options: Object.freeze(['arpPattern']),
     notes: ({ chords, options, rng, midiOf, scaleLength }) => ({
       phrase: null,
-      notes: chords.flatMap((chord, bar) => arpeggioBar(options.arpPattern, rng).map((n) => ({
+      notes: chords.flatMap((chord, bar) => arpeggioBar(rng, options.arpPattern).map((n) => ({
         step: bar * STEPS_PER_CYCLE + n.step, lengthSteps: n.lengthSteps, midi: midiOf(arpeggioDegree(chord, n.toneIndex, scaleLength)),
       }))),
     }),
   }),
   Object.freeze({
-    id: 'phrase', label: 'Phrase', thinned: false,
+    id: 'phrase', label: 'Phrase', thinned: false, options: Object.freeze(['phraseLowDegree', 'phraseHighDegree']),
     notes: ({ chords, options, rng, midiOf, varying, previous }) => {
       const phraseOptions = { density: options.density, low: options.phraseLowDegree, high: options.phraseHighDegree };
       const phrase = varying && previous?.phrase ? varyPhrase(rng, previous.phrase, chords, phraseOptions) : generatePhrase(rng, chords, phraseOptions);
@@ -81,7 +83,14 @@ export const MODES = Object.freeze([
   }),
 ]);
 
-export const GENERATOR_MODES = Object.freeze(MODES.map(({ id, label }) => Object.freeze({ id, label })));
+export const GENERATOR_MODES = Object.freeze(MODES.map(({ id, label, options }) => Object.freeze({ id, label, options })));
+
+/** The name of generator mode `id`. @param {string} id @throws {RangeError} for an unknown mode */
+export function modeLabel(id) {
+  const mode = MODES.find((m) => m.id === id);
+  if (!mode) throw new RangeError(`Unknown generator mode: ${id}`);
+  return mode.label;
+}
 
 /** How the generated pattern changes from one pass through the progression to the next. */
 export const VARIATIONS = Object.freeze([

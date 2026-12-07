@@ -165,14 +165,21 @@ test('StepPatternSource: humanize lowers velocities repeatably, 0 leaves them al
   assert.ok(new Set(a).size > 8, 'the notes differ');
 });
 
-test('GatedSource silences a bar but still queries the wrapped source (so it keeps its rhythm)', () => {
+test('GatedSource judges each event by the bar its onset is in, and still queries the wrapped source (so it keeps its rhythm)', () => {
   let queries = 0;
-  const inner = { eventsBetween: () => { queries++; return [{ note: 'C2' }]; } };
-  const source = new GatedSource(inner, { isActive: (bar) => bar % 2 === 0 });
-  assert.deepEqual(source.eventsBetween(0, 1 / 16), [{ note: 'C2' }]);
+  const events = [0, 1 / 16, 1, 1 + 1 / 16, 2.5].map((startCycle) => ({ note: 'C2', startCycle }));
+  const inner = { eventsBetween: (from, to) => { queries++; return events.filter((e) => e.startCycle >= from && e.startCycle < to); } };
+  const asked = [];
+  const source = new GatedSource(inner, { isActive: (bar) => { asked.push(bar); return bar % 2 === 0; } });
+  assert.deepEqual(source.eventsBetween(0, 1 / 16).map((e) => e.startCycle), [0]);
   assert.deepEqual(source.eventsBetween(1, 1 + 1 / 16), []);
-  assert.deepEqual(source.eventsBetween(2.5, 2.6), [{ note: 'C2' }]);
+  assert.deepEqual(source.eventsBetween(2.5, 2.6).map((e) => e.startCycle), [2.5]);
   assert.equal(queries, 3);
+  // a query that spans a bar line is gated per event, not by the bar it starts in
+  assert.deepEqual(source.eventsBetween(0.5, 3).map((e) => e.startCycle), [2.5], 'bar 1 is silent, bar 2 plays');
+  asked.length = 0;
+  source.eventsBetween(0, 3);
+  assert.deepEqual(asked, [0, 1, 2], 'one question per bar that has events, not per event');
 });
 
 test('gainToAccent is the inverse of the gains the step pattern is written with', () => {

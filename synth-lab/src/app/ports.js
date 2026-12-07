@@ -25,17 +25,48 @@
  *   applyFx: (fx: import('../domain/fx-params.js').FxParams, bpm: number) => void,
  *   applyMixer: (mix: ChannelMix) => void,
  *   level: () => number,
- *   ready?: Promise<unknown>,
  *   dispose: () => void,
  * }} Channel
- *   `applyFx` re-derives every synced time from `bpm`; `level` is the output level 0..1 (for meters); `ready` (when present)
- *   resolves once the reverb's impulse response matches the latest settings (offline rendering waits for it)
+ *   `applyFx` re-derives every synced time from `bpm`; `level` is the output level 0..1 (for meters)
  */
 
 /**
  * What a channel needs to connect to a master bus.
  * @typedef {object} MasterInput
  * @property {any} input  a Tone node
+ */
+
+/**
+ * One voice of the arrangement as the Player sees it: what to play, what plays it, and what to do at the start of each bar.
+ * @typedef {object} LaneSpec
+ * @property {import('../domain/note-event.js').NoteSource} source
+ * @property {SoundEngine} engine
+ * @property {(bar: number) => void} [onBar]  called at the start of every bar (counted from the start of playback) before `source` is asked
+ */
+
+/**
+ * What the Player publishes (see `PlayerPort.subscribe`).
+ *  - `{type: 'bar', bar}`: the transport reached the start of bar `bar` (counted from the start of playback). It comes from the
+ *    audio clock itself, after the lanes have played, so it works in a hidden tab; whatever has to happen at a bar line happens here.
+ *  - `{type: 'step', step, bar}`: near the time step `step` of the bar sounds. DISPLAY ONLY (it rides the animation frames, which
+ *    pause in a hidden tab): it must not change the music or end the song.
+ *  - `{type: 'error', laneId, stage, error}`: a lane failed in `stage` 'bar' (its onBar), 'source' (its source) or 'engine' (its sound
+ *    engine). A failure is reported ONCE per lane and stage and stays quiet while it keeps happening; it is reported again after
+ *    that stage has worked and then fails anew. A failing tick never stops the transport.
+ * @typedef {{type: 'bar', bar: number} | {type: 'step', step: number, bar: number}
+ *   | {type: 'error', laneId: string, stage: 'bar'|'source'|'engine', error: Error}} PlayerEvent
+ */
+
+/**
+ * The part of the Player the controller uses.
+ * @typedef {object} PlayerPort
+ * @property {boolean} isPlaying
+ * @property {boolean} isStarting  true while `start()` is waiting for the audio to be allowed
+ * @property {() => Promise<void>} start  begins playback from the start; a `stop()` that arrives while it waits wins
+ * @property {() => void} stop
+ * @property {(bpm: number) => void} setBpm    takes a validated tempo (see `BPM_DEF`)
+ * @property {(swing: number) => void} setSwing  takes a validated swing (see `SWING_DEF`)
+ * @property {(listener: (event: PlayerEvent) => void) => () => void} subscribe  returns the unsubscribe function
  */
 
 /**
