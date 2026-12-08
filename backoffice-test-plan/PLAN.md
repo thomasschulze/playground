@@ -162,7 +162,7 @@ Ziel ist nicht, ob Doku existiert (sie existiert), sondern **wo sich dieser Plan
 ### G. CI und Qualitäts-Gates
 
 - [ ] Welche Jobs laufen bei PRs (Lint, Typecheck, Unit, Pact, Build)? Laufzeiten?
-- [ ] Lint-Regeln für Tests in der Flat Config (`eslint-plugin-testing-library`, `@vitest/eslint-plugin`)?
+- [ ] Lint-Regeln für Tests in der Flat Config (`eslint-plugin-testing-library`, `@vitest/eslint-plugin`)? Lassen sich Komponenten- und Logik-Tests per Glob unterscheiden (Ordner-/Namenskonvention)?
 - [ ] Gibt es Budgets (Bundle-Size, Lighthouse)?
 
 ### H. Barrierefreiheit und Visuelles
@@ -201,7 +201,15 @@ Ziel: Gemeinsame Regeln und Werkzeuge, auf denen alle weiteren Phasen aufbauen. 
 ### 1.1 Testregeln in die vorhandene Agent-Doku
 
 - Inhalt aus **Anhang A** dort einpflegen, wo die Agent-Doku Testregeln erwartet (zentral oder verteilt, z. B. eine Datei im Test-Ordner). An bestehende Formulierungen anpassen, nicht duplizieren. Den vorhandenen Doku-Workflow nutzen.
-- **Regeln maschinell prüfen statt nur beschreiben:** `eslint-plugin-testing-library` (Vue-Konfiguration) und `@vitest/eslint-plugin` in die vorhandene Flat Config, zunächst als `warn`. Verbotene Muster (`shallowMount`, `wrapper.vm`, `vi.mock('@/…')`) zusätzlich per `no-restricted-imports`/`no-restricted-syntax` für Testdateien.
+- **Regeln maschinell prüfen, wo es sinnvoll ist, getrennt nach Testart.** Lint kann nur Syntax-Muster prüfen. Ob ein Test Verhalten oder Implementierung prüft, zeigen erst Stryker und Review. Lint ist also nur eine Leitplanke gegen die häufigsten Anti-Patterns. In der vorhandenen Flat Config drei Blöcke, zunächst als `warn`:
+
+  | Block | Gilt für | Regeln | Warum |
+  |---|---|---|---|
+  | Test-Hygiene | **alle** Testdateien | `@vitest/eslint-plugin` (u. a. `no-focused-tests`, `no-disabled-tests`, `expect-expect`, `valid-expect`, `no-conditional-expect`, `no-identical-title`) | betrifft jede Art von Test, auch reine Logik |
+  | Komponenten-/Seitentests | nur Tests, die rendern | `eslint-plugin-testing-library` (Vue-Konfiguration); Verbot von `shallowMount`, `wrapper.vm`, DOM-Snapshots, `vi.mock('@/…')` per `no-restricted-imports`/`no-restricted-syntax` | genau hier entsteht die Kopplung an die Implementierung |
+  | Logik-Unit-Tests | Tests reiner Logik | nur Test-Hygiene; `vi.mock('@/…')` als `warn`, Abschalten erlaubt mit Begründung im `eslint-disable`-Kommentar | Mocks eigener Module sind hier manchmal legitim. Häufen sie sich, ist das ein Hinweis, dass die Logik nicht rein ist (Seiteneffekte nicht am Rand), also eher ein Refactoring-Thema als ein Test-Thema |
+
+  Voraussetzung ist, dass sich die Testarten per Glob trennen lassen. Im Audit klären, ob es dafür eine Konvention gibt (Ordner, Dateiname, z. B. PascalCase-Testdatei = Komponente). Wenn nicht: eine einführen und in der Agent-Doku festhalten, statt die Regeln pauschal auf alle Tests zu legen.
 
 ### 1.2 Wiederholbare Agent-Workflows
 
@@ -466,8 +474,10 @@ Ein Test muss grün bleiben, wenn die Komponente bei gleichem Verhalten komplett
 - Netzwerk nur über MSW-Szenarien aus Pact (`scenario('<provider state>')`). Variation über Factories in `test/factories`.
 - Router, i18n und geteilter Zustand (Composables, provide/inject) immer echt über `renderWithApp`. Startzustand über `provide` setzen ist erlaubt, eigene Composables mocken nicht.
 - Neue Composables mit geteiltem Zustand nicht als modul-globales Singleton bauen, sondern über provide/inject oder eine Factory, damit Tests und Stories isoliert bleiben.
-- Verboten: `shallowMount`, `wrapper.vm`, DOM-Snapshots, `vi.mock` auf eigene Module, Selektoren über CSS-Klassen oder `data-v-*`.
-- Erlaubte Ausnahmen für `vi.mock`: <Liste pflegen, z. B. Chart-Bibliothek, Rich-Text-Editor>.
+- In Komponenten- und Seitentests verboten: `shallowMount`, `wrapper.vm`, DOM-Snapshots, `vi.mock` auf eigene Module, Selektoren über CSS-Klassen oder `data-v-*`.
+- Erlaubte Ausnahmen für `vi.mock` in Komponenten-/Seitentests: <Liste pflegen, z. B. Chart-Bibliothek, Rich-Text-Editor>.
+- Logik-Unit-Tests: `vi.mock` auf eigene Module nur mit Begründung. Braucht reine Logik Mocks, ist sie meist nicht rein: lieber die Seiteneffekte herausziehen.
+- Unit Tests testen ein Modul über seine Exporte, nicht interne Hilfsfunktionen.
 - Zeit: `vi.useFakeTimers` / `vi.setSystemTime`. Keine echten Timeouts, kein `Math.random` ohne Seed.
 - Jede Seite testet: loading, leer, Erfolg, Fehler, keine Berechtigung (und 422 bei Formularen).
 - Neue API-Szenarien entstehen als Pact-Interaktion im Consumer-Test, nicht als handgeschriebener Mock.
