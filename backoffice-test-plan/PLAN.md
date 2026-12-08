@@ -346,6 +346,7 @@ Nach der Library: Stories für zusammengesetzte Feature-Komponenten (z. B. `Orde
    - Gruppe 1 (reine Logik): behalten, Lücken schließen
    - Gruppe 2 (öffentliche Schnittstelle): auf `renderWithApp` + Rollen-Queries modernisieren
    - Gruppe 3 (implementierungsgekoppelt): durch Verhaltenstests ersetzen, alte löschen
+     - Prüft ein alter Test interne Logik über `wrapper.vm` (Methode, Computed, Watcher): entweder das **sichtbare Ergebnis** über die UI prüfen, oder, wenn die Logik viele Fälle hat, sie in eine reine Funktion bzw. ein Composable **herausziehen** und dort direkt testen (siehe „Wo wird Komponentenlogik getestet?“ in Anhang A). Das Herausziehen ist ein eigener Refactoring-Commit vor dem Testumbau.
    - Eigene Mock-Daten durch MSW-Szenarien/Factories ersetzen
 4. Stryker erneut: Mutation Score darf **nicht sinken**. Vorher/Nachher-Zahlen in den PR.
 
@@ -478,6 +479,19 @@ Ein Test muss grün bleiben, wenn die Komponente bei gleichem Verhalten komplett
 - Erlaubte Ausnahmen für `vi.mock` in Komponenten-/Seitentests: <Liste pflegen, z. B. Chart-Bibliothek, Rich-Text-Editor>.
 - Logik-Unit-Tests: `vi.mock` auf eigene Module nur mit Begründung. Braucht reine Logik Mocks, ist sie meist nicht rein: lieber die Seiteneffekte herausziehen.
 - Unit Tests testen ein Modul über seine Exporte, nicht interne Hilfsfunktionen.
+
+### Wo wird Komponentenlogik getestet?
+„Intern“ gibt es für Tests nicht. Logik ist entweder **sichtbar** (dann über die Komponente testen) oder **eigenständig** (dann mit eigener Schnittstelle testen). Was keine sichtbare Wirkung hat, braucht keinen Test. Überlebende Stryker-Mutanten zeigen, ob es fehlende Tests oder toten Code gibt.
+
+| Logik in der Komponente | Test |
+|---|---|
+| Wenige Fälle mit sichtbarer Wirkung (Computed für Anzeige, `v-if`, offen/zu) | über die Komponente: Story oder `renderWithApp`, Wirkung über Rollen und Attribute prüfen (`aria-expanded`, sichtbarer Text, `disabled`) |
+| Viele Fälle, Regeln, Berechnungen (Filter, Validierung, Preis-/Statuslogik) | als reine Funktion oder Composable herausziehen und dort direkt testen, gern mit `test.each` oder fast-check. Der Komponententest prüft dann nur noch die Verdrahtung mit 1–2 Fällen. |
+| Composable mit Lifecycle (`onMounted`, `watch`) | direkt testen über einen kleinen Host-Helper (`withSetup`), Rückgabewerte sind die Schnittstelle |
+| Seiteneffekt (Watcher löst Request aus, Debounce) | Wirkung am Rand prüfen: Welcher Request kam bei MSW an (Pfad, Query, Body)? Zeit über Fake-Timers. Keinen Spy auf die interne Funktion setzen. |
+| Events nach außen | `emitted()` bzw. `fn()`-Args in Stories, gehört zur öffentlichen Schnittstelle |
+
+Faustregel: Wer etwas „intern“ testen will, hat meist eine fehlende Grenze gefunden. Triviale Logik deshalb aber nicht herausziehen: Ein Computed mit zwei Zweigen wird einfach über zwei Fälle in der UI getestet.
 - Zeit: `vi.useFakeTimers` / `vi.setSystemTime`. Keine echten Timeouts, kein `Math.random` ohne Seed.
 - Jede Seite testet: loading, leer, Erfolg, Fehler, keine Berechtigung (und 422 bei Formularen).
 - Neue API-Szenarien entstehen als Pact-Interaktion im Consumer-Test, nicht als handgeschriebener Mock.
