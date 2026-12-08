@@ -37,7 +37,8 @@
 | Agent-Setup | vollständige Agent-Doku, Hooks, Scripts, Doku wird im Workflow automatisch aktualisiert |
 | Component Library | eigene, im oder neben dem Repo |
 | Doku | gut, viele Infos im Repo |
-| Contract Tests | Pact (Consumer-Seite), daraus werden Mock-Daten für Unit Tests generiert |
+| API | GraphQL mit urql (`@urql/vue`) und GraphQL Code Generator (im Audit bestätigen) |
+| Contract Tests | Pact (Consumer-Seite); heute werden daraus Mock-Daten für Unit Tests generiert → wird getrennt, siehe `PACT-TESTDATA.md` |
 | Unit Tests | vorhanden, aber uneinheitlich, müssen glattgezogen werden |
 | Storybook | noch nicht vorhanden, soll kommen |
 | Design | Figma vorhanden, aber unzuverlässig |
@@ -51,8 +52,8 @@ Spezifikation in Schichten, alles maschinell prüfbar. Code an den Modulgrenzen 
 | Schicht | Artefakt im Repo | Werkzeug |
 |---|---|---|
 | Absicht | Feature-Specs, ADRs, Agent-Doku | Markdown, im vorhandenen Doku-Workflow |
-| Schnittstellen (API) | Pact-Dateien, TS-Typen | Pact, TypeScript strict |
-| Testdaten / Szenarien | MSW-Handler aus Pact-Provider-States | MSW v2 |
+| Schnittstellen (API) | GraphQL-Schema, Codegen-Typen, Pact-Verträge | Codegen, Schema-Validierung, Pact |
+| Testdaten / Szenarien | Builder aus dem Schema, Szenario-Katalog → Pact **und** MSW | `graphql-codegen-typescript-mock-data`, MSW |
 | UI-Bausteine: Zustände | Stories pro Komponente und Zustand | Storybook (`@storybook/vue3-vite`) |
 | UI-Bausteine: Verhalten | Play Functions in Stories | `storybook/test`, `@storybook/addon-vitest` |
 | UI-Bausteine: Aussehen | Screenshots der Stories | Vitest Browser Mode `toMatchScreenshot` oder Playwright, alternativ Chromatic |
@@ -71,11 +72,11 @@ Die Empfehlungen aus der Vorab-Diskussion sind im Kern valide. Einige brauchen E
 
 | Empfehlung | Bewertung | Einschränkung / Korrektur |
 |---|---|---|
-| Pact als einzige Quelle für API-Mocks | ✅ valide, mit Bedingung | Nur sinnvoll, wenn die **Provider-Verifikation** wirklich läuft (Pact Broker / `can-i-deploy` oder Provider-Pipeline). Sonst sind die Mocks unverifizierte Annahmen. Im Audit prüfen. |
-| Pact-Beispieldaten auch für Storybook und Seiten-Tests | ⚠️ teilweise | Pact-Bodies sind absichtlich minimal (1 Element, nur genutzte Felder). Für Zustände wie „100 Zeilen“, „sehr langer Name“, „Sonderzeichen“ braucht es **typisierte Factories**, die von den Pact-Beispielen ausgehen und deren Form nicht verletzen. Pact bleibt Quelle für **Form und Szenarien**, Factories liefern **Variation**. |
+| Pact als einzige Quelle für API-Mocks | 🔄 **ersetzt** | Pact-Dateien sind keine Datenquelle mehr. Testdaten kommen aus Codegen-Buildern, Zustände aus einem Szenario-Katalog, aus dem Pact-Interaktionen und MSW-Handler entstehen. Details: `PACT-TESTDATA.md`. Bedingung bleibt: Provider-Verifikation muss laufen. |
+| Pact-Beispieldaten auch für Storybook und Seiten-Tests | 🔄 **ersetzt** | siehe oben; Variation über `listOf`/Builder, Darstellungsvarianten nur in MSW |
 | Library-Komponenten mit Pact/MSW testen | ❌ meist unnötig | Library-Komponenten bekommen Daten über Props, nicht über HTTP. MSW gehört in Stories und Tests von **Feature-Komponenten und Seiten**. |
 | Provider States = Test-Szenarien | ✅ valide | Setzt konsistente, sprechende Provider-State-Namen voraus. Im Audit Namenskonvention prüfen, ggf. als eigener Schritt vereinheitlichen (betrifft auch Provider-Seite → abstimmen). |
-| Pact → MSW per einfachem Mapping | ⚠️ Skizze, nicht fertig | Zu lösen: Pact-Version (V2 `providerState`, V3 `providerStates[]`, V4 `interactions[].type` + `body.content`), konkrete Pfade mit IDs vs. MSW-Pfadmuster, Query-Matching, mehrere Interaktionen pro Endpunkt, Header (Auth). Vorhandenen Generator **erweitern**, nicht ersetzen. |
+| Pact → MSW per Mapping der Pact-Dateien | 🔄 **ersetzt** | MSW-Handler entstehen aus dem Szenario-Katalog, nicht aus Pact-JSON (`PACT-TESTDATA.md` 5.5). |
 | `shallowMount`, `wrapper.vm`, DOM-Snapshots raus | ✅ valide | |
 | Generell `render()` aus Testing Library statt VTU `mount` | ⚠️ nuanciert | Testing Library ist der Standard für Feature-/Seitentests. Für **Library-Komponenten** sind `emitted()`-Events Teil der öffentlichen API und dürfen geprüft werden (Testing Library gibt `emitted()` ebenfalls zurück). Regel ist „nur öffentliche Schnittstelle“, nicht „nur ein bestimmtes Tool“. |
 | Kein `vi.mock` auf eigene Module | ✅ valide, mit Ausnahmen | Erlaubt bleiben: schwere Fremdkomponenten (Charts, Rich-Text-Editor, Karten), Browser-APIs ohne jsdom-Support, Zeit (`vi.useFakeTimers`). Jede Ausnahme wird in der Agent-Doku gelistet. |
@@ -119,6 +120,8 @@ Da Stack und Tooling aktuell sind, liegt der Schwerpunkt des Audits auf **C (Pac
 - [ ] Barrierefreiheit: nutzen Komponenten native Elemente/Rollen, Labels, Fokus-Management?
 
 ### C. Pact und Mock-Generierung
+
+Zusätzlich die GraphQL-, Codegen- und Pact-Punkte aus `PACT-TESTDATA.md` Abschnitt 4 prüfen.
 
 - [ ] Pact-Version (Spec V2/V3/V4), Ort der Pact-Dateien, Erzeugung (welche Tests?).
 - [ ] **Provider-Verifikation:** Pact Broker/PactFlow? `can-i-deploy` in der Pipeline? Werden Pacts auf Provider-Seite verifiziert? Wenn nein: **als Risiko Nr. 1 melden**.
@@ -225,7 +228,7 @@ Weil mehrere Agents parallel arbeiten, werden die wiederkehrenden Aufgaben als W
 In die vorhandenen Hooks/Scripts einhängen, Laufzeitbudget der Hooks beachten:
 
 - Script `check:stories`: Jede Library-Komponente hat eine `*.stories.ts`. Startet als Report, wird nach Phase 2 zum Gate. Kann vom vorhandenen Hook nach Edits an Library-Dateien aufgerufen werden.
-- Script `check:mocks`: generierte MSW-Handler sind aktuell zu den Pact-Dateien (Generator laufen lassen, `git diff --exit-code`).
+- Script `check:codegen`: Codegen-Output (Typen, Documents, Builder) ist aktuell zum Schema (Codegen laufen lassen, `git diff --exit-code`).
 - Bei Edits an `*.stories.ts` bzw. Library-Komponenten: betroffene Story-Tests über den vorhandenen „betroffene Tests“-Mechanismus mitlaufen lassen (z. B. `vitest related` bzw. `--project storybook`).
 - Stryker **nicht** in Hooks (zu langsam).
 
@@ -241,19 +244,16 @@ In die vorhandenen Hooks/Scripts einhängen, Laufzeitbudget der Hooks beachten:
   - setzt Auth/Rolle über denselben Mechanismus wie die App (kein Mock von Guards)
   - Ein Referenztest pro Muster (Liste, Formular), der den Helper nutzt
 
-### 1.5 Pact → MSW-Szenarien
+### 1.5 Testdaten und Pact trennen
 
-- Vorhandenen Generator erweitern, sodass er **MSW-v2-Handler** erzeugt, gruppiert nach Provider State:
-  - `scenario('orders exist')` → Handler-Array
-  - Pfade mit IDs zu MSW-Mustern verallgemeinern oder exakt matchen (Entscheidung dokumentieren)
-  - Query-Parameter und Methode berücksichtigen
-  - Pact-Version korrekt parsen (V3/V4 unterscheiden sich in Body und Provider States)
-- Factories (`test/factories/*.ts`) für Variation, typisiert, Basis ist das Pact-Beispiel:
-  `buildOrder({ overrides })`, `buildOrders(100)`, `withLongTexts()`.
-- Generierte Dateien: eingecheckt oder im Build erzeugt? Entscheidung dokumentieren, CI prüft, dass sie aktuell sind.
-- **Fehlende Szenarien** (leer, 403, 422, 500), die im Audit aufgefallen sind, als Liste an das Team. Neue Pact-Interaktionen werden in Consumer-Tests ergänzt, nicht von Hand in Mock-Dateien.
+Eigener Ergänzungsplan: **`PACT-TESTDATA.md`**. Kurzfassung:
 
-**DoD Phase 1:** Testregeln in der Agent-Doku, Lint-Regeln als `warn`, Agent-Workflows angelegt, `check:stories`/`check:mocks` in Scripts/Hooks, Test-Helper mit zwei Referenztests, MSW-Szenarien aus Pact nutzbar in Vitest, CI grün.
+- Testdaten kommen aus dem Schema (`graphql-codegen-typescript-mock-data` + `listOf`), nicht aus Pact-Dateien.
+- Ein Szenario-Katalog (TS, Schlüssel = Provider State) beschreibt jeden Zustand einer Operation einmal. Daraus entstehen Pact-Consumer-Tests und MSW-Handler.
+- Alle Tests mit API-Bezug nutzen den echten urql-Client (Factory, frisch pro Test) mit MSW.
+- Logik-Unit-Tests nutzen Builder direkt, ohne Netzwerk.
+
+**DoD Phase 1:** Testregeln in der Agent-Doku, Lint-Regeln als `warn`, Agent-Workflows angelegt, `check:stories`/`check:codegen` in Scripts/Hooks, Test-Helper mit zwei Referenztests, Schritte 2–5 aus `PACT-TESTDATA.md` (Client-Factory, Builder, Szenario-Katalog, Pact-Pilot), CI grün.
 
 ---
 
@@ -274,7 +274,7 @@ npx storybook add @storybook/addon-vitest
   - Decorator, der modul-globalen Composable-State (bzw. Query-Cache) pro Story zurücksetzt, damit Stories sich nicht gegenseitig beeinflussen
   - `parameters.a11y.test = 'todo'` zum Start (zeigt Verstöße, blockiert nicht), später `'error'`
   - Viewports für die Backoffice-relevanten Breiten
-  - Für Feature-Stories später: `msw-storybook-addon` (`initialize()` + `mswLoader`) mit denselben Pact-Szenarien
+  - Für Feature-Stories später: `msw-storybook-addon` (`initialize()` + `mswLoader`) mit denselben Szenarien aus dem Katalog, frischer urql-Client pro Story
 - Animationen/Transitions in Stories deaktivierbar machen (wichtig für Screenshots).
 - Scripts: `storybook`, `build-storybook`, `test:stories` (Vitest-Projekt des Addons).
 - CI-Job: `test:stories` im Browser Mode (Chromium). Laufzeit messen.
@@ -347,7 +347,7 @@ Nach der Library: Stories für zusammengesetzte Feature-Komponenten (z. B. `Orde
    - Gruppe 2 (öffentliche Schnittstelle): auf `renderWithApp` + Rollen-Queries modernisieren
    - Gruppe 3 (implementierungsgekoppelt): durch Verhaltenstests ersetzen, alte löschen
      - Prüft ein alter Test interne Logik über `wrapper.vm` (Methode, Computed, Watcher): entweder das **sichtbare Ergebnis** über die UI prüfen, oder, wenn die Logik viele Fälle hat, sie in eine reine Funktion bzw. ein Composable **herausziehen** und dort direkt testen (siehe „Wo wird Komponentenlogik getestet?“ in Anhang A). Das Herausziehen ist ein eigener Refactoring-Commit vor dem Testumbau.
-   - Eigene Mock-Daten durch MSW-Szenarien/Factories ersetzen
+   - Eigene und aus Pact generierte Mock-Daten ersetzen: Logik-Tests → Builder, Komponenten-/Seitentests → `useScenario` (Tabelle in `PACT-TESTDATA.md` Schritt 6)
 4. Stryker erneut: Mutation Score darf **nicht sinken**. Vorher/Nachher-Zahlen in den PR.
 
 ### Konfiguration
@@ -363,16 +363,16 @@ Nach der Library: Stories für zusammengesetzte Feature-Komponenten (z. B. `Orde
 
 ### 5.1 Seiten-/Feature-Tests (Vitest + Testing Library)
 
-Pro Seite mindestens diese Szenarien, jeweils über MSW-Szenarien aus Pact:
+Pro Seite mindestens diese Szenarien, jeweils über `useScenario` aus dem Szenario-Katalog:
 
 | Zustand | Erwartung |
 |---|---|
 | loading | Skeleton/Spinner sichtbar |
 | leer | Leerzustand mit Handlungsaufforderung |
 | Erfolg | Daten korrekt dargestellt (Format, Sortierung) |
-| Fehler (5xx) | Fehlermeldung, Retry möglich |
-| keine Berechtigung (403 / fehlende Rolle) | Seite/Aktion nicht verfügbar, Guard greift |
-| Validierungsfehler (422) | Feldfehler am richtigen Feld |
+| Fehler (GraphQL-Error, Netzwerkfehler) | Fehlermeldung, Retry möglich |
+| keine Berechtigung (`FORBIDDEN` / fehlende Rolle) | Seite/Aktion nicht verfügbar, Guard greift |
+| Validierungsfehler (`BAD_USER_INPUT` oder Payload-Union, je nach Backend-Konvention) | Feldfehler am richtigen Feld |
 
 Gemeinsame Muster als wiederverwendbare Test-Helper, damit nicht jedes Feature sie neu erfindet:
 - Tabelle: sortieren, filtern, paginieren, Zeile auswählen, Bulk-Aktion
@@ -441,7 +441,8 @@ Der neu erzeugte Code wird **nicht** automatisch gemergt. Ziel ist die Lückenli
 
 ## 12. Was der Agent nicht tun soll
 
-- Mock-Daten von Hand schreiben, die eine Pact-Interaktion ersetzen könnten
+- Pact-Dateien als Datenquelle für Tests nutzen oder große Testdaten-Objekte von Hand schreiben statt Builder zu verwenden
+- den urql-Client oder `useQuery` mocken statt MSW mit echtem Client zu nutzen
 - Snapshot-Tests auf DOM/HTML neu einführen
 - `data-testid` als Standard-Selektor einführen (nur als letzte Option, wenn es keine sinnvolle Rolle/Label gibt, und dann begründet)
 - Tests an CSS-Klassen, Komponenten-Interna oder `wrapper.vm` koppeln
@@ -472,13 +473,18 @@ Ein Test muss grün bleiben, wenn die Komponente bei gleichem Verhalten komplett
 ### Regeln
 - Queries in dieser Reihenfolge: `getByRole` → `getByLabelText` → `getByText` → `getByTestId` (nur begründet).
 - Interaktion nur mit `userEvent`, nicht mit `fireEvent` oder direkten Methodenaufrufen.
-- Netzwerk nur über MSW-Szenarien aus Pact (`scenario('<provider state>')`). Variation über Factories in `test/factories`.
+- Testdaten immer aus Codegen-Buildern (`aUser()`, `listOf`), nie aus Pact-Dateien.
+- Netzwerk nur über `useScenario(<katalog>, '<provider state>')` mit echtem urql-Client. Logik-Unit-Tests haben kein Netzwerk.
 - Router, i18n und geteilter Zustand (Composables, provide/inject) immer echt über `renderWithApp`. Startzustand über `provide` setzen ist erlaubt, eigene Composables mocken nicht.
 - Neue Composables mit geteiltem Zustand nicht als modul-globales Singleton bauen, sondern über provide/inject oder eine Factory, damit Tests und Stories isoliert bleiben.
 - In Komponenten- und Seitentests verboten: `shallowMount`, `wrapper.vm`, DOM-Snapshots, `vi.mock` auf eigene Module, Selektoren über CSS-Klassen oder `data-v-*`.
 - Erlaubte Ausnahmen für `vi.mock` in Komponenten-/Seitentests: <Liste pflegen, z. B. Chart-Bibliothek, Rich-Text-Editor>.
 - Logik-Unit-Tests: `vi.mock` auf eigene Module nur mit Begründung. Braucht reine Logik Mocks, ist sie meist nicht rein: lieber die Seiteneffekte herausziehen.
 - Unit Tests testen ein Modul über seine Exporte, nicht interne Hilfsfunktionen.
+
+- Zeit: `vi.useFakeTimers` / `vi.setSystemTime`. Keine echten Timeouts, kein `Math.random` ohne Seed.
+- Jede Seite testet: loading, leer, Erfolg, Fehler, keine Berechtigung (und Validierungsfehler bei Formularen).
+- Neue API-Zustände entstehen als Szenario im Katalog. Vertrags-Szenarien landen automatisch im Pact, Darstellungsvarianten nur in MSW.
 
 ### Wo wird Komponentenlogik getestet?
 „Intern“ gibt es für Tests nicht. Logik ist entweder **sichtbar** (dann über die Komponente testen) oder **eigenständig** (dann mit eigener Schnittstelle testen). Was keine sichtbare Wirkung hat, braucht keinen Test. Überlebende Stryker-Mutanten zeigen, ob es fehlende Tests oder toten Code gibt.
@@ -492,9 +498,6 @@ Ein Test muss grün bleiben, wenn die Komponente bei gleichem Verhalten komplett
 | Events nach außen | `emitted()` bzw. `fn()`-Args in Stories, gehört zur öffentlichen Schnittstelle |
 
 Faustregel: Wer etwas „intern“ testen will, hat meist eine fehlende Grenze gefunden. Triviale Logik deshalb aber nicht herausziehen: Ein Computed mit zwei Zweigen wird einfach über zwei Fälle in der UI getestet.
-- Zeit: `vi.useFakeTimers` / `vi.setSystemTime`. Keine echten Timeouts, kein `Math.random` ohne Seed.
-- Jede Seite testet: loading, leer, Erfolg, Fehler, keine Berechtigung (und 422 bei Formularen).
-- Neue API-Szenarien entstehen als Pact-Interaktion im Consumer-Test, nicht als handgeschriebener Mock.
 
 ### Stories
 - Eine Story pro Zustand. Pflicht: Default, Varianten, disabled, loading, Fehler, leer, langer Text.
@@ -652,9 +655,9 @@ Pact-Interaktionen / Endpunkte: …
 
 1. `docs: test audit` (nur der Audit-Report)
 2. `docs: testing rules` in der Agent-Doku + Lint-Regeln als `warn`
-3. `chore: agent workflows + check:stories / check:mocks in scripts and hooks`
+3. `chore: agent workflows + check:stories / check:codegen in scripts and hooks`
 4. `test: deterministic setup + renderWithApp + reference tests`
-5. `test: pact → msw scenarios + factories`
+5. `test: client factory, schema builders, scenario catalogue, pact pilot` (mehrere PRs, siehe `PACT-TESTDATA.md` Abschnitt 6)
 6. `chore: storybook setup (vue3-vite, a11y, vitest addon, CI job)`
 7. `test(stories): form components` → 8. `actions/feedback` → 9. `overlays` → 10. `data` → 11. `layout`
 12. `test: visual regression baseline`
