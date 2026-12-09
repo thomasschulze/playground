@@ -326,6 +326,8 @@ Linear Kiosk:
   ha-view-sections-column-max-width: 480px
   ha-section-grid-row-gap: 8px
   ha-section-grid-column-gap: 8px
+  # Größere Uhrzeit in der Uhr-Karte (ab HA 2026.12, ältere Versionen ignorieren den Wert)
+  ha-clock-card-digital-font-size-large: 72px
   modes:
     light: *linear-light
     dark: *linear-dark

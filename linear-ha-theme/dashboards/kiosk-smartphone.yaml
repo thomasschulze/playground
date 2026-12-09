@@ -1,10 +1,18 @@
 # Kiosk-Dashboard für ein Smartphone im Querformat mit Kiosk Satellite
 #
-# - Jede Ansicht passt ohne Scrollen auf einen Bildschirm (getestet mit 800 x 360 und 915 x 412 Pixeln).
-# - Navigation: Leiste oben in jeder Ansicht. Funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
-#   Zusätzlich lassen sich die Ansichten in Kiosk Satellite als Compass-Screens zum Wischen anlegen.
-# - Theme: "Linear Kiosk" (kompakte Abstände), wird pro Ansicht gesetzt.
-# - Die Entitäten stammen aus der Demo-Integration. Ersetze sie durch deine eigenen.
+# Screens: Home (Uhr, Datum, Wetter, Heizung, Licht, Klimaanlage) sowie Schlafzimmer, Wohnzimmer,
+# Kinderzimmer und Flur mit dem jeweiligen Ecobee-Thermostat.
+#
+# - Passt ohne Scrollen auf ein Smartphone im Querformat (getestet mit 800 x 360 und 915 x 412 Pixeln).
+# - Navigation über die Leiste oben, funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
+# - Theme "Linear Kiosk" (kompakte Abstände), pro Ansicht gesetzt.
+# - "Heizung" (switch.heizung) und "Licht" (light.alle_lichter) kommen aus packages/kiosk_schalter.yaml.
+#
+# Entitäten, die du an deine Installation anpassen musst:
+#   climate.schlafzimmer, climate.wohnzimmer, climate.kinderzimmer, climate.flur   (Ecobee-Thermostate)
+#   climate.klimaanlage                                                            (Klimaanlage)
+#   sensor.thermometer_schlafzimmer_temperatur, sensor.thermometer_wohnzimmer_temperatur
+#   light.kinderzimmer, weather.forecast_home
 #
 # Einfügen: Einstellungen > Dashboards > Dashboard hinzufügen > "Neues Dashboard von Grund auf",
 # Adresse "kiosk-smartphone". Dashboard öffnen > Stift > drei Punkte > "Raw-Konfigurationseditor",
@@ -13,50 +21,49 @@
 
 title: Kiosk Smartphone
 views:
-- title: Start
-  path: start
+- title: Home
+  path: home
   icon: mdi:home-outline
   type: sections
   max_columns: 3
   theme: Linear Kiosk
-  dense_section_placement: true
   header:
     card:
       type: heading
-      heading_style: title
-      heading: Start
+      heading_style: subtitle
+      heading: ''
       badges:
       - type: button
         icon: mdi:home-outline
-        text: Start
+        text: Home
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/start
+          navigation_path: /kiosk-smartphone/home
         color: primary
       - type: button
-        icon: mdi:lightbulb-outline
-        text: Licht
+        icon: mdi:bed-outline
+        text: Schlafzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/licht
+          navigation_path: /kiosk-smartphone/schlafzimmer
       - type: button
-        icon: mdi:thermometer
-        text: Klima
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/klima
+          navigation_path: /kiosk-smartphone/wohnzimmer
       - type: button
-        icon: mdi:play-circle-outline
-        text: Medien
+        icon: mdi:teddy-bear
+        text: Kinderzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/medien
+          navigation_path: /kiosk-smartphone/kinderzimmer
       - type: button
-        icon: mdi:shield-home-outline
-        text: Sicherheit
+        icon: mdi:door
+        text: Flur
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/sicherheit
+          navigation_path: /kiosk-smartphone/flur
     layout: center
     badges_position: bottom
   sections:
@@ -66,81 +73,128 @@ views:
       clock_style: digital
       clock_size: large
       show_seconds: false
-      date_format:
-      - weekday
-      - day
-      - month
+      no_background: true
       grid_options:
         columns: 12
         rows: 2
-    - type: tile
-      entity: weather.demo_weather_south
-      vertical: false
-      name: Wetter
+    - type: markdown
+      text_only: true
       grid_options:
         columns: 12
-    - type: tile
-      entity: person.test
-      vertical: false
-      name: Zuhause
+        rows: 2
+      content: |
+        {% set tage = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
+        {% set monate = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'] %}
+        <center>
+        <h3>{{ tage[now().weekday()] }}</h3>
+        <span>{{ now().day }}. {{ monate[now().month - 1] }} {{ now().year }}</span>
+        </center>
+  - type: grid
+    cards:
+    - type: weather-forecast
+      entity: weather.forecast_home
+      show_current: true
+      show_forecast: true
+      forecast_type: daily
+      forecast_slots: 3
       grid_options:
         columns: 12
+        rows: 4
   - type: grid
     cards:
     - type: tile
-      entity: light.ceiling_lights
-      vertical: false
-      name: Decke
+      entity: switch.heizung
+      name: Heizung
+      icon: mdi:radiator
+      tap_action:
+        action: toggle
+      icon_tap_action:
+        action: toggle
       grid_options:
         columns: 6
     - type: tile
-      entity: light.kitchen_lights
-      vertical: false
-      name: Küche
+      entity: light.alle_lichter
+      name: Licht
+      icon: mdi:lightbulb-group
+      tap_action:
+        action: toggle
+      icon_tap_action:
+        action: toggle
       grid_options:
         columns: 6
     - type: tile
-      entity: light.living_room_rgbww_lights
-      vertical: false
-      name: Sofa
+      entity: climate.klimaanlage
+      name: Klimaanlage
+      icon: mdi:air-conditioner
+      features:
+      - type: target-temperature
+      - type: climate-hvac-modes
+        hvac_modes:
+        - cool
+        - 'off'
+      features_position: bottom
       grid_options:
-        columns: 6
-    - type: tile
-      entity: switch.decorative_lights
-      vertical: false
-      name: Deko
+        columns: 12
+- title: Schlafzimmer
+  path: schlafzimmer
+  icon: mdi:bed-outline
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/home
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
+        color: primary
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/wohnzimmer
+      - type: button
+        icon: mdi:teddy-bear
+        text: Kinderzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/kinderzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/flur
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.schlafzimmer
+      name: Ecobee
       grid_options:
-        columns: 6
-    - type: tile
-      entity: cover.living_room_window
-      vertical: false
-      name: Rollo
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: cover.garage_door
-      vertical: false
-      name: Garage
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: lock.front_door
-      vertical: false
-      name: Haustür
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: alarm_control_panel.security
-      vertical: false
-      name: Alarm
-      grid_options:
-        columns: 6
+        columns: 12
+        rows: 4
   - type: grid
     cards:
     - type: tile
-      entity: sensor.outside_temperature
-      vertical: false
-      name: Außen
+      entity: sensor.thermometer_schlafzimmer_temperatur
+      name: Thermometer
+      icon: mdi:thermometer
       features:
       - type: trend-graph
         hours_to_show: 24
@@ -148,436 +202,244 @@ views:
       grid_options:
         columns: 12
     - type: tile
-      entity: sensor.outside_humidity
-      vertical: false
-      name: Feuchte
+      entity: climate.schlafzimmer
+      name: Thermostat
+      icon: mdi:thermostat
+      state_content: current_temperature
       grid_options:
         columns: 6
     - type: tile
-      entity: sensor.power_consumption
-      vertical: false
-      name: Strom
+      entity: climate.schlafzimmer
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
       grid_options:
         columns: 6
-    - type: tile
-      entity: media_player.living_room
-      vertical: false
-      name: Wohnzimmer
-      grid_options:
-        columns: 12
-- title: Licht
-  path: licht
-  icon: mdi:lightbulb-outline
+- title: Wohnzimmer
+  path: wohnzimmer
+  icon: mdi:sofa-outline
   type: sections
-  max_columns: 3
+  max_columns: 2
   theme: Linear Kiosk
-  dense_section_placement: true
   header:
     card:
       type: heading
-      heading_style: title
-      heading: Licht
+      heading_style: subtitle
+      heading: ''
       badges:
       - type: button
         icon: mdi:home-outline
-        text: Start
+        text: Home
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/start
+          navigation_path: /kiosk-smartphone/home
       - type: button
-        icon: mdi:lightbulb-outline
-        text: Licht
+        icon: mdi:bed-outline
+        text: Schlafzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/licht
+          navigation_path: /kiosk-smartphone/schlafzimmer
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/wohnzimmer
         color: primary
       - type: button
-        icon: mdi:thermometer
-        text: Klima
+        icon: mdi:teddy-bear
+        text: Kinderzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/klima
+          navigation_path: /kiosk-smartphone/kinderzimmer
       - type: button
-        icon: mdi:play-circle-outline
-        text: Medien
+        icon: mdi:door
+        text: Flur
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/medien
-      - type: button
-        icon: mdi:shield-home-outline
-        text: Sicherheit
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/sicherheit
+          navigation_path: /kiosk-smartphone/flur
     layout: center
     badges_position: bottom
   sections:
   - type: grid
     cards:
-    - type: tile
-      entity: light.ceiling_lights
-      vertical: false
-      name: Decke
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: light.kitchen_lights
-      vertical: false
-      name: Küche
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: tile
-      entity: light.living_room_rgbww_lights
-      vertical: false
-      name: Sofa
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: light.office_rgbw_lights
-      vertical: false
-      name: Büro
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: tile
-      entity: light.entrance_color_white_lights
-      vertical: false
-      name: Eingang
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: light.bed_light
-      vertical: false
-      name: Bett
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: switch.decorative_lights
-      vertical: false
-      name: Deko
-      grid_options:
-        columns: 6
-- title: Klima
-  path: klima
-  icon: mdi:thermometer
-  type: sections
-  max_columns: 3
-  theme: Linear Kiosk
-  dense_section_placement: true
-  header:
-    card:
-      type: heading
-      heading_style: title
-      heading: Klima
-      badges:
-      - type: button
-        icon: mdi:home-outline
-        text: Start
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/start
-      - type: button
-        icon: mdi:lightbulb-outline
-        text: Licht
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/licht
-      - type: button
-        icon: mdi:thermometer
-        text: Klima
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/klima
-        color: primary
-      - type: button
-        icon: mdi:play-circle-outline
-        text: Medien
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/medien
-      - type: button
-        icon: mdi:shield-home-outline
-        text: Sicherheit
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/sicherheit
-    layout: center
-    badges_position: bottom
-  sections:
-  - type: grid
-    cards:
-    - type: tile
-      entity: climate.ecobee
-      vertical: false
-      name: Wohnzimmer
-      features:
-      - type: target-temperature
-      - type: climate-hvac-modes
-        hvac_modes:
-        - heat_cool
-        - heat
-        - cool
-        - 'off'
-      features_position: bottom
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: tile
-      entity: climate.heatpump
-      vertical: false
-      name: Bad
-      features:
-      - type: target-temperature
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: climate.hvac
-      vertical: false
-      name: Schlafzimmer
-      features:
-      - type: target-temperature
-      features_position: bottom
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: weather-forecast
-      entity: weather.demo_weather_south
-      show_current: true
-      show_forecast: true
-      forecast_type: daily
-      grid_options:
-        columns: 12
-        rows: 3
-    - type: tile
-      entity: fan.ceiling_fan
-      vertical: false
-      name: Deckenventilator
-      grid_options:
-        columns: 12
-- title: Medien
-  path: medien
-  icon: mdi:play-circle-outline
-  type: sections
-  max_columns: 3
-  theme: Linear Kiosk
-  dense_section_placement: true
-  header:
-    card:
-      type: heading
-      heading_style: title
-      heading: Medien
-      badges:
-      - type: button
-        icon: mdi:home-outline
-        text: Start
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/start
-      - type: button
-        icon: mdi:lightbulb-outline
-        text: Licht
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/licht
-      - type: button
-        icon: mdi:thermometer
-        text: Klima
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/klima
-      - type: button
-        icon: mdi:play-circle-outline
-        text: Medien
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/medien
-        color: primary
-      - type: button
-        icon: mdi:shield-home-outline
-        text: Sicherheit
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/sicherheit
-    layout: center
-    badges_position: bottom
-  sections:
-  - type: grid
-    cards:
-    - type: media-control
-      entity: media_player.living_room
+    - type: thermostat
+      entity: climate.wohnzimmer
+      name: Ecobee
       grid_options:
         columns: 12
         rows: 4
   - type: grid
     cards:
     - type: tile
-      entity: media_player.bedroom
-      vertical: false
-      name: Schlafzimmer
+      entity: sensor.thermometer_wohnzimmer_temperatur
+      name: Thermometer
+      icon: mdi:thermometer
       features:
-      - type: media-player-volume-slider
+      - type: trend-graph
+        hours_to_show: 24
       features_position: bottom
       grid_options:
         columns: 12
     - type: tile
-      entity: media_player.kitchen
-      vertical: false
-      name: Küche
-      features:
-      - type: media-player-volume-slider
-      features_position: bottom
+      entity: climate.wohnzimmer
+      name: Thermostat
+      icon: mdi:thermostat
+      state_content: current_temperature
       grid_options:
-        columns: 12
-  - type: grid
-    cards:
+        columns: 6
     - type: tile
-      entity: media_player.walkman
-      vertical: false
-      name: Walkman
-      features:
-      - type: media-player-playback
-      features_position: bottom
+      entity: climate.wohnzimmer
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
       grid_options:
-        columns: 12
-    - type: tile
-      entity: media_player.lounge_room
-      vertical: false
-      name: Lounge
-      features:
-      - type: media-player-playback
-      features_position: bottom
-      grid_options:
-        columns: 12
-- title: Sicherheit
-  path: sicherheit
-  icon: mdi:shield-home-outline
+        columns: 6
+- title: Kinderzimmer
+  path: kinderzimmer
+  icon: mdi:teddy-bear
   type: sections
-  max_columns: 3
+  max_columns: 2
   theme: Linear Kiosk
-  dense_section_placement: true
   header:
     card:
       type: heading
-      heading_style: title
-      heading: Sicherheit
+      heading_style: subtitle
+      heading: ''
       badges:
       - type: button
         icon: mdi:home-outline
-        text: Start
+        text: Home
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/start
+          navigation_path: /kiosk-smartphone/home
       - type: button
-        icon: mdi:lightbulb-outline
-        text: Licht
+        icon: mdi:bed-outline
+        text: Schlafzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/licht
+          navigation_path: /kiosk-smartphone/schlafzimmer
       - type: button
-        icon: mdi:thermometer
-        text: Klima
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/klima
+          navigation_path: /kiosk-smartphone/wohnzimmer
       - type: button
-        icon: mdi:play-circle-outline
-        text: Medien
+        icon: mdi:teddy-bear
+        text: Kinderzimmer
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/medien
+          navigation_path: /kiosk-smartphone/kinderzimmer
+        color: primary
       - type: button
-        icon: mdi:shield-home-outline
-        text: Sicherheit
+        icon: mdi:door
+        text: Flur
         tap_action:
           action: navigate
-          navigation_path: /kiosk-smartphone/sicherheit
+          navigation_path: /kiosk-smartphone/flur
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.kinderzimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: tile
+      entity: climate.kinderzimmer
+      name: Temperatur
+      icon: mdi:thermometer
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.kinderzimmer
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: light.kinderzimmer
+      name: Licht
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+- title: Flur
+  path: flur
+  icon: mdi:door
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/home
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/wohnzimmer
+      - type: button
+        icon: mdi:teddy-bear
+        text: Kinderzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/kinderzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/flur
         color: primary
     layout: center
     badges_position: bottom
   sections:
   - type: grid
     cards:
-    - type: tile
-      entity: alarm_control_panel.security
-      vertical: false
-      name: Alarmanlage
-      features:
-      - type: alarm-modes
-        modes:
-        - armed_home
-        - armed_away
-        - disarmed
-      features_position: bottom
+    - type: thermostat
+      entity: climate.flur
+      name: Ecobee
       grid_options:
         columns: 12
-    - type: tile
-      entity: lock.front_door
-      vertical: false
-      name: Haustür
-      features:
-      - type: lock-commands
-      features_position: bottom
-      grid_options:
-        columns: 12
+        rows: 4
   - type: grid
     cards:
     - type: tile
-      entity: cover.garage_door
-      vertical: false
-      name: Garage
-      features:
-      - type: cover-open-close
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: cover.living_room_window
-      vertical: false
-      name: Rollo Wohnzimmer
-      features:
-      - type: cover-open-close
-      features_position: bottom
-      grid_options:
-        columns: 12
-  - type: grid
-    cards:
-    - type: picture-entity
-      entity: camera.demo_camera
-      camera_view: auto
-      show_state: false
-      grid_options:
-        columns: 12
-        rows: 3
-    - type: tile
-      entity: binary_sensor.movement_backyard
-      vertical: false
-      name: Garten
+      entity: climate.flur
+      name: Temperatur
+      icon: mdi:thermometer
+      state_content: current_temperature
       grid_options:
         columns: 6
     - type: tile
-      entity: binary_sensor.basement_floor_wet
-      vertical: false
-      name: Keller
+      entity: climate.flur
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
       grid_options:
         columns: 6

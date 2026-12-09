@@ -50,23 +50,51 @@ data:
 
 `dashboards/kiosk-smartphone.yaml` ist ein fertiges Dashboard für ein Smartphone im Querformat, das mit
 [Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) als Wanddisplay läuft. Es hat fünf Screens:
-**Start**, **Licht**, **Klima**, **Medien** und **Sicherheit**.
 
-| Start | Licht |
+| Screen | Inhalt |
 | --- | --- |
-| ![Kiosk Start](screenshots/kiosk-dunkel-start.png) | ![Kiosk Licht](screenshots/kiosk-dunkel-licht.png) |
-| ![Kiosk Klima](screenshots/kiosk-dunkel-klima.png) | ![Kiosk Medien](screenshots/kiosk-dunkel-medien.png) |
+| **Home** | Uhr mit Wochentag und Datum, Wetter mit Vorhersage, Schalter **Heizung** und **Licht**, **Klimaanlage** mit Solltemperatur und an/aus |
+| **Schlafzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
+| **Wohnzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
+| **Kinderzimmer** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat, Licht mit Helligkeitsregler |
+| **Flur** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat |
 
-![Kiosk Start hell](screenshots/kiosk-hell-start.png)
+| Home | Schlafzimmer |
+| --- | --- |
+| ![Kiosk Home](screenshots/kiosk-dunkel-home.png) | ![Kiosk Schlafzimmer](screenshots/kiosk-dunkel-schlafzimmer.png) |
+| ![Kiosk Kinderzimmer](screenshots/kiosk-dunkel-kinderzimmer.png) | ![Kiosk Home hell](screenshots/kiosk-hell-home.png) |
 
-- **Kein Scrollen:** Jeder Screen passt auf einen Bildschirm. Getestet mit 800 × 360 und 915 × 412 Pixeln, das
-  entspricht gängigen Android-Smartphones im Querformat.
+- **Kein Scrollen:** Jeder Screen passt auf einen Bildschirm. Getestet mit Home Assistant 2026.12 bei 800 × 360 und
+  915 × 412 Pixeln, das entspricht gängigen Android-Smartphones im Querformat.
 - **Funktioniert im Kiosk-Modus:** Oben in jedem Screen ist eine eigene Navigationsleiste. Sie braucht weder die
   Kopfzeile noch die Tabs von Home Assistant und funktioniert deshalb auch, wenn Kiosk Satellite beides ausblendet.
-- **Kompaktes Theme:** Das Dashboard nutzt das Theme **Linear Kiosk** mit engeren Abständen, eingestellt pro
-  Ansicht. Der Rest von Home Assistant behält dein normales Theme.
-- **Nur Standardkarten:** Uhr, Wetter, Kacheln mit Reglern, Mediensteuerung und Kamerabild. Es braucht keine
-  Zusatzkarten aus HACS.
+- **Schalter mit einem Tipp:** Ein Tipp irgendwo auf die Kachel **Heizung** oder **Licht** schaltet um.
+- **Kompaktes Theme:** Das Dashboard nutzt das Theme **Linear Kiosk** mit engeren Abständen und größerer Uhrzeit,
+  eingestellt pro Ansicht. Der Rest von Home Assistant behält dein normales Theme.
+- **Nur Standardkarten:** Uhr, Markdown (Datum), Wetter, Thermostat und Kacheln. Es braucht keine Zusatzkarten aus
+  HACS.
+
+### Schalter „Heizung“ und „Licht“
+
+Home Assistant hat keine Gruppe für Thermostate. Deshalb liegt `packages/kiosk_schalter.yaml` bei. Die Datei legt
+zwei Entitäten an:
+
+- `switch.heizung` schaltet alle vier Thermostate gemeinsam an oder aus. Er steht auf *an*, solange mindestens ein
+  Thermostat nicht aus ist.
+- `light.alle_lichter` ist eine Lichtgruppe für alle aufgeführten Lampen.
+
+So installierst du sie:
+
+1. Kopiere die Datei nach `/config/packages/kiosk_schalter.yaml`.
+2. Trage in `configuration.yaml` ein, falls noch nicht vorhanden:
+
+   ```yaml
+   homeassistant:
+     packages: !include_dir_named packages
+   ```
+
+3. Passe die Entitäten in der Datei an deine Thermostate und Lampen an.
+4. Starte Home Assistant neu.
 
 ### Dashboard anlegen
 
@@ -75,16 +103,26 @@ data:
    „Kiosk Smartphone“, Adresse `kiosk-smartphone`.
 3. Dashboard öffnen → Stift → **⋮ → Raw-Konfigurationseditor**, den Inhalt von `kiosk-smartphone.yaml` einfügen,
    speichern.
-4. Die Entitäten stammen aus der Demo-Integration. Ersetze sie durch deine eigenen, entweder direkt im YAML oder über
-   den Kartendialog.
+4. Ersetze die Entitäten durch deine eigenen. Sie stehen alle oben in `kiosk-smartphone.yaml`:
+
+   | Im Dashboard | Platzhalter |
+   | --- | --- |
+   | Ecobee-Thermostate | `climate.schlafzimmer`, `climate.wohnzimmer`, `climate.kinderzimmer`, `climate.flur` |
+   | Klimaanlage | `climate.klimaanlage` |
+   | Thermometer | `sensor.thermometer_schlafzimmer_temperatur`, `sensor.thermometer_wohnzimmer_temperatur` |
+   | Licht Kinderzimmer | `light.kinderzimmer` |
+   | Wetter | `weather.forecast_home` (Standard der Wetter-Integration Met.no) |
 
 Wählst du eine andere Adresse als `kiosk-smartphone`, ersetze `/kiosk-smartphone/` in den `navigation_path`-Zeilen.
+
+Bei der Klimaanlage zeigt die Kachel die Modi **Kühlen** und **Aus**. Kennt deine Anlage für „an“ einen anderen Modus,
+zum Beispiel `heat_cool` oder `auto`, ändere `hvac_modes` in der Kachel entsprechend.
 
 ### Kiosk Satellite einrichten
 
 | Einstellung in Kiosk Satellite | Wert |
 | --- | --- |
-| Standard-Dashboard | `Kiosk Smartphone` → Ansicht **Start** |
+| Standard-Dashboard | `Kiosk Smartphone` → Ansicht **Home** |
 | Bildschirm und Audio → Bildschirm → Bildschirmausrichtung | **Querformat** |
 | Home Assistant → Benutzeroberfläche → HA-Kioskmodus | an (Kopfzeile ausblenden und Seitenleiste ausblenden: an) |
 | Home Assistant → Design | *Auto*, *Hell* oder *Dunkel*, je nachdem, welchen Modus das Display zeigen soll |
@@ -121,7 +159,7 @@ Systemschrift (San Francisco, Segoe UI, Roboto). So lädst du Inter für alle Ge
   Wetter, Diagramme)
 - **Code-Editor:** Hintergrund und Syntaxfarben wie in Linear Dark bzw. Linear Light für VS Code
 
-Getestet mit Home Assistant 2026.2.
+Getestet mit Home Assistant 2026.2 und 2026.12.
 
 ## Anpassen
 

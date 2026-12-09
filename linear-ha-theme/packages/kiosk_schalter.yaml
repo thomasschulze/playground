@@ -1,0 +1,39 @@
+# Schalter "Heizung" und "Licht" für das Kiosk-Dashboard.
+#
+# - switch.heizung: schaltet alle Thermostate gemeinsam an oder aus.
+#   Zeigt "an", sobald mindestens ein Thermostat nicht aus ist.
+# - light.alle_lichter: Lichtgruppe, schaltet alle aufgeführten Lampen gemeinsam.
+#
+# Installation: Datei nach /config/packages/kiosk_schalter.yaml kopieren und in configuration.yaml eintragen:
+#
+#   homeassistant:
+#     packages: !include_dir_named packages
+#
+# Danach Home Assistant neu starten. Trage unten deine eigenen Entitäten ein.
+
+template:
+  - switch:
+      - name: Heizung
+        unique_id: kiosk_heizung
+        icon: mdi:radiator
+        state: >
+          {{ ['climate.schlafzimmer', 'climate.wohnzimmer', 'climate.kinderzimmer', 'climate.flur']
+             | map('states') | reject('in', ['off', 'unavailable', 'unknown']) | list | count > 0 }}
+        turn_on:
+          - action: climate.turn_on
+            target:
+              entity_id: [climate.schlafzimmer, climate.wohnzimmer, climate.kinderzimmer, climate.flur]
+        turn_off:
+          - action: climate.turn_off
+            target:
+              entity_id: [climate.schlafzimmer, climate.wohnzimmer, climate.kinderzimmer, climate.flur]
+
+light:
+  - platform: group
+    name: Alle Lichter
+    unique_id: kiosk_alle_lichter
+    entities:
+      - light.kinderzimmer
+      - light.wohnzimmer
+      - light.schlafzimmer
+      - light.flur
