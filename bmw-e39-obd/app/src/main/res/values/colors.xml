@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mirrors DashPalette for XML-only places (window background, launcher icon). -->
+    <color name="canvas">#FF010102</color>
+    <color name="primary">#FF5E6AD2</color>
+    <color name="ink">#FFF7F8F8</color>
+</resources>

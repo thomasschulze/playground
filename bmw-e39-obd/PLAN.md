@@ -1,7 +1,11 @@
 # Plan: BMW E39 520i Touring (M54, Siemens MS43) – OBD über Bluetooth mit eigener Android-App
 
 > Ziel: Fehlerspeicher **aller** Steuergeräte komplett auslesen (und löschen), dazu ein Live-Dashboard mit den
-> wichtigen Motordaten. Daten kommen über einen Bluetooth-OBD-Adapter aufs Handy, in eine eigene Android-App.
+> wichtigen Motordaten. Daten kommen über einen Bluetooth-OBD-Adapter aufs Handy.
+>
+> **Entscheidung (Stand jetzt):** Den **Fehlerspeicher** übernimmt die fertige App **Deep OBD**. Die eigene App
+> **E39 Dash** (in diesem Ordner) ist **nur das Live-Dashboard**. Beide nutzen denselben Adapter, aber nicht
+> gleichzeitig: Der Adapter kann immer nur mit einer App verbunden sein.
 
 ---
 
@@ -192,49 +196,27 @@ Antwort:  [Adresse] [Länge gesamt] [Status 0xA0 = OK] [Daten …] [XOR-Prüfsum
 
 ## 7. Architektur der Android-App
 
-**Technik:** Kotlin, Jetpack Compose, Coroutines/Flow, Room (lokale Datenbank), Hilt (Dependency Injection),
-minSdk 26.
+Umgesetzt in `app/` (Details in [README.md](README.md)): Kotlin, Jetpack Compose (Material 3), Coroutines/Flow,
+androidx Lifecycle (ViewModel, `collectAsStateWithLifecycle`, `LifecycleService`), manuelle Dependency Injection
+über `AppContainer`, kein Netzwerkzugriff.
 
 ```
-┌──────────────────────────── UI (Compose) ─────────────────────────────┐
-│  Verbinden │ Fehlerspeicher │ Dashboard │ Detailwerte │ Logs │ Terminal │
-└───────────────────────────────┬───────────────────────────────────────┘
-                                │ ViewModels
-┌───────────────────────────────▼───────────────────────────────────────┐
-│ Use Cases: ScanEcus · ReadFaults · ClearFaults · StreamLiveData ·      │
-│            RecordSession · ExportCsv                                    │
-└───────────────────────────────┬───────────────────────────────────────┘
-┌───────────────────────────────▼───────────────────────────────────────┐
-│ Steuergeräte-Definitionen (Daten, kein Code!)                          │
-│  ecus/ms43.json: Messwerte (Offset, Länge, Faktor, Einheit),           │
-│  Fehlercodes → Texte; ecus/egs.json, ecus/ike.json …                   │
-└───────────────────────────────┬───────────────────────────────────────┘
-┌───────────────────────────────▼───────────────────────────────────────┐
-│ Protokoll: Ds2Protocol (Telegrammbau, Prüfsumme, Echo, Timeout, Retry) │
-│            Obd2Protocol (Mode 01/03/04, optional)                       │
-└───────────────────────────────┬───────────────────────────────────────┘
-┌───────────────────────────────▼───────────────────────────────────────┐
-│ Adapter: DeepObdAdapter │ Esp32Adapter │ (Elm327Adapter nur OBD2)      │
-└───────────────────────────────┬───────────────────────────────────────┘
-┌───────────────────────────────▼───────────────────────────────────────┐
-│ Transport: BluetoothSppTransport (RFCOMM, UUID 00001101-…) │ BleTransport│
-│            │ UsbSerialTransport (Fallback)                              │
-└───────────────────────────────────────────────────────────────────────┘
+feature/ (Compose-Screens: Verbinden, Dashboard)   core/ui/ (Theme nach Linear-DESIGN.md, Bausteine)
+        │  nur Werte + Callbacks
+app/ (MainActivity, DashViewModel, AppContainer = Composition Root)
+        │
+session/ LiveDataSession ── service/ LiveDataService (Foreground, Bildschirm aus)
+        │
+diagnostics/ poll (Ds2Client = serielle Warteschlange, DmePoller) · ms43 (Kanaltabelle, Decoder)
+             ds2 (Telegramme, XOR) · link (DeepObd, Raw K-Line, Simulation) · io (ByteStream-Port)
+        │
+bluetooth/ RFCOMM/SPP-Socket als ByteStream            domain/ (Kanäle, Snapshot, Warnregeln, Zustände)
 ```
 
-**Wichtige Designentscheidungen**
-- **Steuergeräte als Datendateien** (JSON) statt Code. Neue Messwerte oder Steuergeräte erfordern so nur eine
-  neue Definition und kein neues Release.
-- **Adapter hinter einem Interface** (`DiagnosticAdapter.sendTelegram(bytes): bytes`). Damit kannst du später
-  zwischen Deep-OBD-Adapter, ESP32-Eigenbau und USB-Kabel wechseln.
-- **Alles läuft durch eine serielle Warteschlange.** Die K-Line verträgt nur eine Anfrage gleichzeitig.
-  Dashboard-Polling und Fehlerspeicher-Lesen dürfen sich nicht überschneiden.
-- **Foreground-Service** für die Verbindung, damit Android sie bei ausgeschaltetem Bildschirm nicht beendet.
-- **Unit-Tests mit aufgezeichneten Telegrammen** (aus Deep-OBD-Logs). So kannst du ohne Auto entwickeln.
-- Ein **Simulator-Adapter** liefert Fake-Antworten, damit sich die UI am Schreibtisch entwickeln lässt.
-
-**Benötigte Berechtigungen (Android 12+)**: `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN`; für den Foreground-Service
-`FOREGROUND_SERVICE_CONNECTED_DEVICE`; optional `POST_NOTIFICATIONS`.
+- Protokoll, Domäne und Session sind reines Kotlin ohne Android-Typen (per Test geprüft).
+- Die Byte-Positionen der MS43 stehen an genau einer Stelle (`Ms43Channels`), jeweils mit Prüfstand
+  „gegengeprüft“ oder „nur SGBD“. Unbestätigte Werte zeigt das Dashboard als „ungeprüft“ an.
+- Ein Demo-Modus spielt eine echte MS43-Aufzeichnung animiert ab, damit sich die App ohne Auto testen lässt.
 
 ---
 
@@ -255,12 +237,7 @@ minSdk 26.
 - VANOS Einlass/Auslass: Soll/Ist als Linie über Zeit
 - Lambdasonden vorne/hinten als Live-Graph
 
-**Seite 3 – „Fehlerspeicher“**
-- Button „Alle Steuergeräte scannen“
-- Liste pro Steuergerät mit Ampel (grün = keine Fehler)
-- Je Fehler: Code, Text, Art, Häufigkeit, Umweltbedingungen
-- Export als PDF/Text, um ihn z. B. der Werkstatt zu zeigen
-- „Löschen“ nur mit Bestätigungsdialog und vorheriger automatischer Sicherung in der Historie
+**Fehlerspeicher:** nicht in E39 Dash, sondern in der App **Deep OBD** (alle Steuergeräte, Texte, Löschen).
 
 **Seite 4 – „Aufzeichnung“**
 - Fahrt aufzeichnen (ausgewählte Werte mit Zeitstempel) und als CSV exportieren
@@ -272,15 +249,13 @@ minSdk 26.
 
 ## 9. Umsetzungsplan in Phasen
 
-| Phase | Inhalt | Ergebnis | Aufwand (grob) |
-|---|---|---|---|
-| **0** | Fahrzeug prüfen (520i, MS43), Adapter kaufen, **Deep OBD installieren und testen**, alle Steuergeräte und Fehler einmal auslesen, Trace-Logs speichern | Fehlerspeicher sofort verfügbar, Referenzdaten | 1–2 Abende |
-| **1** | App-Grundgerüst, Bluetooth-Geräteliste, Verbindung (SPP), **Terminal-Seite** (Hex senden/empfangen) | Rohkommunikation steht | 2–3 Abende |
-| **2** | `Ds2Protocol`: Telegramm bauen, XOR, Echo filtern, Timeouts, Retries; Ident der DME (`12 04 00 16`) | DME antwortet in der eigenen App | 2–3 Abende |
-| **3** | **Bus-Scan** aller Adressen, **Fehlerspeicher lesen** (zuerst DME, dann alle), decodieren, anzeigen; Fehler löschen | Kernziel erreicht | 4–6 Abende |
-| **4** | Live-Daten DME (Statusblock), JSON-Definition `ms43.json`, **Dashboard** Seite 1 + 2 | Dashboard läuft | 4–6 Abende |
-| **5** | Aufzeichnung, CSV-Export, Fehlerspeicher-Historie (Room), Warnungen | Alltagstauglich | 3–4 Abende |
-| **6** | Weitere Steuergeräte (EGS, IKE, DSC), Feinschliff, optional ESP32-Eigenbau-Adapter | Ausbau | offen |
+| Phase | Inhalt | Status |
+|---|---|---|
+| **0** | Fahrzeug prüfen (520i, MS43), Deep-OBD-Adapter kaufen, **Deep OBD installieren**, Fehlerspeicher aller Steuergeräte sichern | offen (Adapter bestellen) |
+| **1** | Dashboard-App: Bluetooth-Verbindung, DS2-Protokoll, MS43-Statusblöcke `0B 03` und `0B 90`, Seiten „Fahren“ und „Motor“, Warnschwellen, Demo-Modus, Foreground-Service | **erledigt** (ungetestet am Auto) |
+| **2** | Am Auto prüfen: Deep-OBD-Rahmung, Werte gegen Deep OBD/INPA vergleichen, „ungeprüfte“ Kanäle bestätigen | offen |
+| **3** | Aufzeichnung (CSV-Export), Verlaufsgrafen, Warnton/Benachrichtigung bei Überhitzung | offen |
+| **4** | Optional: ESP32-Eigenbau-Adapter, weitere Steuergeräte (EGS, IKE), Fehlerspeicher in der eigenen App | offen |
 
 ---
 
@@ -299,8 +274,9 @@ minSdk 26.
 
 1. Im Fahrzeugschein die Leistung prüfen (125 kW, dann 520i/M54B22).
 2. **Deep-OBD-Bluetooth-Adapter „BMW E-Serie, Pin 7+8“** bestellen.
-3. Die Deep-OBD-App installieren, alle Steuergeräte scannen, den Fehlerspeicher sichern und Trace-Logs aufzeichnen.
-4. Danach starten wir mit Phase 1 (App-Grundgerüst). Wenn du willst, setze ich das Projekt hier im Repo direkt auf.
+3. Die Deep-OBD-App installieren, alle Steuergeräte scannen und den Fehlerspeicher sichern.
+4. E39 Dash bauen und installieren (siehe [README.md](README.md)), erst den Demo-Modus ausprobieren,
+   dann mit Zündung an verbinden und die Werte mit Deep OBD vergleichen (Phase 2).
 
 ---
 
