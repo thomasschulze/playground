@@ -1,0 +1,583 @@
+# Kiosk-Dashboard für ein Smartphone im Querformat mit Kiosk Satellite
+#
+# - Jede Ansicht passt ohne Scrollen auf einen Bildschirm (getestet mit 800 x 360 und 915 x 412 Pixeln).
+# - Navigation: Leiste oben in jeder Ansicht. Funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
+#   Zusätzlich lassen sich die Ansichten in Kiosk Satellite als Compass-Screens zum Wischen anlegen.
+# - Theme: "Linear Kiosk" (kompakte Abstände), wird pro Ansicht gesetzt.
+# - Die Entitäten stammen aus der Demo-Integration. Ersetze sie durch deine eigenen.
+#
+# Einfügen: Einstellungen > Dashboards > Dashboard hinzufügen > "Neues Dashboard von Grund auf",
+# Adresse "kiosk-smartphone". Dashboard öffnen > Stift > drei Punkte > "Raw-Konfigurationseditor",
+# den Inhalt dieser Datei einfügen und speichern.
+# Hat dein Dashboard eine andere Adresse, ersetze "/kiosk-smartphone/" in den navigation_path-Zeilen.
+
+title: Kiosk Smartphone
+views:
+- title: Start
+  path: start
+  icon: mdi:home-outline
+  type: sections
+  max_columns: 3
+  theme: Linear Kiosk
+  dense_section_placement: true
+  header:
+    card:
+      type: heading
+      heading_style: title
+      heading: Start
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Start
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/start
+        color: primary
+      - type: button
+        icon: mdi:lightbulb-outline
+        text: Licht
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/licht
+      - type: button
+        icon: mdi:thermometer
+        text: Klima
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/klima
+      - type: button
+        icon: mdi:play-circle-outline
+        text: Medien
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/medien
+      - type: button
+        icon: mdi:shield-home-outline
+        text: Sicherheit
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/sicherheit
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: clock
+      clock_style: digital
+      clock_size: large
+      show_seconds: false
+      date_format:
+      - weekday
+      - day
+      - month
+      grid_options:
+        columns: 12
+        rows: 2
+    - type: tile
+      entity: weather.demo_weather_south
+      vertical: false
+      name: Wetter
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: person.test
+      vertical: false
+      name: Zuhause
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: light.ceiling_lights
+      vertical: false
+      name: Decke
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: light.kitchen_lights
+      vertical: false
+      name: Küche
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: light.living_room_rgbww_lights
+      vertical: false
+      name: Sofa
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: switch.decorative_lights
+      vertical: false
+      name: Deko
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: cover.living_room_window
+      vertical: false
+      name: Rollo
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: cover.garage_door
+      vertical: false
+      name: Garage
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: lock.front_door
+      vertical: false
+      name: Haustür
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: alarm_control_panel.security
+      vertical: false
+      name: Alarm
+      grid_options:
+        columns: 6
+  - type: grid
+    cards:
+    - type: tile
+      entity: sensor.outside_temperature
+      vertical: false
+      name: Außen
+      features:
+      - type: trend-graph
+        hours_to_show: 24
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: sensor.outside_humidity
+      vertical: false
+      name: Feuchte
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.power_consumption
+      vertical: false
+      name: Strom
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: media_player.living_room
+      vertical: false
+      name: Wohnzimmer
+      grid_options:
+        columns: 12
+- title: Licht
+  path: licht
+  icon: mdi:lightbulb-outline
+  type: sections
+  max_columns: 3
+  theme: Linear Kiosk
+  dense_section_placement: true
+  header:
+    card:
+      type: heading
+      heading_style: title
+      heading: Licht
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Start
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/start
+      - type: button
+        icon: mdi:lightbulb-outline
+        text: Licht
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/licht
+        color: primary
+      - type: button
+        icon: mdi:thermometer
+        text: Klima
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/klima
+      - type: button
+        icon: mdi:play-circle-outline
+        text: Medien
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/medien
+      - type: button
+        icon: mdi:shield-home-outline
+        text: Sicherheit
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/sicherheit
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: tile
+      entity: light.ceiling_lights
+      vertical: false
+      name: Decke
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: light.kitchen_lights
+      vertical: false
+      name: Küche
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: light.living_room_rgbww_lights
+      vertical: false
+      name: Sofa
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: light.office_rgbw_lights
+      vertical: false
+      name: Büro
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: light.entrance_color_white_lights
+      vertical: false
+      name: Eingang
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: light.bed_light
+      vertical: false
+      name: Bett
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: switch.decorative_lights
+      vertical: false
+      name: Deko
+      grid_options:
+        columns: 6
+- title: Klima
+  path: klima
+  icon: mdi:thermometer
+  type: sections
+  max_columns: 3
+  theme: Linear Kiosk
+  dense_section_placement: true
+  header:
+    card:
+      type: heading
+      heading_style: title
+      heading: Klima
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Start
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/start
+      - type: button
+        icon: mdi:lightbulb-outline
+        text: Licht
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/licht
+      - type: button
+        icon: mdi:thermometer
+        text: Klima
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/klima
+        color: primary
+      - type: button
+        icon: mdi:play-circle-outline
+        text: Medien
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/medien
+      - type: button
+        icon: mdi:shield-home-outline
+        text: Sicherheit
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/sicherheit
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: tile
+      entity: climate.ecobee
+      vertical: false
+      name: Wohnzimmer
+      features:
+      - type: target-temperature
+      - type: climate-hvac-modes
+        hvac_modes:
+        - heat_cool
+        - heat
+        - cool
+        - 'off'
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: climate.heatpump
+      vertical: false
+      name: Bad
+      features:
+      - type: target-temperature
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: climate.hvac
+      vertical: false
+      name: Schlafzimmer
+      features:
+      - type: target-temperature
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: weather-forecast
+      entity: weather.demo_weather_south
+      show_current: true
+      show_forecast: true
+      forecast_type: daily
+      grid_options:
+        columns: 12
+        rows: 3
+    - type: tile
+      entity: fan.ceiling_fan
+      vertical: false
+      name: Deckenventilator
+      grid_options:
+        columns: 12
+- title: Medien
+  path: medien
+  icon: mdi:play-circle-outline
+  type: sections
+  max_columns: 3
+  theme: Linear Kiosk
+  dense_section_placement: true
+  header:
+    card:
+      type: heading
+      heading_style: title
+      heading: Medien
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Start
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/start
+      - type: button
+        icon: mdi:lightbulb-outline
+        text: Licht
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/licht
+      - type: button
+        icon: mdi:thermometer
+        text: Klima
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/klima
+      - type: button
+        icon: mdi:play-circle-outline
+        text: Medien
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/medien
+        color: primary
+      - type: button
+        icon: mdi:shield-home-outline
+        text: Sicherheit
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/sicherheit
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: media-control
+      entity: media_player.living_room
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: tile
+      entity: media_player.bedroom
+      vertical: false
+      name: Schlafzimmer
+      features:
+      - type: media-player-volume-slider
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: media_player.kitchen
+      vertical: false
+      name: Küche
+      features:
+      - type: media-player-volume-slider
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: media_player.walkman
+      vertical: false
+      name: Walkman
+      features:
+      - type: media-player-playback
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: media_player.lounge_room
+      vertical: false
+      name: Lounge
+      features:
+      - type: media-player-playback
+      features_position: bottom
+      grid_options:
+        columns: 12
+- title: Sicherheit
+  path: sicherheit
+  icon: mdi:shield-home-outline
+  type: sections
+  max_columns: 3
+  theme: Linear Kiosk
+  dense_section_placement: true
+  header:
+    card:
+      type: heading
+      heading_style: title
+      heading: Sicherheit
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Start
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/start
+      - type: button
+        icon: mdi:lightbulb-outline
+        text: Licht
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/licht
+      - type: button
+        icon: mdi:thermometer
+        text: Klima
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/klima
+      - type: button
+        icon: mdi:play-circle-outline
+        text: Medien
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/medien
+      - type: button
+        icon: mdi:shield-home-outline
+        text: Sicherheit
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/sicherheit
+        color: primary
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: tile
+      entity: alarm_control_panel.security
+      vertical: false
+      name: Alarmanlage
+      features:
+      - type: alarm-modes
+        modes:
+        - armed_home
+        - armed_away
+        - disarmed
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: lock.front_door
+      vertical: false
+      name: Haustür
+      features:
+      - type: lock-commands
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: tile
+      entity: cover.garage_door
+      vertical: false
+      name: Garage
+      features:
+      - type: cover-open-close
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: cover.living_room_window
+      vertical: false
+      name: Rollo Wohnzimmer
+      features:
+      - type: cover-open-close
+      features_position: bottom
+      grid_options:
+        columns: 12
+  - type: grid
+    cards:
+    - type: picture-entity
+      entity: camera.demo_camera
+      camera_view: auto
+      show_state: false
+      grid_options:
+        columns: 12
+        rows: 3
+    - type: tile
+      entity: binary_sensor.movement_backyard
+      vertical: false
+      name: Garten
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: binary_sensor.basement_floor_wet
+      vertical: false
+      name: Keller
+      grid_options:
+        columns: 6
