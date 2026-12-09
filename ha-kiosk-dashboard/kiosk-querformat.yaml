@@ -1,0 +1,360 @@
+# =====================================================================
+#  Home Assistant – Kiosk-Dashboard für Smartphone im Querformat
+# ---------------------------------------------------------------------
+#  Ziel: Jede Ansicht passt ohne Scrollen auf ein Handy im Querformat
+#  (ca. 800–930 x 360–412 CSS-Pixel). Links sitzt auf JEDER Ansicht
+#  dieselbe Navigationsleiste – damit ist man immer mit einem Tipp
+#  zurück auf "Home", auch wenn der Kiosk-Modus den HA-Header
+#  (Tabs, Zurück-Pfeil) ausblendet.
+#
+#  Voraussetzung (HACS):  layout-card  (thomasloven/lovelace-layout-card)
+#  Alles andere sind Standard-Karten von Home Assistant.
+#
+#  WICHTIG: Alle Entitäten (light.*, sensor.* ...) sind Platzhalter.
+#  Bitte mit Suchen & Ersetzen an die eigenen Entitäten anpassen.
+#  Der Dashboard-Pfad "/dashboard-kiosk/..." muss zur URL des
+#  Dashboards passen (siehe README.md).
+# =====================================================================
+
+title: Kiosk
+
+# Wird nur ausgewertet, wenn "kiosk-mode" (HACS) installiert ist –
+# sonst ignoriert Home Assistant diesen Block einfach.
+kiosk_mode:
+  hide_header: true
+  hide_sidebar: true
+
+views:
+  # -------------------------------------------------------------------
+  #  HOME
+  # -------------------------------------------------------------------
+  - title: Home
+    path: home
+    icon: mdi:home
+    type: custom:grid-layout
+    layout: &layout
+      # Spalte 1 = Navigationsleiste, Spalte 2+3 = Inhalt
+      grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr)
+      grid-template-rows: auto
+      grid-template-areas: '"nav links rechts"'
+      grid-gap: 8px
+      margin: 0
+      padding: 4px 8px 0 4px
+      place-items: stretch
+    cards:
+      # ===== Navigationsleiste – EINMAL definiert, überall wiederverwendet
+      - &nav
+        type: grid
+        columns: 1
+        square: false
+        view_layout:
+          grid-area: nav
+        cards:
+          - type: button
+            name: Home
+            icon: mdi:home
+            icon_height: 26px
+            tap_action: { action: navigate, navigation_path: /dashboard-kiosk/home }
+          - type: button
+            name: Wohnen
+            icon: mdi:sofa
+            icon_height: 26px
+            tap_action: { action: navigate, navigation_path: /dashboard-kiosk/wohnen }
+          - type: button
+            name: Küche
+            icon: mdi:silverware-fork-knife
+            icon_height: 26px
+            tap_action: { action: navigate, navigation_path: /dashboard-kiosk/kueche }
+          - type: button
+            name: Schlafen
+            icon: mdi:bed
+            icon_height: 26px
+            tap_action: { action: navigate, navigation_path: /dashboard-kiosk/schlafen }
+          - type: button
+            name: Klima
+            icon: mdi:thermostat
+            icon_height: 26px
+            tap_action: { action: navigate, navigation_path: /dashboard-kiosk/klima }
+
+      # ===== Inhalt links: Wetter
+      - type: vertical-stack
+        view_layout:
+          grid-area: links
+        cards:
+          - type: heading
+            heading: Zuhause
+            heading_style: title
+            badges:
+              - type: entity
+                entity: sensor.aussentemperatur
+                show_state: true
+                show_icon: true
+          - type: weather-forecast
+            entity: weather.forecast_home
+            show_current: true
+            show_forecast: true
+            forecast_type: daily
+
+      # ===== Inhalt rechts: Personen, Status, Szenen
+      - type: vertical-stack
+        view_layout:
+          grid-area: rechts
+        cards:
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: person.ich
+              - type: tile
+                entity: person.partner
+              - type: tile
+                entity: lock.haustuer
+              - type: tile
+                entity: binary_sensor.fenster_alle
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: button
+                name: Alles aus
+                icon: mdi:power
+                icon_height: 28px
+                tap_action:
+                  action: perform-action
+                  perform_action: light.turn_off
+                  target: { entity_id: all }
+                hold_action: { action: none }
+              - type: button
+                entity: scene.abend
+                name: Abend
+                icon: mdi:weather-night
+                icon_height: 28px
+                tap_action:
+                  action: perform-action
+                  perform_action: scene.turn_on
+                  target: { entity_id: scene.abend }
+              - type: button
+                entity: scene.film
+                name: Film
+                icon: mdi:movie-open
+                icon_height: 28px
+                tap_action:
+                  action: perform-action
+                  perform_action: scene.turn_on
+                  target: { entity_id: scene.film }
+
+  # -------------------------------------------------------------------
+  #  WOHNEN
+  # -------------------------------------------------------------------
+  - title: Wohnen
+    path: wohnen
+    icon: mdi:sofa
+    type: custom:grid-layout
+    layout: *layout
+    cards:
+      - *nav
+      - type: vertical-stack
+        view_layout:
+          grid-area: links
+        cards:
+          - type: heading
+            heading: Wohnzimmer
+            heading_style: title
+            badges:
+              - type: entity
+                entity: sensor.wohnzimmer_temperatur
+              - type: entity
+                entity: sensor.wohnzimmer_luftfeuchtigkeit
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: light.wohnzimmer_decke
+                features_position: inline
+                features: [ { type: light-brightness } ]
+              - type: tile
+                entity: light.wohnzimmer_stehlampe
+                features_position: inline
+                features: [ { type: light-brightness } ]
+              - type: tile
+                entity: light.wohnzimmer_regal
+              - type: tile
+                entity: switch.wohnzimmer_steckdose
+          - type: tile
+            entity: cover.wohnzimmer_rollladen
+            features_position: inline
+            features: [ { type: cover-open-close } ]
+      - type: vertical-stack
+        view_layout:
+          grid-area: rechts
+        cards:
+          - type: heading
+            heading: Medien
+            heading_style: subtitle
+          - type: media-control
+            entity: media_player.wohnzimmer_tv
+          - type: tile
+            entity: media_player.wohnzimmer_lautsprecher
+            features_position: inline
+            features: [ { type: media-player-volume-slider } ]
+
+  # -------------------------------------------------------------------
+  #  KÜCHE
+  # -------------------------------------------------------------------
+  - title: Küche
+    path: kueche
+    icon: mdi:silverware-fork-knife
+    type: custom:grid-layout
+    layout: *layout
+    cards:
+      - *nav
+      - type: vertical-stack
+        view_layout:
+          grid-area: links
+        cards:
+          - type: heading
+            heading: Küche
+            heading_style: title
+            badges:
+              - type: entity
+                entity: sensor.kueche_temperatur
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: light.kueche_decke
+                features_position: inline
+                features: [ { type: light-brightness } ]
+              - type: tile
+                entity: light.kueche_arbeitsplatte
+              - type: tile
+                entity: switch.kaffeemaschine
+              - type: tile
+                entity: switch.dunstabzug
+      - type: vertical-stack
+        view_layout:
+          grid-area: rechts
+        cards:
+          - type: heading
+            heading: Geräte
+            heading_style: subtitle
+          - type: grid
+            columns: 1
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.geschirrspueler_status
+              - type: tile
+                entity: sensor.waschmaschine_restzeit
+              - type: tile
+                entity: timer.kueche
+
+  # -------------------------------------------------------------------
+  #  SCHLAFEN
+  # -------------------------------------------------------------------
+  - title: Schlafen
+    path: schlafen
+    icon: mdi:bed
+    type: custom:grid-layout
+    layout: *layout
+    cards:
+      - *nav
+      - type: vertical-stack
+        view_layout:
+          grid-area: links
+        cards:
+          - type: heading
+            heading: Schlafzimmer
+            heading_style: title
+            badges:
+              - type: entity
+                entity: sensor.schlafzimmer_temperatur
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: light.schlafzimmer_decke
+                features_position: inline
+                features: [ { type: light-brightness } ]
+              - type: tile
+                entity: light.nachttisch_links
+              - type: tile
+                entity: light.nachttisch_rechts
+              - type: tile
+                entity: fan.schlafzimmer
+          - type: tile
+            entity: cover.schlafzimmer_rollladen
+            features_position: inline
+            features: [ { type: cover-open-close } ]
+      - type: vertical-stack
+        view_layout:
+          grid-area: rechts
+        cards:
+          - type: heading
+            heading: Kinderzimmer
+            heading_style: subtitle
+          - type: grid
+            columns: 1
+            square: false
+            cards:
+              - type: tile
+                entity: light.kinderzimmer_decke
+                features_position: inline
+                features: [ { type: light-brightness } ]
+              - type: tile
+                entity: light.kinderzimmer_nachtlicht
+              - type: tile
+                entity: input_datetime.wecker
+
+  # -------------------------------------------------------------------
+  #  KLIMA
+  # -------------------------------------------------------------------
+  - title: Klima
+    path: klima
+    icon: mdi:thermostat
+    type: custom:grid-layout
+    layout: *layout
+    cards:
+      - *nav
+      - type: vertical-stack
+        view_layout:
+          grid-area: links
+        cards:
+          - type: heading
+            heading: Heizung
+            heading_style: title
+          - type: tile
+            entity: climate.wohnzimmer
+            features_position: bottom
+            features: [ { type: target-temperature } ]
+          - type: tile
+            entity: climate.schlafzimmer
+            features_position: bottom
+            features: [ { type: target-temperature } ]
+      - type: vertical-stack
+        view_layout:
+          grid-area: rechts
+        cards:
+          - type: heading
+            heading: Klima
+            heading_style: subtitle
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.wohnzimmer_temperatur
+              - type: tile
+                entity: sensor.schlafzimmer_temperatur
+              - type: tile
+                entity: sensor.wohnzimmer_luftfeuchtigkeit
+              - type: tile
+                entity: sensor.co2_wohnzimmer
+          - type: tile
+            entity: climate.bad
+            features_position: inline
+            features: [ { type: target-temperature } ]
