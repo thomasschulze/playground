@@ -7,7 +7,6 @@ import com.e39dash.app.domain.DashChannel
 object Ms43Decoder {
     fun decode(block: StatusBlock, frame: ByteArray): Map<DashChannel, ChannelReading> =
         Ms43Channels.inBlock(block).mapNotNull { definition ->
-            val raw = definition.type.read(frame, definition.byteIndex) ?: return@mapNotNull null
-            definition.channel to ChannelReading(definition.factor * raw + definition.offset, definition.verification)
+            definition.decode(frame)?.let { definition.channel to it }
         }.toMap()
 }

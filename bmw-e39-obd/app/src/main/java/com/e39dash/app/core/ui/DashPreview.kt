@@ -37,8 +37,10 @@ fun DashPreviewSurface(modifier: Modifier = Modifier, content: @Composable Colum
 @Composable
 private fun DashComponentsPreview() {
     DashPreviewSurface {
-        DashStatusBadge(text = "Live", dotColor = DashSuccess)
-        DashPillToggle(labels = listOf("Fahren", "Motor"), selectedIndex = 0, onSelect = {})
+        DashStatusBadge(text = "Live", tone = BadgeTone.LIVE)
+        DashStatusBadge(text = "Warte auf Daten", tone = BadgeTone.PENDING)
+        DashPillToggle(options = listOf("Fahren", "Motor"), selected = "Fahren", onSelect = {}, label = { it })
+        DashCard(emphasis = CardEmphasis.NOTICE) { DashEyebrow("Hinweis") }
         DashPrimaryButton(text = "Demo starten", onClick = {})
         DashSecondaryButton(text = "Trennen", onClick = {})
     }

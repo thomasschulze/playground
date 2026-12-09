@@ -6,7 +6,7 @@ import com.e39dash.app.domain.DashChannel
 import java.util.Locale
 
 /** How a channel appears on a tile: label, unit and decimals. */
-data class ChannelPresentation(@param:StringRes val label: Int, @param:StringRes val unit: Int, val decimals: Int)
+data class ChannelPresentation(@param:StringRes val labelRes: Int, @param:StringRes val unitRes: Int, val decimals: Int)
 
 fun DashChannel.presentation(): ChannelPresentation = when (this) {
     DashChannel.RPM -> ChannelPresentation(R.string.channel_rpm, R.string.unit_rpm, 0)

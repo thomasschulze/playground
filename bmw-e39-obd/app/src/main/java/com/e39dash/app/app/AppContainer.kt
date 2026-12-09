@@ -6,7 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.e39dash.app.bluetooth.BluetoothDeviceRepository
 import com.e39dash.app.bluetooth.RfcommStreamOpener
-import com.e39dash.app.diagnostics.link.DefaultLinkFactory
+import com.e39dash.app.diagnostics.DefaultLinkFactory
 import com.e39dash.app.diagnostics.link.LinkTiming
 import com.e39dash.app.service.LiveDataServiceController
 import com.e39dash.app.session.LiveDataSession

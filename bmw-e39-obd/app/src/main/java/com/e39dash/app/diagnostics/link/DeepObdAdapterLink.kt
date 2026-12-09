@@ -8,7 +8,7 @@ import java.io.IOException
  * ELM327 hardware with the EdiabasLib replacement firmware ("Deep OBD" adapter).
  *
  * **Experimental:** built from EdiabasLib's `EdCustomAdapterCommon` source, not
- * yet tried against a real adapter. Verify in Phase 0 (see README) before
+ * yet tried against a real adapter. Verify in Phase 2 (see PLAN.md) before
  * relying on it; the raw K-line link is the fully specified path.
  */
 class DeepObdAdapterLink(private val stream: ByteStream, private val timing: LinkTiming) : DiagnosticLink {
@@ -16,15 +16,17 @@ class DeepObdAdapterLink(private val stream: ByteStream, private val timing: Lin
 
     override fun open() {
         stream.discardInput()
-        val request = DeepObdProtocol.FIRMWARE_REQUEST
+        val request = DeepObdProtocol.firmwareRequest
         stream.write(request)
         val answer = stream.readExactly(
             request.size + DeepObdProtocol.FIRMWARE_RESPONSE_LENGTH,
             timing.responseTimeoutMillis,
             timing.echoTimeoutMillis,
         )
-        adapter = DeepObdProtocol.parseFirmwareResponse(request, answer)
-            ?: throw AdapterNotRecognisedException()
+        when (val handshake = DeepObdProtocol.parseFirmwareResponse(request, answer)) {
+            is HandshakeResult.Recognised -> adapter = handshake.adapter
+            is HandshakeResult.Failure -> throw AdapterHandshakeException(handshake)
+        }
     }
 
     override fun transact(telegram: ByteArray): ByteArray {
@@ -38,7 +40,23 @@ class DeepObdAdapterLink(private val stream: ByteStream, private val timing: Lin
     override fun close() = stream.close()
 }
 
-class AdapterNotRecognisedException : IOException("adapter did not answer the firmware handshake")
+/** Outcome of the Deep OBD firmware handshake. */
+sealed interface HandshakeResult {
+    data class Recognised(val adapter: DeepObdProtocol.AdapterInfo) : HandshakeResult
+
+    sealed interface Failure : HandshakeResult
+
+    /** The answer did not start with our request: not an EdiabasLib firmware. */
+    data object EchoMismatch : Failure
+
+    data object ChecksumMismatch : Failure
+
+    /** A Deep OBD adapter, but its firmware predates K-line telegrams. */
+    data class UnsupportedVersion(val adapter: DeepObdProtocol.AdapterInfo) : Failure
+}
+
+class AdapterHandshakeException(val failure: HandshakeResult.Failure) :
+    IOException("adapter handshake failed: $failure")
 
 /** Byte layout of the EdiabasLib custom adapter protocol (pure, unit-tested). */
 object DeepObdProtocol {
@@ -53,18 +71,20 @@ object DeepObdProtocol {
 
     data class AdapterInfo(val type: Int, val version: Int)
 
-    /** "Read firmware version": `82 F1 F1 FD FD <sum>`. */
-    val FIRMWARE_REQUEST: ByteArray =
-        withSum(byteArrayOf(0x82.toByte(), 0xF1.toByte(), 0xF1.toByte(), 0xFD.toByte(), 0xFD.toByte()))
+    /** "Read firmware version": `82 F1 F1 FD FD <sum>`. Fresh array per call. */
+    val firmwareRequest: ByteArray
+        get() = withSum(byteArrayOf(0x82.toByte(), 0xF1.toByte(), 0xF1.toByte(), 0xFD.toByte(), 0xFD.toByte()))
 
     /** [answer] is the adapter's echo of [request] followed by its 9-byte response. */
-    fun parseFirmwareResponse(request: ByteArray, answer: ByteArray): AdapterInfo? {
-        if (answer.size < request.size + FIRMWARE_RESPONSE_LENGTH) return null
-        if (!answer.copyOfRange(0, request.size).contentEquals(request)) return null
+    fun parseFirmwareResponse(request: ByteArray, answer: ByteArray): HandshakeResult {
+        val echoOk = answer.size >= request.size + FIRMWARE_RESPONSE_LENGTH &&
+            answer.copyOfRange(0, request.size).contentEquals(request)
+        if (!echoOk) return HandshakeResult.EchoMismatch
         val response = answer.copyOfRange(request.size, request.size + FIRMWARE_RESPONSE_LENGTH)
-        if (additiveSum(response, response.size - 1) != response.last()) return null
+        if (additiveSum(response, response.size - 1) != response.last()) return HandshakeResult.ChecksumMismatch
         val info = AdapterInfo(type = word(response, 4), version = word(response, 6))
-        return info.takeIf { it.type >= MIN_ADAPTER_TYPE && it.version >= MIN_ADAPTER_VERSION }
+        val supported = info.type >= MIN_ADAPTER_TYPE && info.version >= MIN_ADAPTER_VERSION
+        return if (supported) HandshakeResult.Recognised(info) else HandshakeResult.UnsupportedVersion(info)
     }
 
     /** Wraps a DS2 telegram in the adapter's K-line telegram: 9600 baud, even parity, echo suppressed. */

@@ -53,7 +53,7 @@ Ein Modul, Pakete unter `com.e39dash.app`:
 | Paket | Inhalt | Android? |
 |---|---|---|
 | `domain` | Kanäle, `LiveSnapshot`, Warnregeln, Verbindungszustände | nein |
-| `diagnostics` | DS2-Telegramme, Links (Deep OBD, Raw K-Line, Simulation), serielle Anfrage-Warteschlange (`Ds2Client`), `DmePoller`, MS43-Kanaltabelle und Decoder | nein |
+| `diagnostics` | DS2-Telegramme, Transport-Links (Deep OBD, Raw K-Line), Demo-Link (`demo`), serielle Anfrage-Warteschlange (`Ds2Client`), `DmePoller`, MS43-Kanaltabelle mit Kodierung in beide Richtungen | nein |
 | `session` | `LiveDataSession`: verbindet, prüft die DME, pollt, meldet `SessionState` | nein |
 | `bluetooth` | gekoppelte Geräte, RFCOMM/SPP-Socket als `ByteStream` | ja |
 | `service` | Foreground-Service (`connectedDevice`), damit bei Bildschirm aus weiter gelesen wird | ja |

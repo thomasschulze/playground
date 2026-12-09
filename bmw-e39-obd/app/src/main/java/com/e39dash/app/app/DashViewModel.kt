@@ -23,8 +23,8 @@ class DashViewModel(private val session: LiveDataSession, private val bluetoothD
     private val mutableDevices = MutableStateFlow<List<AdapterDevice>>(emptyList())
     val devices: StateFlow<List<AdapterDevice>> = mutableDevices.asStateFlow()
 
-    private val mutableKind = MutableStateFlow(AdapterKind.DEEP_OBD)
-    val selectedKind: StateFlow<AdapterKind> = mutableKind.asStateFlow()
+    private val mutableAdapterKind = MutableStateFlow(AdapterKind.DEEP_OBD)
+    val selectedAdapterKind: StateFlow<AdapterKind> = mutableAdapterKind.asStateFlow()
 
     /** Bluetooth state and pairings change outside the app; call on resume and after a permission result. */
     fun refreshDevices() {
@@ -32,11 +32,11 @@ class DashViewModel(private val session: LiveDataSession, private val bluetoothD
         mutableDevices.value = bluetoothDevices.bondedDevices()
     }
 
-    fun selectKind(kind: AdapterKind) {
-        mutableKind.value = kind
+    fun selectAdapterKind(kind: AdapterKind) {
+        mutableAdapterKind.value = kind
     }
 
-    fun connect(device: AdapterDevice) = session.connect(ConnectionTarget.Adapter(device, mutableKind.value))
+    fun connect(device: AdapterDevice) = session.connect(ConnectionTarget.Adapter(device, mutableAdapterKind.value))
 
     fun startDemo() = session.connect(ConnectionTarget.Demo)
 

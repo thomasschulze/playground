@@ -1,15 +1,15 @@
-package com.e39dash.app.diagnostics.link
+package com.e39dash.app.diagnostics.demo
 
 import com.e39dash.app.diagnostics.ds2.Ds2
-import com.e39dash.app.diagnostics.ms43.ChannelDefinition
+import com.e39dash.app.diagnostics.link.DiagnosticLink
 import com.e39dash.app.diagnostics.ms43.Ms43Channels
-import com.e39dash.app.diagnostics.ms43.RawType
+import com.e39dash.app.diagnostics.ms43.Ms43ReferenceCaptures
+import com.e39dash.app.diagnostics.ms43.Ms43Requests
 import com.e39dash.app.diagnostics.ms43.StatusBlock
 import com.e39dash.app.domain.DashChannel
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -27,21 +27,24 @@ class SimulatedLink(private val elapsedMillis: () -> Long) : DiagnosticLink {
     override fun transact(telegram: ByteArray): ByteArray {
         val command = telegram.getOrNull(2)?.toInt()?.and(0xFF)
         val selector = telegram.getOrNull(3)?.toInt()?.and(0xFF)
+        val block = StatusBlock.entries.firstOrNull { it.selector == selector }
         return when {
-            command == 0x00 -> IDENT_RESPONSE.copyOf()
-            command == 0x0B && selector == StatusBlock.MAIN.selector -> frame(MAIN_TEMPLATE, StatusBlock.MAIN)
-            command == 0x0B && selector == StatusBlock.VANOS.selector -> frame(VANOS_TEMPLATE, StatusBlock.VANOS)
+            command == Ms43Requests.IDENT -> identResponse()
+            command == Ms43Requests.READ_STATUS_BLOCK && block != null -> statusResponse(block)
             else -> Ds2.telegram(Ds2.DME_ADDRESS, UNKNOWN_COMMAND)
         }
     }
 
     override fun close() = Unit
 
-    private fun frame(template: ByteArray, block: StatusBlock): ByteArray {
+    private fun statusResponse(block: StatusBlock): ByteArray {
         val values = simulatedValues((elapsedMillis() - startMillis) / 1_000.0)
-        val frame = template.copyOf()
+        val frame = when (block) {
+            StatusBlock.MAIN -> Ms43ReferenceCaptures.WARM_IDLE_MAIN_BLOCK
+            StatusBlock.VANOS -> Ds2.telegram(Ds2.DME_ADDRESS, Ds2.STATUS_OK, *IntArray(VANOS_DATA_BYTES))
+        }
         Ms43Channels.inBlock(block).forEach { definition ->
-            values[definition.channel]?.let { encode(frame, definition, it) }
+            values[definition.channel]?.let { definition.encode(frame, it) }
         }
         frame[frame.size - 1] = Ds2.xorChecksum(frame, frame.size - 1)
         return frame
@@ -74,42 +77,14 @@ class SimulatedLink(private val elapsedMillis: () -> Long) : DiagnosticLink {
         )
     }
 
-    private fun encode(frame: ByteArray, definition: ChannelDefinition, physical: Double) {
-        val raw = ((physical - definition.offset) / definition.factor).roundToInt()
-        val index = definition.byteIndex
-        when (definition.type) {
-            RawType.U8 -> frame[index] = raw.coerceIn(0, 0xFF).toByte()
+    private fun identResponse(): ByteArray =
+        Ds2.telegram(Ds2.DME_ADDRESS, Ds2.STATUS_OK, *DEMO_PART_NUMBER.map { it.code }.toIntArray())
 
-            RawType.S8 -> frame[index] = raw.coerceIn(Byte.MIN_VALUE.toInt(), Byte.MAX_VALUE.toInt()).toByte()
-
-            RawType.U16_BE, RawType.S16_BE -> {
-                val word = if (definition.type == RawType.U16_BE) raw.coerceIn(0, 0xFFFF) else raw
-                frame[index] = (word shr 8).toByte()
-                frame[index + 1] = word.toByte()
-            }
-        }
-    }
-
-    companion object {
-        private const val IDLE_RPM = 720.0
-        private const val DRIVE_CYCLE_SECONDS = 24.0
-        private const val UNKNOWN_COMMAND = 0xFF
-
-        /** Real warm-idle MS43 `0B 03` response (Logger43 docs, from bmwe46oil). */
-        val MAIN_TEMPLATE: ByteArray = hex(
-            "12 2D A0 02 C3 00 00 00 00 38 00 38 99 BB B5 A7 C8 01 88 FC 4E 64 35 9C 79 88 7C 2F 7C 55 " +
-                "FE FE FE FE 14 47 09 76 05 05 0D 2E 90 86 C2",
-        )
-
-        private val VANOS_TEMPLATE: ByteArray = Ds2.telegram(Ds2.DME_ADDRESS, 0xA0, *IntArray(10))
-        private val IDENT_RESPONSE: ByteArray = Ds2.telegram(
-            Ds2.DME_ADDRESS,
-            0xA0,
-            *"7519308".map {
-                it.code
-            }.toIntArray(),
-        )
-
-        fun hex(text: String): ByteArray = text.split(" ").map { it.toInt(16).toByte() }.toByteArray()
+    private companion object {
+        const val IDLE_RPM = 720.0
+        const val DRIVE_CYCLE_SECONDS = 24.0
+        const val UNKNOWN_COMMAND = 0xFF
+        const val VANOS_DATA_BYTES = 10
+        const val DEMO_PART_NUMBER = "7519308"
     }
 }

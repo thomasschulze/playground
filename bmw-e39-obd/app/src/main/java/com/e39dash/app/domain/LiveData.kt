@@ -45,7 +45,7 @@ enum class Verification {
 data class ChannelReading(val value: Double, val verification: Verification)
 
 /** The latest value of every channel read so far, merged across status blocks. */
-data class LiveSnapshot(val readings: Map<DashChannel, ChannelReading>, val capturedAtMillis: Long) {
+data class LiveSnapshot(val readings: Map<DashChannel, ChannelReading>, val capturedAtElapsedMillis: Long) {
     operator fun get(channel: DashChannel): ChannelReading? = readings[channel]
 
     /** Below this speed the DME reports cranking or a stalled engine, not a running one. */
@@ -54,6 +54,6 @@ data class LiveSnapshot(val readings: Map<DashChannel, ChannelReading>, val capt
 
     companion object {
         const val RUNNING_RPM = 400.0
-        val EMPTY = LiveSnapshot(emptyMap(), capturedAtMillis = 0L)
+        val EMPTY = LiveSnapshot(emptyMap(), capturedAtElapsedMillis = 0L)
     }
 }

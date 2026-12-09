@@ -1,10 +1,21 @@
 package com.e39dash.app.diagnostics.ms43
 
 import com.e39dash.app.diagnostics.ds2.Ds2
+import com.e39dash.app.domain.ChannelReading
 import com.e39dash.app.domain.DashChannel
 import com.e39dash.app.domain.Verification
+import kotlin.math.roundToInt
 
-/** MS43 status blocks ("Betriebswerte") read with DS2 command `0B`. */
+/** DS2 commands the app sends to the MS43. */
+object Ms43Requests {
+    const val IDENT = 0x00
+    const val READ_STATUS_BLOCK = 0x0B
+
+    /** Identification; a cheap "is the DME there" check after connecting. Fresh array per call. */
+    val ident: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, IDENT)
+}
+
+/** MS43 status blocks ("Betriebswerte") read with [Ms43Requests.READ_STATUS_BLOCK]. */
 enum class StatusBlock(val selector: Int) {
     /** `12 05 0B 03 1F`: 45-byte block with almost every engine value. */
     MAIN(0x03),
@@ -13,32 +24,48 @@ enum class StatusBlock(val selector: Int) {
     VANOS(0x90),
     ;
 
-    val request: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, 0x0B, selector)
+    /** Fresh array per call, so a caller cannot corrupt the request for others. */
+    val request: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, Ms43Requests.READ_STATUS_BLOCK, selector)
 }
 
-enum class RawType(val size: Int) {
-    U8(1),
-    S8(1),
-    U16_BE(2),
-    S16_BE(2),
+enum class RawType(val size: Int, private val range: IntRange) {
+    U8(1, 0..0xFF),
+    S8(1, Byte.MIN_VALUE..Byte.MAX_VALUE),
+    U16_BE(2, 0..0xFFFF),
+    S16_BE(2, Short.MIN_VALUE..Short.MAX_VALUE),
     ;
 
-    fun read(frame: ByteArray, offset: Int): Int? {
-        if (offset < 0 || offset + size > frame.size - 1) return null
-        val first = frame[offset].toInt() and 0xFF
+    /** Raw value at [byteIndex], or `null` if it would reach into (or past) the checksum byte. */
+    fun read(frame: ByteArray, byteIndex: Int): Int? {
+        if (!fits(frame, byteIndex)) return null
+        val first = frame[byteIndex].toInt() and 0xFF
         return when (this) {
             U8 -> first
             S8 -> first.toByte().toInt()
-            U16_BE -> (first shl 8) or (frame[offset + 1].toInt() and 0xFF)
-            S16_BE -> ((first shl 8) or (frame[offset + 1].toInt() and 0xFF)).toShort().toInt()
+            U16_BE -> (first shl 8) or (frame[byteIndex + 1].toInt() and 0xFF)
+            S16_BE -> ((first shl 8) or (frame[byteIndex + 1].toInt() and 0xFF)).toShort().toInt()
         }
     }
+
+    /** Writes [raw], clamped to this type's range; the inverse of [read]. Never touches the checksum byte. */
+    fun write(frame: ByteArray, byteIndex: Int, raw: Int) {
+        require(fits(frame, byteIndex)) { "byte $byteIndex does not fit a ${frame.size}-byte frame" }
+        val value = raw.coerceIn(range)
+        if (size == 1) {
+            frame[byteIndex] = value.toByte()
+        } else {
+            frame[byteIndex] = (value shr 8).toByte()
+            frame[byteIndex + 1] = value.toByte()
+        }
+    }
+
+    private fun fits(frame: ByteArray, byteIndex: Int) = byteIndex >= 0 && byteIndex + size <= frame.size - 1
 }
 
 /**
  * Where a value sits in a status block and how to scale it:
- * `physical = factor × raw + offset`. [byteIndex] counts from the address byte,
- * so the first data byte after the `A0` status is index 3.
+ * `physical = factor × raw + physicalOffset`. [byteIndex] counts from the address
+ * byte, so the first data byte after the `A0` status is index 3.
  */
 data class ChannelDefinition(
     val channel: DashChannel,
@@ -46,15 +73,23 @@ data class ChannelDefinition(
     val byteIndex: Int,
     val type: RawType,
     val factor: Double,
-    val offset: Double,
+    val physicalOffset: Double,
     val verification: Verification,
-)
+) {
+    /** Physical value from a response frame of [block], or `null` if the frame is too short. */
+    fun decode(frame: ByteArray): ChannelReading? =
+        type.read(frame, byteIndex)?.let { ChannelReading(factor * it + physicalOffset, verification) }
+
+    /** Writes [physical] as raw value into [frame]; used by the demo to answer like an MS43. */
+    fun encode(frame: ByteArray, physical: Double) =
+        type.write(frame, byteIndex, ((physical - physicalOffset) / factor).roundToInt())
+}
 
 /**
- * The MS43 channel table. Offsets and scalings come from BMW's MS430DS0 SGBD
- * as documented by the Logger43 project (docs/PROTOCOL.md §5), cross-checked
- * against a real MS43 capture, RomRaider and bmwe46oil where marked.
- * This is the only place that knows byte positions.
+ * Byte positions and scalings of the MS43 status blocks: the only place that
+ * knows them. Source: BMW's MS430DS0 SGBD as documented by the Logger43 project
+ * (docs/PROTOCOL.md §5), cross-checked against a real MS43 capture, RomRaider and
+ * bmwe46oil where marked [Verification.CROSS_CHECKED].
  */
 object Ms43Channels {
     private val C = Verification.CROSS_CHECKED
@@ -97,10 +132,10 @@ object Ms43Channels {
         byteIndex: Int,
         type: RawType,
         factor: Double,
-        offset: Double,
+        physicalOffset: Double,
         verification: Verification,
-    ) = ChannelDefinition(channel, StatusBlock.MAIN, byteIndex, type, factor, offset, verification)
+    ) = ChannelDefinition(channel, StatusBlock.MAIN, byteIndex, type, factor, physicalOffset, verification)
 
-    private fun vanos(channel: DashChannel, byteIndex: Int, factor: Double, offset: Double) =
-        ChannelDefinition(channel, StatusBlock.VANOS, byteIndex, RawType.U8, factor, offset, S)
+    private fun vanos(channel: DashChannel, byteIndex: Int, factor: Double, physicalOffset: Double) =
+        ChannelDefinition(channel, StatusBlock.VANOS, byteIndex, RawType.U8, factor, physicalOffset, S)
 }

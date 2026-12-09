@@ -1,5 +1,7 @@
 package com.e39dash.app.diagnostics.ds2
 
+import java.io.IOException
+
 /**
  * BMW DS2 telegrams: `[address] [total length] [payload…] [XOR of all previous bytes]`.
  * Responses carry a status byte as the first payload byte; `0xA0` means OK.
@@ -7,6 +9,8 @@ package com.e39dash.app.diagnostics.ds2
 object Ds2 {
     const val DME_ADDRESS = 0x12
     const val STATUS_OK = 0xA0
+
+    /** Address, length, one payload byte and the checksum. */
     const val MIN_FRAME_LENGTH = 4
 
     fun telegram(address: Int, vararg payload: Int): ByteArray {
@@ -40,7 +44,7 @@ object Ds2 {
 }
 
 sealed interface Ds2Response {
-    /** [frame] is the complete response; status-block offsets are indices into it. */
+    /** [frame] is the complete response; status-block byte indices point into it. */
     class Ok(val frame: ByteArray) : Ds2Response
 
     data class Rejected(val status: Int) : Ds2Response
@@ -50,8 +54,8 @@ sealed interface Ds2Response {
     data object NoAnswer : Ds2Response
 }
 
-/** The DS2 requests this app sends to the MS43. */
-object Ms43Requests {
-    /** Identification; used as a cheap "is the DME there" check after connecting. */
-    val IDENT: ByteArray = Ds2.telegram(Ds2.DME_ADDRESS, 0x00)
-}
+/** Bytes arrived, but they cannot be a DS2 frame (e.g. an impossible length byte). */
+class MalformedFrameException(message: String) : IOException(message)
+
+/** Parses space-separated hex bytes, e.g. `"12 05 0B 03 1F"`. For captures and tests. */
+fun hexBytes(text: String): ByteArray = text.trim().split(Regex("\\s+")).map { it.toInt(16).toByte() }.toByteArray()

@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.e39dash.app.R
-import com.e39dash.app.core.ui.DashAlarm
+import com.e39dash.app.core.ui.CardEmphasis
 import com.e39dash.app.core.ui.DashCard
 import com.e39dash.app.core.ui.DashEyebrow
 import com.e39dash.app.core.ui.DashHairline
@@ -50,17 +50,17 @@ import com.e39dash.app.domain.SessionState
  */
 @Composable
 fun ConnectScreen(
-    session: SessionState,
+    sessionState: SessionState,
     availability: BluetoothAvailability,
     devices: List<AdapterDevice>,
-    selectedKind: AdapterKind,
-    onKindSelect: (AdapterKind) -> Unit,
+    selectedAdapterKind: AdapterKind,
+    onAdapterKindSelect: (AdapterKind) -> Unit,
     onDeviceConnect: (AdapterDevice) -> Unit,
     onDemoStart: () -> Unit,
     onPermissionRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val connecting = session is SessionState.Connecting
+    val connecting = sessionState is SessionState.Connecting
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -85,12 +85,16 @@ fun ConnectScreen(
                     color = DashInkSubtle,
                 )
             }
-            when (session) {
-                is SessionState.Connecting -> ConnectingCard(session.target)
-                is SessionState.Failed -> FailureCard(session.reason)
+            when (sessionState) {
+                is SessionState.Connecting -> ConnectingCard(sessionState.target)
+                is SessionState.Failed -> FailureCard(sessionState.reason)
                 else -> Unit
             }
-            AdapterKindCard(selectedKind = selectedKind, onKindSelect = onKindSelect, enabled = !connecting)
+            AdapterKindCard(
+                selectedAdapterKind = selectedAdapterKind,
+                onAdapterKindSelect = onAdapterKindSelect,
+                enabled = !connecting,
+            )
             DevicesCard(
                 availability = availability,
                 devices = devices,
@@ -122,15 +126,26 @@ fun ConnectScreen(
 }
 
 @Composable
-private fun AdapterKindCard(selectedKind: AdapterKind, onKindSelect: (AdapterKind) -> Unit, enabled: Boolean) {
+private fun AdapterKindCard(
+    selectedAdapterKind: AdapterKind,
+    onAdapterKindSelect: (AdapterKind) -> Unit,
+    enabled: Boolean,
+) {
     DashCard(modifier = Modifier.fillMaxWidth()) {
         DashEyebrow(stringResource(R.string.adapter_title))
         DashPillToggle(
-            labels = listOf(stringResource(R.string.adapter_deep_obd), stringResource(R.string.adapter_raw)),
-            selectedIndex = selectedKind.ordinal,
-            onSelect = { if (enabled) onKindSelect(AdapterKind.entries[it]) },
+            options = AdapterKind.entries,
+            selected = selectedAdapterKind,
+            onSelect = onAdapterKindSelect,
+            label = { kind ->
+                when (kind) {
+                    AdapterKind.DEEP_OBD -> stringResource(R.string.adapter_deep_obd)
+                    AdapterKind.RAW_K_LINE -> stringResource(R.string.adapter_raw)
+                }
+            },
+            enabled = enabled,
         )
-        val hint = when (selectedKind) {
+        val hint = when (selectedAdapterKind) {
             AdapterKind.DEEP_OBD -> R.string.adapter_deep_obd_hint
             AdapterKind.RAW_K_LINE -> R.string.adapter_raw_hint
         }
@@ -221,11 +236,12 @@ private fun FailureCard(reason: FailureReason) {
     val text = when (reason) {
         FailureReason.CONNECT_FAILED -> R.string.failure_connect
         FailureReason.ADAPTER_NOT_RECOGNISED -> R.string.failure_adapter
+        FailureReason.ADAPTER_FIRMWARE_TOO_OLD -> R.string.failure_firmware
         FailureReason.DME_NOT_RESPONDING -> R.string.failure_dme
         FailureReason.LINK_LOST -> R.string.failure_lost
     }
-    DashCard(modifier = Modifier.fillMaxWidth(), borderColor = DashAlarm) {
-        Text(stringResource(R.string.failure_title), style = MaterialTheme.typography.labelLarge, color = DashAlarm)
+    DashCard(modifier = Modifier.fillMaxWidth(), emphasis = CardEmphasis.NOTICE) {
+        Text(stringResource(R.string.failure_title), style = MaterialTheme.typography.labelLarge, color = DashInk)
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = DashInkMuted)
     }
 }
@@ -240,11 +256,11 @@ private fun Muted(text: String) {
 private fun ConnectScreenPreview() {
     DashPreviewSurface {
         ConnectScreen(
-            session = SessionState.Failed(ConnectionTarget.Demo, FailureReason.DME_NOT_RESPONDING),
+            sessionState = SessionState.Failed(ConnectionTarget.Demo, FailureReason.DME_NOT_RESPONDING),
             availability = BluetoothAvailability.READY,
             devices = listOf(AdapterDevice("Deep OBD", "00:1D:A5:68:98:8B")),
-            selectedKind = AdapterKind.DEEP_OBD,
-            onKindSelect = {},
+            selectedAdapterKind = AdapterKind.DEEP_OBD,
+            onAdapterKindSelect = {},
             onDeviceConnect = {},
             onDemoStart = {},
             onPermissionRequest = {},

@@ -15,7 +15,7 @@ fun E39DashApp(viewModel: DashViewModel, onPermissionRequest: () -> Unit, modifi
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
     val availability by viewModel.availability.collectAsStateWithLifecycle()
     val devices by viewModel.devices.collectAsStateWithLifecycle()
-    val selectedKind by viewModel.selectedKind.collectAsStateWithLifecycle()
+    val selectedAdapterKind by viewModel.selectedAdapterKind.collectAsStateWithLifecycle()
 
     when (val state = session) {
         is SessionState.Live -> DashboardScreen(
@@ -26,11 +26,11 @@ fun E39DashApp(viewModel: DashViewModel, onPermissionRequest: () -> Unit, modifi
         )
 
         else -> ConnectScreen(
-            session = state,
+            sessionState = state,
             availability = availability,
             devices = devices,
-            selectedKind = selectedKind,
-            onKindSelect = viewModel::selectKind,
+            selectedAdapterKind = selectedAdapterKind,
+            onAdapterKindSelect = viewModel::selectAdapterKind,
             onDeviceConnect = viewModel::connect,
             onDemoStart = viewModel::startDemo,
             onPermissionRequest = onPermissionRequest,

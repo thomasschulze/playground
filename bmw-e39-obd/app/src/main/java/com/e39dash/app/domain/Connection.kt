@@ -22,10 +22,13 @@ enum class FailureReason {
     /** The Bluetooth connection could not be opened. */
     CONNECT_FAILED,
 
-    /** The adapter did not answer its firmware handshake. */
+    /** The adapter did not answer like a Deep OBD adapter (wrong adapter type chosen?). */
     ADAPTER_NOT_RECOGNISED,
 
-    /** The adapter answered, but the DME did not (ignition off, missing pin 7+8 bridge). */
+    /** A Deep OBD adapter answered, but its firmware is too old for K-line telegrams. */
+    ADAPTER_FIRMWARE_TOO_OLD,
+
+    /** The adapter answered, but the DME did not or stopped answering (ignition off, missing pin 7+8 bridge). */
     DME_NOT_RESPONDING,
 
     /** The connection broke while reading live data. */
@@ -41,6 +44,10 @@ sealed interface SessionState {
 
     data class Failed(val target: ConnectionTarget, val reason: FailureReason) : SessionState
 }
+
+/** Connecting or live: a connection to the car is (being) held open. */
+val SessionState.isActive: Boolean
+    get() = this is SessionState.Connecting || this is SessionState.Live
 
 /** Whether paired devices can be listed and connected right now. */
 enum class BluetoothAvailability {

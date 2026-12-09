@@ -22,8 +22,9 @@
     <string name="connecting_fmt">Verbinde mit %1$s …</string>
     <string name="failure_title">Verbindung fehlgeschlagen</string>
     <string name="failure_connect">Der Adapter ließ sich nicht verbinden. Steckt er, ist er gekoppelt und von keiner anderen App belegt (z. B. Deep OBD)?</string>
-    <string name="failure_adapter">Der Adapter antwortet nicht wie ein Deep-OBD-Adapter. Passt der gewählte Adaptertyp?</string>
-    <string name="failure_dme">Die Motorsteuerung antwortet nicht. Zündung an (Stellung 2)? Ist Pin 7 mit Pin 8 verbunden?</string>
+    <string name="failure_adapter">Das ist kein Deep-OBD-Adapter, oder er antwortet nicht richtig. Passt der gewählte Adaptertyp?</string>
+    <string name="failure_firmware">Deep-OBD-Adapter erkannt, aber seine Firmware ist zu alt für die K-Line. Aktualisiere sie, z. B. über die Adapter-Einstellungen der App Deep OBD.</string>
+    <string name="failure_dme">Die Motorsteuerung antwortet nicht (mehr). Zündung an (Stellung 2)? Ist Pin 7 mit Pin 8 verbunden?</string>
     <string name="failure_lost">Die Verbindung ist abgerissen.</string>
     <string name="fault_memory_hint">Fehlerspeicher auslesen und löschen: mit der App Deep OBD. Der Adapter kann nur mit einer App gleichzeitig verbunden sein.</string>
 

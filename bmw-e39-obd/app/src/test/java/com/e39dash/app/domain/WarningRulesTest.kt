@@ -23,6 +23,6 @@ class WarningRulesTest {
             channel to ChannelReading(value, Verification.CROSS_CHECKED),
             DashChannel.RPM to ChannelReading(rpm, Verification.CROSS_CHECKED),
         )
-        return WarningRules.levelOf(channel, LiveSnapshot(readings, 0L))
+        return WarningRules.levelOf(channel, LiveSnapshot(readings, capturedAtElapsedMillis = 0L))
     }
 }

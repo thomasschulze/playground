@@ -1,7 +1,8 @@
 package com.e39dash.app.diagnostics.link
 
+import com.e39dash.app.diagnostics.ds2.Ds2
+import com.e39dash.app.diagnostics.ds2.MalformedFrameException
 import com.e39dash.app.diagnostics.io.ByteStream
-import com.e39dash.app.diagnostics.io.LinkTimeoutException
 import com.e39dash.app.diagnostics.io.readExactly
 import java.io.Closeable
 import java.io.IOException
@@ -21,28 +22,26 @@ interface DiagnosticLink : Closeable {
     fun transact(telegram: ByteArray): ByteArray
 }
 
-/** BMW's DS2 timing from the MS430DS0 SGBD; [regenMillis] is the pause before the next request. */
+/**
+ * DS2 timing. Defaults follow BMW's MS430DS0 SGBD: `TimeoutStd` (response),
+ * `TimeoutTelEnd` (inter-byte), regeneration time and `xreps`.
+ */
 data class LinkTiming(
     val responseTimeoutMillis: Long = 2_000,
-    val telegramEndMillis: Long = 20,
+    val interByteTimeoutMillis: Long = 20,
     val echoTimeoutMillis: Long = 500,
-    val regenMillis: Long = 100,
-    val retries: Int = 2,
+    val regenerationPauseMillis: Long = 100,
+    val maxRetries: Int = 2,
 )
 
 /** Reads one DS2 frame: the length byte (index 1) says how many bytes follow. */
 internal fun ByteStream.readDs2Frame(timing: LinkTiming): ByteArray {
-    val header = readExactly(2, timing.responseTimeoutMillis, timing.telegramEndMillis)
+    val header = readExactly(2, timing.responseTimeoutMillis, timing.interByteTimeoutMillis)
     val length = header[1].toInt() and 0xFF
-    if (length < MIN_DS2_LENGTH) throw LinkTimeoutException("implausible DS2 length $length")
-    // The telegram-end timeout is tight for Bluetooth, which delivers in bursts; allow one burst gap.
-    val rest = readExactly(
-        length - 2,
-        timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS,
-        timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS,
-    )
-    return header + rest
+    if (length < Ds2.MIN_FRAME_LENGTH) throw MalformedFrameException("implausible DS2 length $length")
+    // The inter-byte timeout is tight for Bluetooth, which delivers in bursts; allow one burst gap.
+    val gap = timing.interByteTimeoutMillis + BLUETOOTH_BURST_MILLIS
+    return header + readExactly(length - 2, gap, gap)
 }
 
-private const val MIN_DS2_LENGTH = 4
 private const val BLUETOOTH_BURST_MILLIS = 80L

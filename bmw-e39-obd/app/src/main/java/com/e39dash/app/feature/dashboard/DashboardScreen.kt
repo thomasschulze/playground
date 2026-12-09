@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.e39dash.app.R
+import com.e39dash.app.core.ui.BadgeTone
 import com.e39dash.app.core.ui.DashInk
 import com.e39dash.app.core.ui.DashInkSubtle
 import com.e39dash.app.core.ui.DashPillToggle
@@ -33,8 +34,6 @@ import com.e39dash.app.core.ui.DashPreviewSurface
 import com.e39dash.app.core.ui.DashSecondaryButton
 import com.e39dash.app.core.ui.DashSpacing
 import com.e39dash.app.core.ui.DashStatusBadge
-import com.e39dash.app.core.ui.DashSuccess
-import com.e39dash.app.core.ui.DashWarning
 import com.e39dash.app.core.ui.PreviewDashComponents
 import com.e39dash.app.domain.ChannelReading
 import com.e39dash.app.domain.DashChannel
@@ -44,7 +43,7 @@ import com.e39dash.app.domain.WarningRules
 import java.util.Locale
 
 /** The two dashboard pages. */
-enum class DashboardPage(val channels: List<DashboardItem>) {
+enum class DashboardPage(val items: List<DashboardItem>) {
     DRIVE(
         listOf(
             DashboardItem.Single(DashChannel.COOLANT_TEMP),
@@ -58,8 +57,8 @@ enum class DashboardPage(val channels: List<DashboardItem>) {
     ),
     ENGINE(
         listOf(
-            DashboardItem.Target(DashChannel.VANOS_INTAKE_ACTUAL, DashChannel.VANOS_INTAKE_TARGET),
-            DashboardItem.Target(DashChannel.VANOS_EXHAUST_ACTUAL, DashChannel.VANOS_EXHAUST_TARGET),
+            DashboardItem.ActualVsTarget(DashChannel.VANOS_INTAKE_ACTUAL, DashChannel.VANOS_INTAKE_TARGET),
+            DashboardItem.ActualVsTarget(DashChannel.VANOS_EXHAUST_ACTUAL, DashChannel.VANOS_EXHAUST_TARGET),
             DashboardItem.Single(DashChannel.LAMBDA_INTEGRATOR_1),
             DashboardItem.Single(DashChannel.LAMBDA_INTEGRATOR_2),
             DashboardItem.Single(DashChannel.IDLE_INTEGRATOR),
@@ -80,7 +79,23 @@ enum class DashboardPage(val channels: List<DashboardItem>) {
 sealed interface DashboardItem {
     data class Single(val channel: DashChannel) : DashboardItem
 
-    data class Target(val actual: DashChannel, val target: DashChannel) : DashboardItem
+    data class ActualVsTarget(val actual: DashChannel, val target: DashChannel) : DashboardItem
+}
+
+private val DashboardItem.channels: List<DashChannel>
+    get() = when (this) {
+        is DashboardItem.Single -> listOf(channel)
+        is DashboardItem.ActualVsTarget -> listOf(actual, target)
+    }
+
+/** The weaker verification of the given readings; `null` while none has arrived. */
+private fun LiveSnapshot.weakestVerification(channels: List<DashChannel>): Verification? {
+    val known = channels.mapNotNull { this[it]?.verification }
+    return when {
+        known.isEmpty() -> null
+        Verification.SGBD_ONLY in known -> Verification.SGBD_ONLY
+        else -> Verification.CROSS_CHECKED
+    }
 }
 
 /**
@@ -105,19 +120,26 @@ fun DashboardScreen(snapshot: LiveSnapshot, isDemo: Boolean, onDisconnect: () ->
             modifier = Modifier.padding(DashSpacing.Medium),
         )
         DashPillToggle(
-            labels = listOf(stringResource(R.string.page_drive), stringResource(R.string.page_engine)),
-            selectedIndex = page.ordinal,
-            onSelect = { page = DashboardPage.entries[it] },
+            options = DashboardPage.entries,
+            selected = page,
+            onSelect = { page = it },
+            label = { option ->
+                when (option) {
+                    DashboardPage.DRIVE -> stringResource(R.string.page_drive)
+                    DashboardPage.ENGINE -> stringResource(R.string.page_engine)
+                }
+            },
             modifier = Modifier.padding(horizontal = DashSpacing.Medium),
         )
+        val showsUnverified = snapshot.weakestVerification(page.items.flatMap { it.channels }) == Verification.SGBD_ONLY
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 156.dp),
             contentPadding = PaddingValues(DashSpacing.Medium),
             horizontalArrangement = Arrangement.spacedBy(DashSpacing.Small),
             verticalArrangement = Arrangement.spacedBy(DashSpacing.Small),
         ) {
-            items(page.channels) { item -> DashboardItemTile(item, snapshot, locale) }
-            if (page == DashboardPage.ENGINE) {
+            items(page.items) { item -> DashboardItemTile(item, snapshot, locale) }
+            if (showsUnverified) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         stringResource(R.string.dashboard_unverified_note),
@@ -140,12 +162,12 @@ private fun DashboardHeader(
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DashSpacing.Tight)) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, color = DashInk)
-            val (status, dot) = when {
-                !hasData -> stringResource(R.string.status_waiting) to DashWarning
-                isDemo -> stringResource(R.string.status_demo) to DashWarning
-                else -> stringResource(R.string.status_live) to DashSuccess
+            val (status, tone) = when {
+                !hasData -> stringResource(R.string.status_waiting) to BadgeTone.PENDING
+                isDemo -> stringResource(R.string.status_demo) to BadgeTone.NEUTRAL
+                else -> stringResource(R.string.status_live) to BadgeTone.LIVE
             }
-            DashStatusBadge(text = status, dotColor = dot)
+            DashStatusBadge(text = status, tone = tone)
         }
         DashSecondaryButton(text = stringResource(R.string.disconnect), onClick = onDisconnect)
     }
@@ -163,26 +185,24 @@ private fun DashboardItemTile(
             val presentation = item.channel.presentation()
             val reading = snapshot[item.channel]
             MetricTile(
-                label = stringResource(presentation.label),
+                label = stringResource(presentation.labelRes),
                 value = formatReading(reading?.value, presentation.decimals, locale),
-                unit = stringResource(presentation.unit),
+                unit = stringResource(presentation.unitRes),
+                verification = reading?.verification,
                 modifier = modifier,
                 level = WarningRules.levelOf(item.channel, snapshot),
-                isUnverified = reading?.verification == Verification.SGBD_ONLY,
             )
         }
 
-        is DashboardItem.Target -> {
+        is DashboardItem.ActualVsTarget -> {
             val presentation = item.actual.presentation()
-            val actual = snapshot[item.actual]
-            val target = snapshot[item.target]
-            TargetTile(
-                label = stringResource(presentation.label),
-                actual = formatReading(actual?.value, presentation.decimals, locale),
-                target = formatReading(target?.value, presentation.decimals, locale),
-                unit = stringResource(presentation.unit),
+            ActualVsTargetTile(
+                label = stringResource(presentation.labelRes),
+                actual = formatReading(snapshot[item.actual]?.value, presentation.decimals, locale),
+                target = formatReading(snapshot[item.target]?.value, presentation.decimals, locale),
+                unit = stringResource(presentation.unitRes),
+                verification = snapshot.weakestVerification(item.channels),
                 modifier = modifier,
-                isUnverified = target?.verification == Verification.SGBD_ONLY,
             )
         }
     }
