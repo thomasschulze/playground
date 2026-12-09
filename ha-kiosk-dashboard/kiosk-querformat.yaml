@@ -172,11 +172,11 @@ views:
             cards:
               - type: tile
                 entity: light.wohnzimmer_decke
-                features_position: inline
+                features_position: bottom
                 features: [ { type: light-brightness } ]
               - type: tile
                 entity: light.wohnzimmer_stehlampe
-                features_position: inline
+                features_position: bottom
                 features: [ { type: light-brightness } ]
               - type: tile
                 entity: light.wohnzimmer_regal
@@ -226,7 +226,7 @@ views:
             cards:
               - type: tile
                 entity: light.kueche_decke
-                features_position: inline
+                features_position: bottom
                 features: [ { type: light-brightness } ]
               - type: tile
                 entity: light.kueche_arbeitsplatte
@@ -278,7 +278,7 @@ views:
             cards:
               - type: tile
                 entity: light.schlafzimmer_decke
-                features_position: inline
+                features_position: bottom
                 features: [ { type: light-brightness } ]
               - type: tile
                 entity: light.nachttisch_links

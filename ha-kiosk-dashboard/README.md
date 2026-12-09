@@ -9,6 +9,19 @@ Im Kiosk-Modus ist der HA-Header ausgeblendet. Damit fehlen die View-Tabs und
 der Zurück-Pfeil von Unteransichten (Subviews). Wer einmal in einen Bereich
 gewechselt ist, kommt nicht mehr zurück auf Home.
 
+## Screenshots
+
+Aufgenommen in Home Assistant 2026.2 mit Demo-Werten, bei 915 × 412 px
+(Smartphone im Querformat).
+
+| Home | Wohnen |
+|---|---|
+| ![Home](screenshots/home.png) | ![Wohnen](screenshots/wohnen.png) |
+| **Küche** | **Schlafen** |
+| ![Küche](screenshots/kueche.png) | ![Schlafen](screenshots/schlafen.png) |
+| **Klima** | |
+| ![Klima](screenshots/klima.png) | |
+
 ## Die Lösung
 
 ```
@@ -94,10 +107,16 @@ Ansichten auf (z. B. „Wohnen“ und „Medien“), statt scrollen zu müssen.
 **Breite der Leiste** steht unter `grid-template-columns: 84px …` im
 `&layout`-Block.
 
-## Header ausblenden
+## Header und Seitenleiste ausblenden
 
-- Blendet die Kiosk-App den HA-Header nicht selbst aus, hilft das HACS-Plugin
-  **kiosk-mode**. Der passende `kiosk_mode:`-Block steht bereits oben in der
+- **Seitenleiste:** Auf dem Kiosk-Gerät im HA-Profil (unten links auf den
+  Benutzernamen tippen) die Option **„Seitenleiste immer ausblenden“**
+  aktivieren. Sonst bleibt bei ca. 900 px Breite links eine leere oder
+  eingeklappte Leiste stehen. Diese Einstellung gilt nur für das jeweilige
+  Gerät bzw. den Browser.
+
+- **Header:** Blendet die Kiosk-App den HA-Header nicht selbst aus, hilft
+  das HACS-Plugin **kiosk-mode**. Der passende `kiosk_mode:`-Block steht bereits oben in der
   YAML. Ohne das Plugin wird er von Home Assistant ignoriert.
 - Alternativ kannst du `?kiosk` an die URL anhängen. Das funktioniert
   ebenfalls nur mit kiosk-mode.
