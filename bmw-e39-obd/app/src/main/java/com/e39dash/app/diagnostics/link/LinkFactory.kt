@@ -24,6 +24,7 @@ class DefaultLinkFactory(
 ) : LinkFactory {
     override fun create(target: ConnectionTarget): DiagnosticLink = when (target) {
         ConnectionTarget.Demo -> SimulatedLink(elapsedMillis)
+
         is ConnectionTarget.Adapter -> {
             val stream = streamOpener.open(target.device.address)
             when (target.kind) {

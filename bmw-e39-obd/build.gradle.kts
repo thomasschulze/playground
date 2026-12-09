@@ -21,13 +21,22 @@ spotless {
             .customRuleSets(listOf("io.nlopez.compose.rules:ktlint:${libs.versions.composeRules.get()}"))
     }
     kotlinGradle {
-        target("*.gradle.kts", "app/*.gradle.kts")
+        target("*.gradle.kts", "app/*.gradle.kts", "gradle/*.gradle.kts")
         ktlint(libs.versions.ktlint.get())
     }
     format("misc") {
         target(
             fileTree(rootDir) {
-                include("**/*.md", "**/*.xml", "**/*.json", "scripts/*.sh", "*.properties", "gradle/*.toml", ".editorconfig", ".gitignore")
+                include(
+                    "**/*.md",
+                    "**/*.xml",
+                    "**/*.json",
+                    "scripts/*.sh",
+                    "*.properties",
+                    "gradle/*.toml",
+                    ".editorconfig",
+                    ".gitignore",
+                )
                 exclude("**/build/**", ".gradle/**", ".kotlin/**", "local.properties")
             },
         )

@@ -4,8 +4,8 @@ import com.e39dash.app.diagnostics.link.AdapterNotRecognisedException
 import com.e39dash.app.diagnostics.link.DiagnosticLink
 import com.e39dash.app.diagnostics.link.LinkFactory
 import com.e39dash.app.diagnostics.link.LinkTiming
-import com.e39dash.app.diagnostics.poll.Ds2Client
 import com.e39dash.app.diagnostics.poll.DmePoller
+import com.e39dash.app.diagnostics.poll.Ds2Client
 import com.e39dash.app.domain.ConnectionTarget
 import com.e39dash.app.domain.FailureReason
 import com.e39dash.app.domain.LiveSnapshot

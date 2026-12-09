@@ -79,7 +79,9 @@ class SimulatedLink(private val elapsedMillis: () -> Long) : DiagnosticLink {
         val index = definition.byteIndex
         when (definition.type) {
             RawType.U8 -> frame[index] = raw.coerceIn(0, 0xFF).toByte()
+
             RawType.S8 -> frame[index] = raw.coerceIn(Byte.MIN_VALUE.toInt(), Byte.MAX_VALUE.toInt()).toByte()
+
             RawType.U16_BE, RawType.S16_BE -> {
                 val word = if (definition.type == RawType.U16_BE) raw.coerceIn(0, 0xFFFF) else raw
                 frame[index] = (word shr 8).toByte()
@@ -100,7 +102,13 @@ class SimulatedLink(private val elapsedMillis: () -> Long) : DiagnosticLink {
         )
 
         private val VANOS_TEMPLATE: ByteArray = Ds2.telegram(Ds2.DME_ADDRESS, 0xA0, *IntArray(10))
-        private val IDENT_RESPONSE: ByteArray = Ds2.telegram(Ds2.DME_ADDRESS, 0xA0, *"7519308".map { it.code }.toIntArray())
+        private val IDENT_RESPONSE: ByteArray = Ds2.telegram(
+            Ds2.DME_ADDRESS,
+            0xA0,
+            *"7519308".map {
+                it.code
+            }.toIntArray(),
+        )
 
         fun hex(text: String): ByteArray = text.split(" ").map { it.toInt(16).toByte() }.toByteArray()
     }

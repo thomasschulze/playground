@@ -54,7 +54,8 @@ object DeepObdProtocol {
     data class AdapterInfo(val type: Int, val version: Int)
 
     /** "Read firmware version": `82 F1 F1 FD FD <sum>`. */
-    val FIRMWARE_REQUEST: ByteArray = withSum(byteArrayOf(0x82.toByte(), 0xF1.toByte(), 0xF1.toByte(), 0xFD.toByte(), 0xFD.toByte()))
+    val FIRMWARE_REQUEST: ByteArray =
+        withSum(byteArrayOf(0x82.toByte(), 0xF1.toByte(), 0xF1.toByte(), 0xFD.toByte(), 0xFD.toByte()))
 
     /** [answer] is the adapter's echo of [request] followed by its 9-byte response. */
     fun parseFirmwareResponse(request: ByteArray, answer: ByteArray): AdapterInfo? {
@@ -82,7 +83,8 @@ object DeepObdProtocol {
         return withSum(ByteArray(header.size) { header[it].toByte() } + telegram)
     }
 
-    private fun word(bytes: ByteArray, index: Int) = ((bytes[index].toInt() and 0xFF) shl 8) or (bytes[index + 1].toInt() and 0xFF)
+    private fun word(bytes: ByteArray, index: Int) =
+        ((bytes[index].toInt() and 0xFF) shl 8) or (bytes[index + 1].toInt() and 0xFF)
 
     private fun additiveSum(bytes: ByteArray, length: Int): Byte {
         var sum = 0

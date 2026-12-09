@@ -41,3 +41,11 @@ sealed interface SessionState {
 
     data class Failed(val target: ConnectionTarget, val reason: FailureReason) : SessionState
 }
+
+/** Whether paired devices can be listed and connected right now. */
+enum class BluetoothAvailability {
+    READY,
+    PERMISSION_MISSING,
+    DISABLED,
+    UNSUPPORTED,
+}

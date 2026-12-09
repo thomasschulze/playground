@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">E39 Dash</string>
+
+    <!-- Connect -->
+    <string name="connect_subtitle">BMW E39 520i · M54 · Siemens MS43</string>
+    <string name="adapter_title">Adapter</string>
+    <string name="adapter_deep_obd">Deep OBD</string>
+    <string name="adapter_raw">ESP32 · K+DCAN</string>
+    <string name="adapter_deep_obd_hint">ELM327-Adapter mit EdiabasLib-Firmware und Brücke Pin 7+8. Experimentell: am Auto prüfen.</string>
+    <string name="adapter_raw_hint">Transparente K-Line-Brücke mit 9600 Baud, 8E1, z. B. ESP32 mit L9637D.</string>
+    <string name="devices_title">Gekoppelte Geräte</string>
+    <string name="devices_permission">Damit die App gekoppelte Adapter sehen kann, braucht sie die Bluetooth-Berechtigung.</string>
+    <string name="devices_permission_grant">Bluetooth erlauben</string>
+    <string name="devices_bluetooth_off">Bluetooth ist ausgeschaltet. Schalte es ein und kehre zur App zurück.</string>
+    <string name="devices_unsupported">Dieses Gerät hat kein Bluetooth.</string>
+    <string name="devices_empty">Kein gekoppeltes Gerät. Kopple den Adapter zuerst in den Android-Bluetooth-Einstellungen (PIN meist 1234).</string>
+    <string name="device_connect">Verbinden</string>
+    <string name="demo_title">Demo</string>
+    <string name="demo_text">Simulierte MS43-Daten auf Basis einer echten Aufzeichnung: Kaltstart und kurze Fahrt, ganz ohne Auto.</string>
+    <string name="demo_start">Demo starten</string>
+    <string name="connecting_fmt">Verbinde mit %1$s …</string>
+    <string name="failure_title">Verbindung fehlgeschlagen</string>
+    <string name="failure_connect">Der Adapter ließ sich nicht verbinden. Steckt er, ist er gekoppelt und von keiner anderen App belegt (z. B. Deep OBD)?</string>
+    <string name="failure_adapter">Der Adapter antwortet nicht wie ein Deep-OBD-Adapter. Passt der gewählte Adaptertyp?</string>
+    <string name="failure_dme">Die Motorsteuerung antwortet nicht. Zündung an (Stellung 2)? Ist Pin 7 mit Pin 8 verbunden?</string>
+    <string name="failure_lost">Die Verbindung ist abgerissen.</string>
+    <string name="fault_memory_hint">Fehlerspeicher auslesen und löschen: mit der App Deep OBD. Der Adapter kann nur mit einer App gleichzeitig verbunden sein.</string>
+
+    <!-- Dashboard -->
+    <string name="page_drive">Fahren</string>
+    <string name="page_engine">Motor</string>
+    <string name="disconnect">Trennen</string>
+    <string name="status_live">Live</string>
+    <string name="status_demo">Demo</string>
+    <string name="status_waiting">Warte auf Daten</string>
+    <string name="tile_unverified">ungeprüft</string>
+    <string name="tile_actual_fmt">Ist %1$s %2$s</string>
+    <string name="tile_target_fmt">Soll %1$s %2$s</string>
+    <string name="dashboard_unverified_note">„ungeprüft“: Position und Umrechnung stammen aus der BMW-Beschreibung, wurden aber noch nicht an einem echten MS43 bestätigt.</string>
+    <string name="level_cold">Kalt</string>
+    <string name="level_normal">Normal</string>
+    <string name="level_warning">Achtung</string>
+    <string name="level_alarm">Warnung</string>
+
+    <string name="channel_rpm">Drehzahl</string>
+    <string name="channel_speed">Geschwindigkeit</string>
+    <string name="channel_pedal">Fahrpedal</string>
+    <string name="channel_throttle">Drosselklappe</string>
+    <string name="channel_air_mass">Luftmasse</string>
+    <string name="channel_intake_air">Ansaugluft</string>
+    <string name="channel_coolant">Kühlmittel</string>
+    <string name="channel_oil">Öl</string>
+    <string name="channel_radiator_out">Kühleraustritt</string>
+    <string name="channel_ignition">Zündwinkel Zyl. 1</string>
+    <string name="channel_injection">Einspritzzeit</string>
+    <string name="channel_idle_integrator">Leerlauf-Integrator</string>
+    <string name="channel_idle_actuator">Leerlaufsteller</string>
+    <string name="channel_vanos_intake">VANOS Einlass</string>
+    <string name="channel_vanos_exhaust">VANOS Auslass</string>
+    <string name="channel_kl15">Klemme 15</string>
+    <string name="channel_lambda_1">Lambda-Integrator Bank 1</string>
+    <string name="channel_lambda_2">Lambda-Integrator Bank 2</string>
+    <string name="channel_load">Last</string>
+    <string name="channel_knock_2">Klopfsensor 2</string>
+    <string name="channel_knock_5">Klopfsensor 5</string>
+    <string name="channel_fan">E-Lüfter</string>
+    <string name="channel_ambient_pressure">Umgebungsdruck</string>
+    <string name="channel_battery">Batterie</string>
+
+    <string name="unit_rpm">1/min</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="unit_degree">°</string>
+    <string name="unit_crank_degree">°KW</string>
+    <string name="unit_kgh">kg/h</string>
+    <string name="unit_celsius">°C</string>
+    <string name="unit_ms">ms</string>
+    <string name="unit_percent">%</string>
+    <string name="unit_volt">V</string>
+    <string name="unit_factor">×</string>
+    <string name="unit_mg_stroke">mg/Hub</string>
+    <string name="unit_hpa">hPa</string>
+
+    <!-- Foreground service -->
+    <string name="notification_channel">Live-Daten</string>
+    <string name="notification_title">Mit dem E39 verbunden</string>
+    <string name="notification_text">Live-Daten der Motorsteuerung werden gelesen.</string>
+</resources>

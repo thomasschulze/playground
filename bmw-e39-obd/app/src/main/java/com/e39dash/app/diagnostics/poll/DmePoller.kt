@@ -29,7 +29,13 @@ class DmePoller(
         var cycle = 0
         var missed = 0
         while (true) {
-            val blocks = if (cycle % vanosEvery == 0) listOf(StatusBlock.MAIN, StatusBlock.VANOS) else listOf(StatusBlock.MAIN)
+            val blocks = if (cycle % vanosEvery ==
+                0
+            ) {
+                listOf(StatusBlock.MAIN, StatusBlock.VANOS)
+            } else {
+                listOf(StatusBlock.MAIN)
+            }
             var mainAnswered = false
             for (block in blocks) {
                 val response = client.request(block.request)

@@ -36,7 +36,11 @@ internal fun ByteStream.readDs2Frame(timing: LinkTiming): ByteArray {
     val length = header[1].toInt() and 0xFF
     if (length < MIN_DS2_LENGTH) throw LinkTimeoutException("implausible DS2 length $length")
     // The telegram-end timeout is tight for Bluetooth, which delivers in bursts; allow one burst gap.
-    val rest = readExactly(length - 2, timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS, timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS)
+    val rest = readExactly(
+        length - 2,
+        timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS,
+        timing.telegramEndMillis + BLUETOOTH_BURST_MILLIS,
+    )
     return header + rest
 }
 
