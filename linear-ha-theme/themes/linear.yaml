@@ -314,3 +314,18 @@ Linear Light:
   <<: *linear-base
   modes:
     light: *linear-light
+
+# Kompakt für kleine Kiosk-Bildschirme (z. B. Smartphone quer mit Kiosk Satellite).
+# Folgt hell/dunkel wie "Linear", nur mit engeren Abständen. Am besten pro Dashboard-Ansicht setzen.
+Linear Kiosk:
+  <<: *linear-base
+  ha-view-sections-row-gap: 8px
+  ha-view-sections-column-gap: 8px
+  ha-view-sections-narrow-column-gap: 8px
+  ha-view-sections-column-min-width: 240px
+  ha-view-sections-column-max-width: 480px
+  ha-section-grid-row-gap: 8px
+  ha-section-grid-column-gap: 8px
+  modes:
+    light: *linear-light
+    dark: *linear-dark
