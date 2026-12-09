@@ -16,7 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.e39dash.app.R
 import com.e39dash.app.app.E39DashApplication
 import com.e39dash.app.app.MainActivity
-import com.e39dash.app.domain.isActive
+import com.e39dash.app.domain.holdsConnection
 import com.e39dash.app.session.ForegroundPort
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -37,7 +37,7 @@ class LiveDataService : LifecycleService() {
         // Safety net: stop as soon as the session is no longer active, even if a stop call was missed.
         val session = (application as E39DashApplication).container.liveDataSession
         lifecycleScope.launch {
-            session.state.first { !it.isActive }
+            session.state.first { !it.holdsConnection }
             stopSelf()
         }
         return START_NOT_STICKY

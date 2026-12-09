@@ -7,6 +7,7 @@ import com.e39dash.app.diagnostics.ms43.Ms43ReferenceCaptures
 import com.e39dash.app.diagnostics.ms43.Ms43Requests
 import com.e39dash.app.diagnostics.ms43.StatusBlock
 import com.e39dash.app.domain.DashChannel
+import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
@@ -20,27 +21,34 @@ import kotlin.math.sin
 class SimulatedLink(private val elapsedMillis: () -> Long) : DiagnosticLink {
     private var startMillis = 0L
 
+    @Volatile
+    private var closed = false
+
     override fun open() {
         startMillis = elapsedMillis()
     }
 
     override fun transact(telegram: ByteArray): ByteArray {
+        // Like a closed socket: a superseded demo connection must stop, not keep polling.
+        if (closed) throw IOException("demo link closed")
         val command = telegram.getOrNull(2)?.toInt()?.and(0xFF)
         val selector = telegram.getOrNull(3)?.toInt()?.and(0xFF)
         val block = StatusBlock.entries.firstOrNull { it.selector == selector }
         return when {
-            command == Ms43Requests.IDENT -> identResponse()
-            command == Ms43Requests.READ_STATUS_BLOCK && block != null -> statusResponse(block)
+            command == Ms43Requests.IDENT_COMMAND -> identResponse()
+            command == Ms43Requests.READ_STATUS_BLOCK_COMMAND && block != null -> statusResponse(block)
             else -> Ds2.telegram(Ds2.DME_ADDRESS, UNKNOWN_COMMAND)
         }
     }
 
-    override fun close() = Unit
+    override fun close() {
+        closed = true
+    }
 
     private fun statusResponse(block: StatusBlock): ByteArray {
         val values = simulatedValues((elapsedMillis() - startMillis) / 1_000.0)
         val frame = when (block) {
-            StatusBlock.MAIN -> Ms43ReferenceCaptures.WARM_IDLE_MAIN_BLOCK
+            StatusBlock.MAIN -> Ms43ReferenceCaptures.warmIdleMainBlock
             StatusBlock.VANOS -> Ds2.telegram(Ds2.DME_ADDRESS, Ds2.STATUS_OK, *IntArray(VANOS_DATA_BYTES))
         }
         Ms43Channels.inBlock(block).forEach { definition ->

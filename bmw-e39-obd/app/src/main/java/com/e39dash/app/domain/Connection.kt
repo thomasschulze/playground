@@ -46,7 +46,7 @@ sealed interface SessionState {
 }
 
 /** Connecting or live: a connection to the car is (being) held open. */
-val SessionState.isActive: Boolean
+val SessionState.holdsConnection: Boolean
     get() = this is SessionState.Connecting || this is SessionState.Live
 
 /** Whether paired devices can be listed and connected right now. */

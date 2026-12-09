@@ -26,7 +26,7 @@ class DmePoller(
     }
 
     /** Liveness check right after connecting: does the DME answer at all? */
-    suspend fun isDmeResponding(): Boolean = client.request(Ms43Requests.ident) is Ds2Response.Ok
+    suspend fun isDmeResponding(): Boolean = client.request(Ms43Requests.identRequest) is Ds2Response.Ok
 
     /** Emits a merged snapshot after every cycle; throws [DmeSilentException] when the DME stops answering. */
     fun snapshots(): Flow<LiveSnapshot> = flow {

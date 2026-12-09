@@ -3,7 +3,7 @@ package com.e39dash.app.diagnostics
 import com.e39dash.app.diagnostics.ds2.hexBytes
 import com.e39dash.app.diagnostics.link.DeepObdProtocol
 import com.e39dash.app.diagnostics.link.DeepObdProtocol.AdapterInfo
-import com.e39dash.app.diagnostics.link.HandshakeResult
+import com.e39dash.app.diagnostics.link.DeepObdProtocol.HandshakeResult
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Test

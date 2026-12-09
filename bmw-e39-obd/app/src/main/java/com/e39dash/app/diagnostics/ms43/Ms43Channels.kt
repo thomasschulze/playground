@@ -8,14 +8,14 @@ import kotlin.math.roundToInt
 
 /** DS2 commands the app sends to the MS43. */
 object Ms43Requests {
-    const val IDENT = 0x00
-    const val READ_STATUS_BLOCK = 0x0B
+    const val IDENT_COMMAND = 0x00
+    const val READ_STATUS_BLOCK_COMMAND = 0x0B
 
     /** Identification; a cheap "is the DME there" check after connecting. Fresh array per call. */
-    val ident: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, IDENT)
+    val identRequest: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, IDENT_COMMAND)
 }
 
-/** MS43 status blocks ("Betriebswerte") read with [Ms43Requests.READ_STATUS_BLOCK]. */
+/** MS43 status blocks ("Betriebswerte") read with [Ms43Requests.READ_STATUS_BLOCK_COMMAND]. */
 enum class StatusBlock(val selector: Int) {
     /** `12 05 0B 03 1F`: 45-byte block with almost every engine value. */
     MAIN(0x03),
@@ -25,7 +25,7 @@ enum class StatusBlock(val selector: Int) {
     ;
 
     /** Fresh array per call, so a caller cannot corrupt the request for others. */
-    val request: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, Ms43Requests.READ_STATUS_BLOCK, selector)
+    val request: ByteArray get() = Ds2.telegram(Ds2.DME_ADDRESS, Ms43Requests.READ_STATUS_BLOCK_COMMAND, selector)
 }
 
 enum class RawType(val size: Int, private val range: IntRange) {

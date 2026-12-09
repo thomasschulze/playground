@@ -23,9 +23,14 @@ class DeepObdAdapterLink(private val stream: ByteStream, private val timing: Lin
             timing.responseTimeoutMillis,
             timing.echoTimeoutMillis,
         )
-        when (val handshake = DeepObdProtocol.parseFirmwareResponse(request, answer)) {
-            is HandshakeResult.Recognised -> adapter = handshake.adapter
-            is HandshakeResult.Failure -> throw AdapterHandshakeException(handshake)
+        adapter = when (val handshake = DeepObdProtocol.parseFirmwareResponse(request, answer)) {
+            is DeepObdProtocol.HandshakeResult.Recognised -> handshake.adapter
+
+            is DeepObdProtocol.HandshakeResult.UnsupportedVersion ->
+                throw AdapterHandshakeException(AdapterProblem.FIRMWARE_TOO_OLD)
+
+            DeepObdProtocol.HandshakeResult.EchoMismatch, DeepObdProtocol.HandshakeResult.ChecksumMismatch ->
+                throw AdapterHandshakeException(AdapterProblem.NOT_RECOGNISED)
         }
     }
 
@@ -40,23 +45,16 @@ class DeepObdAdapterLink(private val stream: ByteStream, private val timing: Lin
     override fun close() = stream.close()
 }
 
-/** Outcome of the Deep OBD firmware handshake. */
-sealed interface HandshakeResult {
-    data class Recognised(val adapter: DeepObdProtocol.AdapterInfo) : HandshakeResult
+/** Why an adapter could not be used, independent of the adapter type. */
+enum class AdapterProblem {
+    /** The adapter does not answer like the chosen adapter type. */
+    NOT_RECOGNISED,
 
-    sealed interface Failure : HandshakeResult
-
-    /** The answer did not start with our request: not an EdiabasLib firmware. */
-    data object EchoMismatch : Failure
-
-    data object ChecksumMismatch : Failure
-
-    /** A Deep OBD adapter, but its firmware predates K-line telegrams. */
-    data class UnsupportedVersion(val adapter: DeepObdProtocol.AdapterInfo) : Failure
+    /** The right adapter, but its firmware is too old. */
+    FIRMWARE_TOO_OLD,
 }
 
-class AdapterHandshakeException(val failure: HandshakeResult.Failure) :
-    IOException("adapter handshake failed: $failure")
+class AdapterHandshakeException(val problem: AdapterProblem) : IOException("adapter handshake failed: $problem")
 
 /** Byte layout of the EdiabasLib custom adapter protocol (pure, unit-tested). */
 object DeepObdProtocol {
@@ -70,6 +68,21 @@ object DeepObdProtocol {
     private const val MIN_ADAPTER_VERSION = 0x0003
 
     data class AdapterInfo(val type: Int, val version: Int)
+
+    /** Outcome of the firmware handshake. */
+    sealed interface HandshakeResult {
+        data class Recognised(val adapter: AdapterInfo) : HandshakeResult
+
+        sealed interface Failure : HandshakeResult
+
+        /** The answer did not start with our request: not an EdiabasLib firmware. */
+        data object EchoMismatch : Failure
+
+        data object ChecksumMismatch : Failure
+
+        /** A Deep OBD adapter, but its firmware predates K-line telegrams. */
+        data class UnsupportedVersion(val adapter: AdapterInfo) : Failure
+    }
 
     /** "Read firmware version": `82 F1 F1 FD FD <sum>`. Fresh array per call. */
     val firmwareRequest: ByteArray

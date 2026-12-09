@@ -15,12 +15,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Ds2AndMs43Test {
-    private val capture = Ms43ReferenceCaptures.WARM_IDLE_MAIN_BLOCK
+    private val capture = Ms43ReferenceCaptures.warmIdleMainBlock
 
     @Test
     fun `builds the known MS43 requests with XOR checksum`() {
         assertArrayEquals(hexBytes("12 05 0B 03 1F"), StatusBlock.MAIN.request)
-        assertArrayEquals(hexBytes("12 04 00 16"), Ms43Requests.ident)
+        assertArrayEquals(hexBytes("12 04 00 16"), Ms43Requests.identRequest)
     }
 
     @Test
@@ -45,7 +45,7 @@ class Ds2AndMs43Test {
 
     @Test
     fun `encoding a decoded value writes back the same raw bytes`() {
-        val rewritten = Ms43ReferenceCaptures.WARM_IDLE_MAIN_BLOCK
+        val rewritten = Ms43ReferenceCaptures.warmIdleMainBlock
         Ms43Channels.inBlock(StatusBlock.MAIN).forEach { definition ->
             definition.encode(rewritten, definition.decode(capture)!!.value)
         }
