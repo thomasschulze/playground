@@ -52,7 +52,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             text: Flur
             tap_action:
               action: navigate
@@ -61,7 +61,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/flur
@@ -70,7 +70,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             text: Samsis Zimmer
             tap_action:
               action: navigate
@@ -79,7 +79,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
@@ -220,7 +220,7 @@ views:
               navigation_path: /kiosk-satellite-smartphone/wohnzimmer
           # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             text: Flur
             tap_action:
               action: navigate
@@ -229,7 +229,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/flur
@@ -238,7 +238,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             text: Samsis Zimmer
             tap_action:
               action: navigate
@@ -247,7 +247,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
@@ -304,7 +304,7 @@ views:
               rows: 4
   - title: Flur
     path: flur
-    icon: mdi:door
+    icon: mdi:rug
     type: sections
     max_columns: 1
     theme: Linear Kiosk
@@ -354,7 +354,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Flur (aktiv, immer mit Text)
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             text: Flur
             color: primary
             tap_action:
@@ -362,7 +362,7 @@ views:
               navigation_path: /kiosk-satellite-smartphone/flur
           # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             text: Samsis Zimmer
             tap_action:
               action: navigate
@@ -371,7 +371,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
@@ -408,7 +408,7 @@ views:
               rows: 4
   - title: Samsis Zimmer
     path: samsis-zimmer
-    icon: mdi:teddy-bear
+    icon: mdi:toy-brick
     type: sections
     max_columns: 2
     theme: Linear Kiosk
@@ -458,7 +458,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             text: Flur
             tap_action:
               action: navigate
@@ -467,7 +467,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/flur
@@ -476,7 +476,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Samsis Zimmer (aktiv, immer mit Text)
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             text: Samsis Zimmer
             color: primary
             tap_action:
@@ -573,7 +573,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             text: Flur
             tap_action:
               action: navigate
@@ -582,7 +582,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:door
+            icon: mdi:rug
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/flur
@@ -591,7 +591,7 @@ views:
                 media_query: "(max-width: 767px)"
           # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             text: Samsis Zimmer
             tap_action:
               action: navigate
@@ -600,7 +600,7 @@ views:
               - condition: screen
                 media_query: "(min-width: 768px)"
           - type: button
-            icon: mdi:teddy-bear
+            icon: mdi:toy-brick
             tap_action:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
