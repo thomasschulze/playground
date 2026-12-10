@@ -140,6 +140,48 @@ Detaildialoge der Geräte nicht in die Einstellungen von Home Assistant.
 **Tipp für das Tablet:** Wirkt alles zu groß oder zu klein, ändere in **Linear Kiosk Tablet** den Wert
 `ha-font-size-scale` (zum Beispiel `"1.1"` oder `"1.3"`).
 
+### Native Dashboard für Kiosk Satellite (Smartphone)
+
+Kiosk Satellite kann Dashboards auch selbst zeichnen, ohne Home-Assistant-Oberfläche
+([Native Dashboards](https://github.com/jxlarrea/kiosk-satellite/blob/main/docs/native-dashboards.md)).
+Das geht schneller und braucht weniger Speicher. `kiosk-satellite/kiosk-smartphone-native.json` ist das
+Smartphone-Dashboard in diesem Format, zum direkten Import in der App:
+
+1. Die Datei aufs Smartphone kopieren (z. B. in *Downloads*).
+2. In Kiosk Satellite: **Einstellungen → Native Dashboards → Import from file**, Datei wählen, Namen bestätigen.
+   Alternativ im Browser über die Remote-Admin-Seite **Native Dashboards**.
+3. Im Menü des neuen Dashboards **Set as default** wählen.
+
+Die Datei enthält keine Entity-IDs. Kiosk Satellite sucht sich beim Import passende Entitäten aus deinem Home
+Assistant, anhand von Wörtern im Namen, in der ID oder im Bereich:
+
+| Karte | Sucht nach |
+| --- | --- |
+| Ecobee je Raum | Thermostat (`climate`) mit „wohnzimmer“, „flur“, „sami“ bzw. „schlaf“, jeder Raum ein eigenes |
+| Klimaanlage | Thermostat mit „klima“, „aircon“ oder „cool“ |
+| Thermometer Wohnzimmer/Schlafzimmer | Temperatursensor mit „wohnzimmer“ bzw. „schlaf“, bevorzugt mit „thermometer“, nicht vom Ecobee |
+| Heizung | Automation mit „heiz“ oder „heating“ |
+| Licht Samis Zimmer | Licht mit „sami“ oder „kinder“ |
+| Wetter | Wetter-Entität, bevorzugt „forecast home“ |
+
+Findet die App für Thermometer, Heizung oder Licht nichts Passendes, fehlt diese Karte. Prüfe die Auswahl nach dem
+Import und tausche falsche Entitäten im Editor aus (Stift neben dem Dashboard, Karte antippen, **Entity**).
+
+Aufbau wie im Home-Assistant-Dashboard, angepasst an die Karten von Kiosk Satellite:
+
+- **Navigation** als Leiste am linken Rand, auf jedem Screen gleich.
+- **Home:** Uhr mit Datum, Heizung (ein Tipp schaltet die Automation), Klimaanlage kompakt mit Solltemperatur und
+  Kühlen/Aus, rechts Wetter mit Vorhersage für 4 Tage.
+- **Räume:** links das Ecobee-Thermostat. Rechts in Wohnzimmer und Schlafzimmer der Thermometer-Verlauf über
+  24 Stunden, Ist-Temperatur und Sollwert des Thermostats; in Flur und Samis Zimmer Temperatur und Sollwert,
+  in Samis Zimmer zusätzlich das Licht mit Helligkeitsregler.
+
+Das Layout passt bei 800 × 360 bis 915 × 412 Pixeln ohne Scrollen. Das habe ich mit den Rastermaßen aus dem Code
+von Kiosk Satellite nachgerechnet, nicht in der App selbst angesehen.
+
+Native Dashboards nutzen keine Home-Assistant-Themes. Für den Linear-Look stelle unter **Einstellungen → Native
+Dashboards → User Interface** den **Background** auf die Farbe `#111212` (dunkel) bzw. `#f8f8f9` (hell).
+
 ## Schrift (optional)
 
 Linear verwendet die Schrift **Inter**. Das Theme nutzt sie, wenn sie auf dem Gerät installiert ist, sonst die

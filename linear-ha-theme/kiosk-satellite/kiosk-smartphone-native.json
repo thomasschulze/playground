@@ -1,0 +1,485 @@
+{
+  "format": "kiosk-satellite-dashboard",
+  "version": 1,
+  "app": "linear-ha-theme",
+  "entities": false,
+  "plugins": [],
+  "dashboard": {
+    "title": "Kiosk Smartphone",
+    "icon": "mdi:cellphone",
+    "slots": {
+      "ecobee_wohnzimmer": {
+        "domain": "climate",
+        "prefer": [
+          "wohnzimmer",
+          "living"
+        ],
+        "avoid": [
+          "klima",
+          "aircon",
+          "air_con",
+          "air con"
+        ],
+        "unique": true
+      },
+      "ecobee_flur": {
+        "domain": "climate",
+        "prefer": [
+          "flur",
+          "diele",
+          "hall",
+          "gang"
+        ],
+        "avoid": [
+          "klima",
+          "aircon",
+          "air_con",
+          "air con"
+        ],
+        "unique": true
+      },
+      "ecobee_samis_zimmer": {
+        "domain": "climate",
+        "prefer": [
+          "sami",
+          "kinder",
+          "kid"
+        ],
+        "avoid": [
+          "klima",
+          "aircon",
+          "air_con",
+          "air con"
+        ],
+        "unique": true
+      },
+      "ecobee_schlafzimmer": {
+        "domain": "climate",
+        "prefer": [
+          "schlaf",
+          "bedroom"
+        ],
+        "avoid": [
+          "klima",
+          "aircon",
+          "air_con",
+          "air con"
+        ],
+        "unique": true
+      },
+      "klimaanlage": {
+        "domain": "climate",
+        "prefer": [
+          "klima",
+          "aircon",
+          "air_con",
+          "cool"
+        ],
+        "unique": true
+      },
+      "thermometer_wohnzimmer": {
+        "domain": "sensor",
+        "device_class": "temperature",
+        "numeric": true,
+        "match": [
+          "wohnzimmer",
+          "living"
+        ],
+        "prefer": [
+          "thermometer"
+        ],
+        "avoid": [
+          "ecobee",
+          "thermostat"
+        ],
+        "unique": true
+      },
+      "thermometer_schlafzimmer": {
+        "domain": "sensor",
+        "device_class": "temperature",
+        "numeric": true,
+        "match": [
+          "schlaf",
+          "bedroom"
+        ],
+        "prefer": [
+          "thermometer"
+        ],
+        "avoid": [
+          "ecobee",
+          "thermostat"
+        ],
+        "unique": true
+      },
+      "heizung": {
+        "domain": "automation",
+        "match": [
+          "heiz",
+          "heating"
+        ],
+        "prefer": [
+          "heizung"
+        ]
+      },
+      "licht_samis_zimmer": {
+        "domain": "light",
+        "match": [
+          "sami",
+          "kinder"
+        ],
+        "avoid": [
+          "screen",
+          "display",
+          "backlight"
+        ],
+        "unique": true
+      },
+      "wetter": {
+        "domain": "weather",
+        "prefer": [
+          "home",
+          "forecast",
+          "zuhause"
+        ]
+      }
+    },
+    "views": [
+      {
+        "path": "home",
+        "title": "Home",
+        "icon": "mdi:home-outline",
+        "max_columns": 2,
+        "sections": [
+          {
+            "column": 0,
+            "cards": [
+              {
+                "type": "clock",
+                "clock_size": "large",
+                "show_date": true,
+                "time_format": "24",
+                "grid_options": {
+                  "columns": 12
+                }
+              },
+              {
+                "type": "tile",
+                "entity": "@heizung.0",
+                "name": "Heizung",
+                "icon": "mdi:radiator",
+                "tap_action": {
+                  "action": "toggle"
+                },
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 1
+                }
+              },
+              {
+                "type": "thermostat",
+                "entity": "@klimaanlage.0",
+                "name": "Klimaanlage",
+                "icon": "mdi:air-conditioner",
+                "layout": "compact",
+                "features": [
+                  {
+                    "type": "climate-hvac-modes",
+                    "hvac_modes": [
+                      "cool",
+                      "off"
+                    ]
+                  }
+                ],
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 2
+                }
+              }
+            ]
+          },
+          {
+            "column": 1,
+            "cards": [
+              {
+                "type": "clock-weather",
+                "entity": "@wetter.0",
+                "hide_clock": true,
+                "forecast_rows": 4,
+                "grid_options": {
+                  "columns": 12
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "wohnzimmer",
+        "title": "Wohnzimmer",
+        "icon": "mdi:sofa-outline",
+        "max_columns": 2,
+        "sections": [
+          {
+            "column": 0,
+            "cards": [
+              {
+                "type": "thermostat",
+                "entity": "@ecobee_wohnzimmer.0",
+                "name": "Ecobee",
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 6
+                }
+              }
+            ]
+          },
+          {
+            "column": 1,
+            "cards": [
+              {
+                "type": "mini-graph",
+                "name": "Thermometer",
+                "icon": "mdi:thermometer",
+                "entities": [
+                  {
+                    "entity": "@thermometer_wohnzimmer.0",
+                    "name": "Thermometer"
+                  }
+                ],
+                "hours_to_show": 24,
+                "height": 200,
+                "show": {
+                  "time_labels": true
+                },
+                "grid_options": {
+                  "columns": 12
+                }
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_wohnzimmer.0",
+                "primary": "Thermostat",
+                "secondary": "{{ state_attr(entity, 'current_temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:thermostat",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 1
+                },
+                "icon_color": "{{ 'orange' if is_state_attr(entity, 'hvac_action', 'heating') else '' }}"
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_wohnzimmer.0",
+                "primary": "Sollwert",
+                "secondary": "{{ state_attr(entity, 'temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:target",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 1
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "flur",
+        "title": "Flur",
+        "icon": "mdi:door",
+        "max_columns": 2,
+        "sections": [
+          {
+            "column": 0,
+            "cards": [
+              {
+                "type": "thermostat",
+                "entity": "@ecobee_flur.0",
+                "name": "Ecobee",
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 6
+                }
+              }
+            ]
+          },
+          {
+            "column": 1,
+            "cards": [
+              {
+                "type": "template",
+                "entity": "@ecobee_flur.0",
+                "primary": "Temperatur",
+                "secondary": "{{ state_attr(entity, 'current_temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:thermometer",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 2
+                },
+                "layout": "vertical",
+                "icon_color": "{{ 'orange' if is_state_attr(entity, 'hvac_action', 'heating') else '' }}"
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_flur.0",
+                "primary": "Sollwert",
+                "secondary": "{{ state_attr(entity, 'temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:target",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 2
+                },
+                "layout": "vertical"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "samis-zimmer",
+        "title": "Samis Zimmer",
+        "icon": "mdi:teddy-bear",
+        "max_columns": 2,
+        "sections": [
+          {
+            "column": 0,
+            "cards": [
+              {
+                "type": "thermostat",
+                "entity": "@ecobee_samis_zimmer.0",
+                "name": "Ecobee",
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 6
+                }
+              }
+            ]
+          },
+          {
+            "column": 1,
+            "cards": [
+              {
+                "type": "template",
+                "entity": "@ecobee_samis_zimmer.0",
+                "primary": "Temperatur",
+                "secondary": "{{ state_attr(entity, 'current_temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:thermometer",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 2
+                },
+                "layout": "vertical",
+                "icon_color": "{{ 'orange' if is_state_attr(entity, 'hvac_action', 'heating') else '' }}"
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_samis_zimmer.0",
+                "primary": "Sollwert",
+                "secondary": "{{ state_attr(entity, 'temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:target",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 2
+                },
+                "layout": "vertical"
+              },
+              {
+                "type": "tile",
+                "entity": "@licht_samis_zimmer.0",
+                "name": "Licht",
+                "features": [
+                  {
+                    "type": "light-brightness"
+                  }
+                ],
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "path": "schlafzimmer",
+        "title": "Schlafzimmer",
+        "icon": "mdi:bed-outline",
+        "max_columns": 2,
+        "sections": [
+          {
+            "column": 0,
+            "cards": [
+              {
+                "type": "thermostat",
+                "entity": "@ecobee_schlafzimmer.0",
+                "name": "Ecobee",
+                "grid_options": {
+                  "columns": 12,
+                  "rows": 6
+                }
+              }
+            ]
+          },
+          {
+            "column": 1,
+            "cards": [
+              {
+                "type": "mini-graph",
+                "name": "Thermometer",
+                "icon": "mdi:thermometer",
+                "entities": [
+                  {
+                    "entity": "@thermometer_schlafzimmer.0",
+                    "name": "Thermometer"
+                  }
+                ],
+                "hours_to_show": 24,
+                "height": 200,
+                "show": {
+                  "time_labels": true
+                },
+                "grid_options": {
+                  "columns": 12
+                }
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_schlafzimmer.0",
+                "primary": "Thermostat",
+                "secondary": "{{ state_attr(entity, 'current_temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:thermostat",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 1
+                },
+                "icon_color": "{{ 'orange' if is_state_attr(entity, 'hvac_action', 'heating') else '' }}"
+              },
+              {
+                "type": "template",
+                "entity": "@ecobee_schlafzimmer.0",
+                "primary": "Sollwert",
+                "secondary": "{{ state_attr(entity, 'temperature') | replace('.', ',') }} °C",
+                "icon": "mdi:target",
+                "grid_options": {
+                  "columns": 6,
+                  "rows": 1
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "docks": [
+      {
+        "id": "navigation",
+        "edge": "left",
+        "cards": [
+          {
+            "type": "navigation"
+          }
+        ]
+      }
+    ]
+  }
+}
