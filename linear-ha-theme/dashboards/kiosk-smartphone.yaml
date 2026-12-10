@@ -1,0 +1,640 @@
+# Kiosk-Dashboard (responsiv für Smartphone, Tablet und Desktop)
+#
+# Layout je nach Bildschirmbreite (Sections-View von Home Assistant):
+#   Smartphone (< 768 px): eine Spalte, Raum-Navigation nur als Icons
+#                          (der aktive Raum behält seine Beschriftung)
+#   Tablet (ab 768 px):    meist zwei Spalten, Navigation mit Text
+#   Desktop:               bis zu drei Spalten (Home) bzw. zwei (Räume);
+#                          die Spaltenzahl richtet HA nach der freien Breite
+#
+# Die URL /kiosk-satellite-smartphone/... muss zur URL des Dashboards passen.
+title: Kiosk Satellite
+views:
+  - title: Home
+    path: home
+    icon: mdi:home
+    type: sections
+    max_columns: 3
+    theme: Linear Kiosk
+    header:
+      layout: center
+      badges_position: bottom
+      card:
+        type: heading
+        heading_style: subtitle
+        heading: ""
+        badges:
+          # Home (aktiv, immer mit Text)
+          - type: button
+            icon: mdi:home
+            text: Home
+            color: primary
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+          # Wohnzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:sofa
+            text: Wohnzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:sofa
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:rug
+            text: Flur
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:rug
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:toy-brick
+            text: Samsis Zimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:toy-brick
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Schlafzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:bed
+            text: Schlafzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:bed
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+    sections:
+      # Uhr + Datum
+      - type: grid
+        cards:
+          - type: clock
+            clock_style: digital
+            clock_size: large
+            show_seconds: false
+            no_background: true
+            grid_options:
+              columns: full
+              rows: 2
+          - type: markdown
+            text_only: true
+            content: >
+              {% set tage = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag',
+              'Freitag', 'Samstag', 'Sonntag'] %}
+
+              {% set monate = ['Januar', 'Februar', 'März', 'April', 'Mai',
+              'Juni', 'Juli', 'August', 'September', 'Oktober', 'November',
+              'Dezember'] %}
+
+              <center>
+
+              <h3>{{ tage[now().weekday()] }}</h3>
+
+              <span>{{ now().day }}. {{ monate[now().month - 1] }} {{ now().year
+              }}</span>
+
+              </center>
+            grid_options:
+              columns: full
+              rows: auto
+      # Wetter
+      - type: grid
+        cards:
+          - type: weather-forecast
+            entity: weather.forecast_home
+            show_current: true
+            show_forecast: true
+            forecast_type: daily
+            # Die Karte blendet bei schmaler Breite automatisch Tage aus
+            forecast_slots: 5
+            grid_options:
+              columns: full
+              rows: auto
+      # Schalter
+      - type: grid
+        cards:
+          - type: tile
+            entity: input_boolean.sommermodus
+            name: Sommermodus
+            icon: mdi:white-balance-sunny
+            vertical: false
+            tap_action:
+              action: toggle
+            icon_tap_action:
+              action: toggle
+            grid_options:
+              columns: full
+          - type: tile
+            entity: device_tracker.tommy_klima
+            name: Klimaanlage
+            icon: mdi:air-conditioner
+            vertical: false
+            features:
+              - type: target-temperature
+              - type: climate-hvac-modes
+                hvac_modes:
+                  - cool
+                  - "off"
+            features_position: bottom
+            grid_options:
+              columns: full
+  - title: Wohnzimmer
+    path: wohnzimmer
+    icon: mdi:sofa
+    type: sections
+    max_columns: 2
+    theme: Linear Kiosk
+    header:
+      layout: center
+      badges_position: bottom
+      card:
+        type: heading
+        heading_style: subtitle
+        heading: ""
+        badges:
+          # Home: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:home
+            text: Home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Wohnzimmer (aktiv, immer mit Text)
+          - type: button
+            icon: mdi:sofa
+            text: Wohnzimmer
+            color: primary
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+          # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:rug
+            text: Flur
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:rug
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:toy-brick
+            text: Samsis Zimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:toy-brick
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Schlafzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:bed
+            text: Schlafzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:bed
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+    sections:
+      - type: grid
+        cards:
+          - type: thermostat
+            entity: climate.radiator_valve_wohnzimmer_1
+            name: ""
+            show_current_as_primary: false
+            grid_options:
+              columns: full
+              rows: 4
+          - type: tile
+            entity: sensor.thermometer_wohnzimmer_temperature
+            name: Thermometer
+            icon: mdi:thermometer
+            vertical: false
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+            features_position: bottom
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: thermostat
+            entity: climate.radiator_valve_wohnzimmer_2
+            name: ""
+            show_current_as_primary: false
+            grid_options:
+              columns: full
+              rows: 4
+  - title: Flur
+    path: flur
+    icon: mdi:rug
+    type: sections
+    max_columns: 1
+    theme: Linear Kiosk
+    header:
+      layout: center
+      badges_position: bottom
+      card:
+        type: heading
+        heading_style: subtitle
+        heading: ""
+        badges:
+          # Home: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:home
+            text: Home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Wohnzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:sofa
+            text: Wohnzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:sofa
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Flur (aktiv, immer mit Text)
+          - type: button
+            icon: mdi:rug
+            text: Flur
+            color: primary
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+          # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:toy-brick
+            text: Samsis Zimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:toy-brick
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Schlafzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:bed
+            text: Schlafzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:bed
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+    sections:
+      - type: grid
+        cards:
+          - type: thermostat
+            entity: climate.radiator_valve_flur
+            name: ""
+            show_current_as_primary: false
+            grid_options:
+              columns: full
+              rows: 4
+  - title: Samsis Zimmer
+    path: samsis-zimmer
+    icon: mdi:toy-brick
+    type: sections
+    max_columns: 2
+    theme: Linear Kiosk
+    header:
+      layout: center
+      badges_position: bottom
+      card:
+        type: heading
+        heading_style: subtitle
+        heading: ""
+        badges:
+          # Home: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:home
+            text: Home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Wohnzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:sofa
+            text: Wohnzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:sofa
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:rug
+            text: Flur
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:rug
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Samsis Zimmer (aktiv, immer mit Text)
+          - type: button
+            icon: mdi:toy-brick
+            text: Samsis Zimmer
+            color: primary
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+          # Schlafzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:bed
+            text: Schlafzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:bed
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+    sections:
+      - type: grid
+        cards:
+          - type: thermostat
+            entity: climate.radiator_valve_samsis_zimmer
+            name: ""
+            show_current_as_primary: false
+            grid_options:
+              columns: full
+              rows: 4
+      - type: grid
+        cards:
+          - type: tile
+            entity: light.tradfri_led_driver_samsis_zimmer
+            name: Licht
+            vertical: false
+            features:
+              - type: light-brightness
+            features_position: bottom
+            grid_options:
+              columns: full
+  - title: Schlafzimmer
+    path: schlafzimmer
+    icon: mdi:bed
+    type: sections
+    max_columns: 2
+    theme: Linear Kiosk
+    header:
+      layout: center
+      badges_position: bottom
+      card:
+        type: heading
+        heading_style: subtitle
+        heading: ""
+        badges:
+          # Home: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:home
+            text: Home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:home
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/home
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Wohnzimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:sofa
+            text: Wohnzimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:sofa
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/wohnzimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Flur: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:rug
+            text: Flur
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:rug
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/flur
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Samsis Zimmer: Tablet/Desktop mit Text, Smartphone nur Icon
+          - type: button
+            icon: mdi:toy-brick
+            text: Samsis Zimmer
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+          - type: button
+            icon: mdi:toy-brick
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/samsis-zimmer
+            visibility:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+          # Schlafzimmer (aktiv, immer mit Text)
+          - type: button
+            icon: mdi:bed
+            text: Schlafzimmer
+            color: primary
+            tap_action:
+              action: navigate
+              navigation_path: /kiosk-satellite-smartphone/schlafzimmer
+    sections:
+      - type: grid
+        cards:
+          - type: thermostat
+            entity: climate.radiator_valve_schlafzimmer
+            name: ""
+            show_current_as_primary: false
+            grid_options:
+              columns: full
+              rows: 4
+      - type: grid
+        cards:
+          - type: tile
+            entity: sensor.thermometer_schlafzimmer_temperature
+            name: Thermometer
+            icon: mdi:thermometer
+            vertical: false
+            features:
+              - type: trend-graph
+                hours_to_show: 24
+            features_position: bottom
+            grid_options:
+              columns: full
