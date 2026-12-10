@@ -19,9 +19,10 @@ Die Farben stammen aus dem offiziellen [Linear-Theme für VS Code](https://githu
 | **Linear** | wechselt automatisch zwischen hell und dunkel, je nach Gerät oder Profileinstellung |
 | **Linear Dark** | immer dunkel |
 | **Linear Light** | immer hell |
-| **Linear Kiosk** | wie **Linear**, aber mit engeren Abständen für kleine Kiosk-Bildschirme |
+| **Linear Kiosk** | wie **Linear**, aber mit engeren Abständen für kleine Kiosk-Bildschirme (Smartphone) |
+| **Linear Kiosk Tablet** | wie **Linear**, mit größerer Schrift, höheren Zeilen und großer Uhrzeit für 10-Zoll-Tablets |
 
-Alle vier stecken in einer Datei: `themes/linear.yaml`.
+Alle fünf stecken in einer Datei: `themes/linear.yaml`.
 
 ## Installation
 
@@ -46,50 +47,64 @@ data:
   name: Linear
 ```
 
-## Kiosk-Dashboard für Smartphone im Querformat (Kiosk Satellite)
+## Kiosk-Dashboards für Smartphone und Tablet (Kiosk Satellite)
 
-`dashboards/kiosk-smartphone.yaml` ist ein fertiges Dashboard für ein Smartphone im Querformat, das mit
-[Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite) als Wanddisplay läuft. Es hat fünf Screens:
+Zwei fertige Dashboards für ein Wanddisplay im Querformat mit
+[Kiosk Satellite](https://github.com/jxlarrea/kiosk-satellite):
+
+| Datei | Gerät | Theme |
+| --- | --- | --- |
+| `dashboards/kiosk-smartphone.yaml` | Smartphone im Querformat, z. B. Galaxy A7 | **Linear Kiosk** |
+| `dashboards/kiosk-tablet.yaml` | 10-Zoll-Tablet im Querformat, z. B. Galaxy Tab A7 (10,4") oder Galaxy Tab S6 Lite | **Linear Kiosk Tablet** |
+
+Beide haben dieselben fünf Screens:
 
 | Screen | Inhalt |
 | --- | --- |
-| **Home** | Uhr mit Wochentag und Datum, Wetter mit Vorhersage, Schalter **Heizung** und **Licht**, **Klimaanlage** mit Solltemperatur und an/aus |
-| **Wohnzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
+| **Home** | Uhr mit Wochentag und Datum, Wetter mit Vorhersage, Schalter **Heizung**, **Klimaanlage** mit Solltemperatur und an/aus |
+| **Wohnzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf über 24 Stunden, Werte von Thermometer und Thermostat |
 | **Flur** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat |
 | **Samis Zimmer** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat, Licht mit Helligkeitsregler |
-| **Schlafzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
+| **Schlafzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf über 24 Stunden, Werte von Thermometer und Thermostat |
+
+Auf dem Tablet ist Platz für mehr: Die Klimaanlage hat dort die große Thermostat-Karte, und jeder Raum zeigt den
+Verlauf als großes Diagramm. In Flur und Samis Zimmer sind das Ist- und Solltemperatur des Thermostats.
+
+**Tablet** (1333 × 800)
+
+| Home | Wohnzimmer |
+| --- | --- |
+| ![Tablet Home](screenshots/tablet-dunkel-home.png) | ![Tablet Wohnzimmer](screenshots/tablet-dunkel-wohnzimmer.png) |
+| ![Tablet Samis Zimmer](screenshots/tablet-dunkel-samis-zimmer.png) | ![Tablet Home hell](screenshots/tablet-hell-home.png) |
+
+**Smartphone** (800 × 360)
 
 | Home | Wohnzimmer |
 | --- | --- |
 | ![Kiosk Home](screenshots/kiosk-dunkel-home.png) | ![Kiosk Wohnzimmer](screenshots/kiosk-dunkel-wohnzimmer.png) |
 | ![Kiosk Samis Zimmer](screenshots/kiosk-dunkel-samis-zimmer.png) | ![Kiosk Home hell](screenshots/kiosk-hell-home.png) |
 
-- **Kein Scrollen:** Jeder Screen passt auf einen Bildschirm. Getestet mit Home Assistant 2026.12 bei 800 × 360 und
-  915 × 412 Pixeln, das entspricht gängigen Android-Smartphones im Querformat.
+- **Kein Scrollen:** Jeder Screen passt auf einen Bildschirm. Getestet mit Home Assistant 2026.12, Smartphone bei
+  800 × 360 und 915 × 412 Pixeln, Tablet bei 1333 × 800 und 1280 × 800 Pixeln (Galaxy Tab A7 und Tab S6 Lite haben
+  2000 × 1200 Bildpunkte, im Browser sind das je nach Anzeigegröße etwa 1280 bis 1333 × 800).
 - **Funktioniert im Kiosk-Modus:** Oben in jedem Screen ist eine eigene Navigationsleiste. Sie braucht weder die
   Kopfzeile noch die Tabs von Home Assistant und funktioniert deshalb auch, wenn Kiosk Satellite beides ausblendet.
-- **Schalter mit einem Tipp:** Ein Tipp irgendwo auf die Kachel **Heizung** oder **Licht** schaltet um.
-- **Kompaktes Theme:** Das Dashboard nutzt das Theme **Linear Kiosk** mit engeren Abständen und größerer Uhrzeit,
-  eingestellt pro Ansicht. Der Rest von Home Assistant behält dein normales Theme.
-- **Nur Standardkarten:** Uhr, Markdown (Datum), Wetter, Thermostat und Kacheln. Es braucht keine Zusatzkarten aus
-  HACS.
-
-### Schalter „Heizung“ und „Licht“
-
-- **Heizung** zeigt deine Heizungs-Automation (Platzhalter `automation.heizung`). Ein Tipp auf die Kachel aktiviert
-  oder deaktiviert die Automation. Die Kachel zeigt an, ob sie gerade aktiv ist.
-- **Licht** braucht eine Lichtgruppe (Platzhalter `light.alle_lichter`). Falls du noch keine hast:
-  **Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Gruppe → Licht-Gruppe**, Name „Alle Lichter“,
-  dann die Lampen auswählen.
+- **Heizung mit einem Tipp:** Die Kachel **Heizung** zeigt deine Heizungs-Automation (Platzhalter
+  `automation.heizung`). Ein Tipp irgendwo auf die Kachel aktiviert oder deaktiviert die Automation, die Kachel zeigt
+  an, ob sie gerade aktiv ist.
+- **Eigenes Theme pro Ansicht:** Die Dashboards setzen **Linear Kiosk** bzw. **Linear Kiosk Tablet** pro Ansicht.
+  Der Rest von Home Assistant behält dein normales Theme.
+- **Nur Standardkarten:** Uhr, Markdown (Datum), Wetter, Thermostat, Verlaufsdiagramm und Kacheln. Es braucht keine
+  Zusatzkarten aus HACS.
 
 ### Dashboard anlegen
 
-1. `themes/linear.yaml` wie oben installieren (enthält auch **Linear Kiosk**).
+1. `themes/linear.yaml` wie oben installieren (enthält auch **Linear Kiosk** und **Linear Kiosk Tablet**).
 2. **Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf**, Titel z. B.
-   „Kiosk Smartphone“, Adresse `kiosk-smartphone`.
-3. Dashboard öffnen → Stift → **⋮ → Raw-Konfigurationseditor**, den Inhalt von `kiosk-smartphone.yaml` einfügen,
-   speichern.
-4. Ersetze die Entitäten durch deine eigenen. Sie stehen alle oben in `kiosk-smartphone.yaml`:
+   „Kiosk Tablet“, Adresse `kiosk-tablet` (für das Smartphone: „Kiosk Smartphone“, `kiosk-smartphone`).
+3. Dashboard öffnen → Stift → **⋮ → Raw-Konfigurationseditor**, den Inhalt von `kiosk-tablet.yaml` bzw.
+   `kiosk-smartphone.yaml` einfügen, speichern.
+4. Ersetze die Entitäten durch deine eigenen. Sie stehen alle oben in der Datei:
 
    | Im Dashboard | Platzhalter |
    | --- | --- |
@@ -97,20 +112,19 @@ data:
    | Klimaanlage | `climate.klimaanlage` |
    | Thermometer | `sensor.thermometer_wohnzimmer_temperatur`, `sensor.thermometer_schlafzimmer_temperatur` |
    | Heizung (Automation) | `automation.heizung` |
-   | Licht (Gruppe) | `light.alle_lichter` |
    | Licht Samis Zimmer | `light.samis_zimmer` |
    | Wetter | `weather.forecast_home` (Standard der Wetter-Integration Met.no) |
 
-Wählst du eine andere Adresse als `kiosk-smartphone`, ersetze `/kiosk-smartphone/` in den `navigation_path`-Zeilen.
+Wählst du eine andere Adresse, ersetze `/kiosk-tablet/` bzw. `/kiosk-smartphone/` in den `navigation_path`-Zeilen.
 
-Bei der Klimaanlage zeigt die Kachel die Modi **Kühlen** und **Aus**. Kennt deine Anlage für „an“ einen anderen Modus,
-zum Beispiel `heat_cool` oder `auto`, ändere `hvac_modes` in der Kachel entsprechend.
+Bei der Klimaanlage gibt es die Modi **Kühlen** und **Aus**. Kennt deine Anlage für „an“ einen anderen Modus,
+zum Beispiel `heat_cool` oder `auto`, ändere `hvac_modes` entsprechend.
 
 ### Kiosk Satellite einrichten
 
 | Einstellung in Kiosk Satellite | Wert |
 | --- | --- |
-| Standard-Dashboard | `Kiosk Smartphone` → Ansicht **Home** |
+| Standard-Dashboard | `Kiosk Tablet` bzw. `Kiosk Smartphone` → Ansicht **Home** |
 | Bildschirm und Audio → Bildschirm → Bildschirmausrichtung | **Querformat** |
 | Home Assistant → Benutzeroberfläche → HA-Kioskmodus | an (Kopfzeile ausblenden und Seitenleiste ausblenden: an) |
 | Home Assistant → Design | *Auto*, *Hell* oder *Dunkel*, je nachdem, welchen Modus das Display zeigen soll |
@@ -122,6 +136,9 @@ anlegen und dann zwischen ihnen wischen. Die Navigationsleiste oben funktioniert
 **Tipp für den Kiosk-Modus:** Lege für das Display einen eigenen Home-Assistant-Benutzer **ohne
 Administratorrechte** an und erstelle den Zugriffstoken für Kiosk Satellite mit diesem Benutzer. Dann führen die
 Detaildialoge der Geräte nicht in die Einstellungen von Home Assistant.
+
+**Tipp für das Tablet:** Wirkt alles zu groß oder zu klein, ändere in **Linear Kiosk Tablet** den Wert
+`ha-font-size-scale` (zum Beispiel `"1.1"` oder `"1.3"`).
 
 ## Schrift (optional)
 

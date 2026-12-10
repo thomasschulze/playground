@@ -1,18 +1,17 @@
 # Kiosk-Dashboard für ein Smartphone im Querformat mit Kiosk Satellite
 #
-# Screens: Home (Uhr, Datum, Wetter, Heizung, Licht, Klimaanlage) sowie Wohnzimmer, Flur,
+# Screens: Home (Uhr, Datum, Wetter, Heizung, Klimaanlage) sowie Wohnzimmer, Flur,
 # Samis Zimmer und Schlafzimmer mit dem jeweiligen Ecobee-Thermostat.
 #
-# - Passt ohne Scrollen auf ein Smartphone im Querformat (getestet mit 800 x 360 und 915 x 412 Pixeln).
+# - Passt ohne Scrollen auf den Bildschirm (getestet mit 800 x 360 und 915 x 412 Pixeln).
 # - Navigation über die Leiste oben, funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
-# - Theme "Linear Kiosk" (kompakte Abstände), pro Ansicht gesetzt.
+# - Theme "Linear Kiosk", pro Ansicht gesetzt.
 #
 # Entitäten, die du an deine Installation anpassen musst (Platzhalter):
 #   climate.wohnzimmer, climate.flur, climate.samis_zimmer, climate.schlafzimmer   Ecobee-Thermostate
 #   climate.klimaanlage                                                            Klimaanlage
 #   sensor.thermometer_wohnzimmer_temperatur, sensor.thermometer_schlafzimmer_temperatur
 #   automation.heizung     Hauptschalter Heizung: ein Tipp aktiviert bzw. deaktiviert die Automation
-#   light.alle_lichter     Lichtgruppe (Helfer "Gruppe" > "Licht-Gruppe")
 #   light.samis_zimmer, weather.forecast_home
 #
 # Einfügen: Einstellungen > Dashboards > Dashboard hinzufügen > "Neues Dashboard von Grund auf",
@@ -80,9 +79,6 @@ views:
         rows: 2
     - type: markdown
       text_only: true
-      grid_options:
-        columns: 12
-        rows: 2
       content: |
         {% set tage = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
         {% set monate = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'] %}
@@ -90,6 +86,9 @@ views:
         <h3>{{ tage[now().weekday()] }}</h3>
         <span>{{ now().day }}. {{ monate[now().month - 1] }} {{ now().year }}</span>
         </center>
+      grid_options:
+        columns: 12
+        rows: 2
   - type: grid
     cards:
     - type: weather-forecast
@@ -112,17 +111,7 @@ views:
       icon_tap_action:
         action: toggle
       grid_options:
-        columns: 6
-    - type: tile
-      entity: light.alle_lichter
-      name: Licht
-      icon: mdi:lightbulb-group
-      tap_action:
-        action: toggle
-      icon_tap_action:
-        action: toggle
-      grid_options:
-        columns: 6
+        columns: 12
     - type: tile
       entity: climate.klimaanlage
       name: Klimaanlage

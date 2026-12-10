@@ -331,3 +331,25 @@ Linear Kiosk:
   modes:
     light: *linear-light
     dark: *linear-dark
+
+# Für 10-Zoll-Tablets im Querformat (z. B. Galaxy Tab A7 oder Tab S6 Lite mit Kiosk Satellite).
+# Folgt hell/dunkel wie "Linear", mit größerer Schrift, höheren Zeilen und großer Uhr. Pro Dashboard-Ansicht setzen.
+Linear Kiosk Tablet:
+  <<: *linear-base
+  ha-font-size-scale: "1.2"
+  # Die Einheit neben der aktuellen Temperatur in der Wetterkarte hat nur festen Platz,
+  # daher ist diese Schriftgröße etwas kleiner.
+  ha-font-size-2xl: 20px
+  ha-view-sections-row-height: 80px
+  ha-section-grid-row-height: 80px
+  ha-view-sections-row-gap: 12px
+  ha-view-sections-column-gap: 12px
+  ha-view-sections-narrow-column-gap: 12px
+  ha-view-sections-column-min-width: 320px
+  ha-view-sections-column-max-width: 640px
+  ha-section-grid-row-gap: 12px
+  ha-section-grid-column-gap: 12px
+  ha-clock-card-digital-font-size-large: 128px
+  modes:
+    light: *linear-light
+    dark: *linear-dark

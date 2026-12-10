@@ -1,0 +1,445 @@
+# Kiosk-Dashboard für ein Tablet im Querformat (Galaxy Tab A7, Galaxy Tab S6 Lite) mit Kiosk Satellite
+#
+# Screens: Home (Uhr, Datum, Wetter, Heizung, Klimaanlage) sowie Wohnzimmer, Flur,
+# Samis Zimmer und Schlafzimmer mit dem jeweiligen Ecobee-Thermostat.
+#
+# - Passt ohne Scrollen auf den Bildschirm (getestet mit 1333 x 800 und 1280 x 800 Pixeln).
+# - Navigation über die Leiste oben, funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
+# - Theme "Linear Kiosk Tablet", pro Ansicht gesetzt.
+#
+# Entitäten, die du an deine Installation anpassen musst (Platzhalter):
+#   climate.wohnzimmer, climate.flur, climate.samis_zimmer, climate.schlafzimmer   Ecobee-Thermostate
+#   climate.klimaanlage                                                            Klimaanlage
+#   sensor.thermometer_wohnzimmer_temperatur, sensor.thermometer_schlafzimmer_temperatur
+#   automation.heizung     Hauptschalter Heizung: ein Tipp aktiviert bzw. deaktiviert die Automation
+#   light.samis_zimmer, weather.forecast_home
+#
+# Einfügen: Einstellungen > Dashboards > Dashboard hinzufügen > "Neues Dashboard von Grund auf",
+# Adresse "kiosk-tablet". Dashboard öffnen > Stift > drei Punkte > "Raw-Konfigurationseditor",
+# den Inhalt dieser Datei einfügen und speichern.
+# Hat dein Dashboard eine andere Adresse, ersetze "/kiosk-tablet/" in den navigation_path-Zeilen.
+
+title: Kiosk Tablet
+views:
+- title: Home
+  path: home
+  icon: mdi:home-outline
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk Tablet
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/home
+        color: primary
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/schlafzimmer
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: clock
+      clock_style: digital
+      clock_size: large
+      show_seconds: false
+      no_background: true
+      grid_options:
+        columns: 12
+        rows: 2
+    - type: markdown
+      text_only: true
+      content: |
+        {% set tage = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] %}
+        {% set monate = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'] %}
+        <center>
+        <h3>{{ tage[now().weekday()] }}</h3>
+        <span>{{ now().day }}. {{ monate[now().month - 1] }} {{ now().year }}</span>
+        </center>
+      grid_options:
+        columns: 12
+        rows: 2
+    - type: weather-forecast
+      entity: weather.forecast_home
+      show_current: true
+      show_forecast: true
+      forecast_type: daily
+      forecast_slots: 5
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: tile
+      entity: automation.heizung
+      name: Heizung
+      icon: mdi:radiator
+      tap_action:
+        action: toggle
+      icon_tap_action:
+        action: toggle
+      grid_options:
+        columns: 12
+    - type: thermostat
+      entity: climate.klimaanlage
+      name: Klimaanlage
+      features:
+      - type: climate-hvac-modes
+        hvac_modes:
+        - cool
+        - 'off'
+      grid_options:
+        columns: 12
+        rows: 7
+- title: Wohnzimmer
+  path: wohnzimmer
+  icon: mdi:sofa-outline
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk Tablet
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/wohnzimmer
+        color: primary
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/schlafzimmer
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.wohnzimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 8
+  - type: grid
+    cards:
+    - type: history-graph
+      title: Verlauf 24 Stunden
+      hours_to_show: 24
+      entities:
+      - entity: sensor.thermometer_wohnzimmer_temperatur
+        name: Thermometer
+      grid_options:
+        columns: 12
+        rows: 7
+    - type: tile
+      entity: sensor.thermometer_wohnzimmer_temperatur
+      name: Thermometer
+      icon: mdi:thermometer
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.wohnzimmer
+      name: Thermostat
+      icon: mdi:thermostat
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+- title: Flur
+  path: flur
+  icon: mdi:door
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk Tablet
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/flur
+        color: primary
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/schlafzimmer
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.flur
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 8
+  - type: grid
+    cards:
+    - type: history-graph
+      title: Verlauf 24 Stunden
+      hours_to_show: 24
+      entities:
+      - entity: climate.flur
+        name: Thermostat
+      grid_options:
+        columns: 12
+        rows: 7
+    - type: tile
+      entity: climate.flur
+      name: Temperatur
+      icon: mdi:thermometer
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.flur
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
+      grid_options:
+        columns: 6
+- title: Samis Zimmer
+  path: samis-zimmer
+  icon: mdi:teddy-bear
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk Tablet
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/samis-zimmer
+        color: primary
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/schlafzimmer
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.samis_zimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 8
+  - type: grid
+    cards:
+    - type: history-graph
+      title: Verlauf 24 Stunden
+      hours_to_show: 24
+      entities:
+      - entity: climate.samis_zimmer
+        name: Thermostat
+      grid_options:
+        columns: 12
+        rows: 5
+    - type: tile
+      entity: climate.samis_zimmer
+      name: Temperatur
+      icon: mdi:thermometer
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.samis_zimmer
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: light.samis_zimmer
+      name: Licht
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+- title: Schlafzimmer
+  path: schlafzimmer
+  icon: mdi:bed-outline
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk Tablet
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-tablet/schlafzimmer
+        color: primary
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.schlafzimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 8
+  - type: grid
+    cards:
+    - type: history-graph
+      title: Verlauf 24 Stunden
+      hours_to_show: 24
+      entities:
+      - entity: sensor.thermometer_schlafzimmer_temperatur
+        name: Thermometer
+      grid_options:
+        columns: 12
+        rows: 7
+    - type: tile
+      entity: sensor.thermometer_schlafzimmer_temperatur
+      name: Thermometer
+      icon: mdi:thermometer
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.schlafzimmer
+      name: Thermostat
+      icon: mdi:thermostat
+      state_content: current_temperature
+      grid_options:
+        columns: 6
