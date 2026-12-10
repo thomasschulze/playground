@@ -1,0 +1,19 @@
+// Ausschnitt für die Tailscale-Zugriffsrichtlinie
+// (Admin-Konsole -> Access controls). In deine bestehende Policy einfügen.
+{
+  // Wer darf Geräte mit diesem Tag anmelden / Auth-Keys dafür erstellen
+  "tagOwners": {
+    "tag:vaultwarden": ["autogroup:admin"],
+  },
+
+  // Optional – nur nötig, wenn du NICHT die Standard-Policy "alles erlaubt"
+  // verwendest: alle Mitglieder deines Tailnets dürfen Vaultwarden per HTTPS
+  // erreichen, aber sonst nichts auf diesem Knoten.
+  "grants": [
+    {
+      "src": ["autogroup:member"],
+      "dst": ["tag:vaultwarden"],
+      "ip":  ["tcp:443"],
+    },
+  ],
+}

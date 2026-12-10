@@ -1,0 +1,67 @@
+# Vaultwarden + Tailscale-Sidecar für Unraid
+#
+# Vaultwarden hängt im Netzwerk-Namespace des Tailscale-Containers
+# (network_mode: service:tailscale). Es werden KEINE Ports im LAN geöffnet.
+# Erreichbar ist der Tresor ausschließlich über dein Tailnet unter
+#   https://<TS_HOSTNAME>.<TAILNET_DOMAIN>
+# mit einem gültigen Let's-Encrypt-Zertifikat, das Tailscale selbst ausstellt
+# und erneuert (Tailscale Serve).
+#
+# Variablen kommen aus der Datei .env (Vorlage: .env.example).
+
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: vaultwarden-tailscale
+    hostname: ${TS_HOSTNAME:-vault}
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:?TS_AUTHKEY fehlt in .env}
+      - TS_HOSTNAME=${TS_HOSTNAME:-vault}
+      - TS_EXTRA_ARGS=--advertise-tags=${TS_TAG:-tag:vaultwarden}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_SERVE_CONFIG=/config/serve.json
+      - TS_USERSPACE=false
+      - TS_ENABLE_HEALTH_CHECK=true
+      - TS_LOCAL_ADDR_PORT=127.0.0.1:9002
+    volumes:
+      # Identität des Knotens – überlebt Neustarts und Updates
+      - ${APPDATA:-/mnt/user/appdata/vaultwarden}/tailscale/state:/var/lib/tailscale
+      # serve.json (HTTPS :443 -> Vaultwarden 127.0.0.1:80)
+      - ${APPDATA:-/mnt/user/appdata/vaultwarden}/tailscale/config:/config:ro
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9002/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: vaultwarden
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_healthy
+    environment:
+      - DOMAIN=https://${TS_HOSTNAME:-vault}.${TAILNET_DOMAIN:?TAILNET_DOMAIN fehlt in .env}
+      - TZ=${TZ:-Europe/Berlin}
+      # Nur lokal im gemeinsamen Netz-Namespace lauschen: Zugriff nur über
+      # Tailscale Serve (HTTPS), nicht per http://100.x.y.z:80
+      - ROCKET_ADDRESS=127.0.0.1
+      - ROCKET_PORT=80
+      # Registrierung: für das Anlegen des ersten Kontos kurz auf true setzen
+      - SIGNUPS_ALLOWED=${SIGNUPS_ALLOWED:-false}
+      - INVITATIONS_ALLOWED=${INVITATIONS_ALLOWED:-true}
+      - SHOW_PASSWORD_HINT=false
+      # Admin-Oberfläche unter /admin (Argon2-Hash, siehe README)
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      - LOG_LEVEL=warn
+    volumes:
+      - ${APPDATA:-/mnt/user/appdata/vaultwarden}/data:/data
+    restart: unless-stopped
