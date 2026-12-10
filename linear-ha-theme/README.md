@@ -54,15 +54,15 @@ data:
 | Screen | Inhalt |
 | --- | --- |
 | **Home** | Uhr mit Wochentag und Datum, Wetter mit Vorhersage, Schalter **Heizung** und **Licht**, **Klimaanlage** mit Solltemperatur und an/aus |
-| **Schlafzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
 | **Wohnzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
-| **Kinderzimmer** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat, Licht mit Helligkeitsregler |
 | **Flur** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat |
+| **Samis Zimmer** | Ecobee-Thermostat, Temperatur und Sollwert vom Thermostat, Licht mit Helligkeitsregler |
+| **Schlafzimmer** | Ecobee-Thermostat, Thermometer mit Verlauf, Messwert und Sollwert des Thermostats |
 
-| Home | Schlafzimmer |
+| Home | Wohnzimmer |
 | --- | --- |
-| ![Kiosk Home](screenshots/kiosk-dunkel-home.png) | ![Kiosk Schlafzimmer](screenshots/kiosk-dunkel-schlafzimmer.png) |
-| ![Kiosk Kinderzimmer](screenshots/kiosk-dunkel-kinderzimmer.png) | ![Kiosk Home hell](screenshots/kiosk-hell-home.png) |
+| ![Kiosk Home](screenshots/kiosk-dunkel-home.png) | ![Kiosk Wohnzimmer](screenshots/kiosk-dunkel-wohnzimmer.png) |
+| ![Kiosk Samis Zimmer](screenshots/kiosk-dunkel-samis-zimmer.png) | ![Kiosk Home hell](screenshots/kiosk-hell-home.png) |
 
 - **Kein Scrollen:** Jeder Screen passt auf einen Bildschirm. Getestet mit Home Assistant 2026.12 bei 800 × 360 und
   915 × 412 Pixeln, das entspricht gängigen Android-Smartphones im Querformat.
@@ -76,25 +76,11 @@ data:
 
 ### Schalter „Heizung“ und „Licht“
 
-Home Assistant hat keine Gruppe für Thermostate. Deshalb liegt `packages/kiosk_schalter.yaml` bei. Die Datei legt
-zwei Entitäten an:
-
-- `switch.heizung` schaltet alle vier Thermostate gemeinsam an oder aus. Er steht auf *an*, solange mindestens ein
-  Thermostat nicht aus ist.
-- `light.alle_lichter` ist eine Lichtgruppe für alle aufgeführten Lampen.
-
-So installierst du sie:
-
-1. Kopiere die Datei nach `/config/packages/kiosk_schalter.yaml`.
-2. Trage in `configuration.yaml` ein, falls noch nicht vorhanden:
-
-   ```yaml
-   homeassistant:
-     packages: !include_dir_named packages
-   ```
-
-3. Passe die Entitäten in der Datei an deine Thermostate und Lampen an.
-4. Starte Home Assistant neu.
+- **Heizung** zeigt deine Heizungs-Automation (Platzhalter `automation.heizung`). Ein Tipp auf die Kachel aktiviert
+  oder deaktiviert die Automation. Die Kachel zeigt an, ob sie gerade aktiv ist.
+- **Licht** braucht eine Lichtgruppe (Platzhalter `light.alle_lichter`). Falls du noch keine hast:
+  **Einstellungen → Geräte & Dienste → Helfer → Helfer erstellen → Gruppe → Licht-Gruppe**, Name „Alle Lichter“,
+  dann die Lampen auswählen.
 
 ### Dashboard anlegen
 
@@ -107,10 +93,12 @@ So installierst du sie:
 
    | Im Dashboard | Platzhalter |
    | --- | --- |
-   | Ecobee-Thermostate | `climate.schlafzimmer`, `climate.wohnzimmer`, `climate.kinderzimmer`, `climate.flur` |
+   | Ecobee-Thermostate | `climate.wohnzimmer`, `climate.flur`, `climate.samis_zimmer`, `climate.schlafzimmer` |
    | Klimaanlage | `climate.klimaanlage` |
-   | Thermometer | `sensor.thermometer_schlafzimmer_temperatur`, `sensor.thermometer_wohnzimmer_temperatur` |
-   | Licht Kinderzimmer | `light.kinderzimmer` |
+   | Thermometer | `sensor.thermometer_wohnzimmer_temperatur`, `sensor.thermometer_schlafzimmer_temperatur` |
+   | Heizung (Automation) | `automation.heizung` |
+   | Licht (Gruppe) | `light.alle_lichter` |
+   | Licht Samis Zimmer | `light.samis_zimmer` |
    | Wetter | `weather.forecast_home` (Standard der Wetter-Integration Met.no) |
 
 Wählst du eine andere Adresse als `kiosk-smartphone`, ersetze `/kiosk-smartphone/` in den `navigation_path`-Zeilen.

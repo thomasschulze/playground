@@ -1,18 +1,19 @@
 # Kiosk-Dashboard für ein Smartphone im Querformat mit Kiosk Satellite
 #
-# Screens: Home (Uhr, Datum, Wetter, Heizung, Licht, Klimaanlage) sowie Schlafzimmer, Wohnzimmer,
-# Kinderzimmer und Flur mit dem jeweiligen Ecobee-Thermostat.
+# Screens: Home (Uhr, Datum, Wetter, Heizung, Licht, Klimaanlage) sowie Wohnzimmer, Flur,
+# Samis Zimmer und Schlafzimmer mit dem jeweiligen Ecobee-Thermostat.
 #
 # - Passt ohne Scrollen auf ein Smartphone im Querformat (getestet mit 800 x 360 und 915 x 412 Pixeln).
 # - Navigation über die Leiste oben, funktioniert auch im Kiosk-Modus ohne Home-Assistant-Kopfzeile.
 # - Theme "Linear Kiosk" (kompakte Abstände), pro Ansicht gesetzt.
-# - "Heizung" (switch.heizung) und "Licht" (light.alle_lichter) kommen aus packages/kiosk_schalter.yaml.
 #
-# Entitäten, die du an deine Installation anpassen musst:
-#   climate.schlafzimmer, climate.wohnzimmer, climate.kinderzimmer, climate.flur   (Ecobee-Thermostate)
-#   climate.klimaanlage                                                            (Klimaanlage)
-#   sensor.thermometer_schlafzimmer_temperatur, sensor.thermometer_wohnzimmer_temperatur
-#   light.kinderzimmer, weather.forecast_home
+# Entitäten, die du an deine Installation anpassen musst (Platzhalter):
+#   climate.wohnzimmer, climate.flur, climate.samis_zimmer, climate.schlafzimmer   Ecobee-Thermostate
+#   climate.klimaanlage                                                            Klimaanlage
+#   sensor.thermometer_wohnzimmer_temperatur, sensor.thermometer_schlafzimmer_temperatur
+#   automation.heizung     Hauptschalter Heizung: ein Tipp aktiviert bzw. deaktiviert die Automation
+#   light.alle_lichter     Lichtgruppe (Helfer "Gruppe" > "Licht-Gruppe")
+#   light.samis_zimmer, weather.forecast_home
 #
 # Einfügen: Einstellungen > Dashboards > Dashboard hinzufügen > "Neues Dashboard von Grund auf",
 # Adresse "kiosk-smartphone". Dashboard öffnen > Stift > drei Punkte > "Raw-Konfigurationseditor",
@@ -41,29 +42,29 @@ views:
           navigation_path: /kiosk-smartphone/home
         color: primary
       - type: button
-        icon: mdi:bed-outline
-        text: Schlafzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/schlafzimmer
-      - type: button
         icon: mdi:sofa-outline
         text: Wohnzimmer
         tap_action:
           action: navigate
           navigation_path: /kiosk-smartphone/wohnzimmer
       - type: button
-        icon: mdi:teddy-bear
-        text: Kinderzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/kinderzimmer
-      - type: button
         icon: mdi:door
         text: Flur
         tap_action:
           action: navigate
           navigation_path: /kiosk-smartphone/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
     layout: center
     badges_position: bottom
   sections:
@@ -103,7 +104,7 @@ views:
   - type: grid
     cards:
     - type: tile
-      entity: switch.heizung
+      entity: automation.heizung
       name: Heizung
       icon: mdi:radiator
       tap_action:
@@ -135,86 +136,6 @@ views:
       features_position: bottom
       grid_options:
         columns: 12
-- title: Schlafzimmer
-  path: schlafzimmer
-  icon: mdi:bed-outline
-  type: sections
-  max_columns: 2
-  theme: Linear Kiosk
-  header:
-    card:
-      type: heading
-      heading_style: subtitle
-      heading: ''
-      badges:
-      - type: button
-        icon: mdi:home-outline
-        text: Home
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/home
-      - type: button
-        icon: mdi:bed-outline
-        text: Schlafzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/schlafzimmer
-        color: primary
-      - type: button
-        icon: mdi:sofa-outline
-        text: Wohnzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/wohnzimmer
-      - type: button
-        icon: mdi:teddy-bear
-        text: Kinderzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/kinderzimmer
-      - type: button
-        icon: mdi:door
-        text: Flur
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/flur
-    layout: center
-    badges_position: bottom
-  sections:
-  - type: grid
-    cards:
-    - type: thermostat
-      entity: climate.schlafzimmer
-      name: Ecobee
-      grid_options:
-        columns: 12
-        rows: 4
-  - type: grid
-    cards:
-    - type: tile
-      entity: sensor.thermometer_schlafzimmer_temperatur
-      name: Thermometer
-      icon: mdi:thermometer
-      features:
-      - type: trend-graph
-        hours_to_show: 24
-      features_position: bottom
-      grid_options:
-        columns: 12
-    - type: tile
-      entity: climate.schlafzimmer
-      name: Thermostat
-      icon: mdi:thermostat
-      state_content: current_temperature
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: climate.schlafzimmer
-      name: Sollwert
-      icon: mdi:target
-      state_content: temperature
-      grid_options:
-        columns: 6
 - title: Wohnzimmer
   path: wohnzimmer
   icon: mdi:sofa-outline
@@ -234,12 +155,6 @@ views:
           action: navigate
           navigation_path: /kiosk-smartphone/home
       - type: button
-        icon: mdi:bed-outline
-        text: Schlafzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/schlafzimmer
-      - type: button
         icon: mdi:sofa-outline
         text: Wohnzimmer
         tap_action:
@@ -247,17 +162,23 @@ views:
           navigation_path: /kiosk-smartphone/wohnzimmer
         color: primary
       - type: button
-        icon: mdi:teddy-bear
-        text: Kinderzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/kinderzimmer
-      - type: button
         icon: mdi:door
         text: Flur
         tap_action:
           action: navigate
           navigation_path: /kiosk-smartphone/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
     layout: center
     badges_position: bottom
   sections:
@@ -295,84 +216,6 @@ views:
       state_content: temperature
       grid_options:
         columns: 6
-- title: Kinderzimmer
-  path: kinderzimmer
-  icon: mdi:teddy-bear
-  type: sections
-  max_columns: 2
-  theme: Linear Kiosk
-  header:
-    card:
-      type: heading
-      heading_style: subtitle
-      heading: ''
-      badges:
-      - type: button
-        icon: mdi:home-outline
-        text: Home
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/home
-      - type: button
-        icon: mdi:bed-outline
-        text: Schlafzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/schlafzimmer
-      - type: button
-        icon: mdi:sofa-outline
-        text: Wohnzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/wohnzimmer
-      - type: button
-        icon: mdi:teddy-bear
-        text: Kinderzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/kinderzimmer
-        color: primary
-      - type: button
-        icon: mdi:door
-        text: Flur
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/flur
-    layout: center
-    badges_position: bottom
-  sections:
-  - type: grid
-    cards:
-    - type: thermostat
-      entity: climate.kinderzimmer
-      name: Ecobee
-      grid_options:
-        columns: 12
-        rows: 4
-  - type: grid
-    cards:
-    - type: tile
-      entity: climate.kinderzimmer
-      name: Temperatur
-      icon: mdi:thermometer
-      state_content: current_temperature
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: climate.kinderzimmer
-      name: Sollwert
-      icon: mdi:target
-      state_content: temperature
-      grid_options:
-        columns: 6
-    - type: tile
-      entity: light.kinderzimmer
-      name: Licht
-      features:
-      - type: light-brightness
-      features_position: bottom
-      grid_options:
-        columns: 12
 - title: Flur
   path: flur
   icon: mdi:door
@@ -392,23 +235,11 @@ views:
           action: navigate
           navigation_path: /kiosk-smartphone/home
       - type: button
-        icon: mdi:bed-outline
-        text: Schlafzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/schlafzimmer
-      - type: button
         icon: mdi:sofa-outline
         text: Wohnzimmer
         tap_action:
           action: navigate
           navigation_path: /kiosk-smartphone/wohnzimmer
-      - type: button
-        icon: mdi:teddy-bear
-        text: Kinderzimmer
-        tap_action:
-          action: navigate
-          navigation_path: /kiosk-smartphone/kinderzimmer
       - type: button
         icon: mdi:door
         text: Flur
@@ -416,6 +247,18 @@ views:
           action: navigate
           navigation_path: /kiosk-smartphone/flur
         color: primary
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
     layout: center
     badges_position: bottom
   sections:
@@ -438,6 +281,164 @@ views:
         columns: 6
     - type: tile
       entity: climate.flur
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
+      grid_options:
+        columns: 6
+- title: Samis Zimmer
+  path: samis-zimmer
+  icon: mdi:teddy-bear
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/samis-zimmer
+        color: primary
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.samis_zimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: tile
+      entity: climate.samis_zimmer
+      name: Temperatur
+      icon: mdi:thermometer
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.samis_zimmer
+      name: Sollwert
+      icon: mdi:target
+      state_content: temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: light.samis_zimmer
+      name: Licht
+      features:
+      - type: light-brightness
+      features_position: bottom
+      grid_options:
+        columns: 12
+- title: Schlafzimmer
+  path: schlafzimmer
+  icon: mdi:bed-outline
+  type: sections
+  max_columns: 2
+  theme: Linear Kiosk
+  header:
+    card:
+      type: heading
+      heading_style: subtitle
+      heading: ''
+      badges:
+      - type: button
+        icon: mdi:home-outline
+        text: Home
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/home
+      - type: button
+        icon: mdi:sofa-outline
+        text: Wohnzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/wohnzimmer
+      - type: button
+        icon: mdi:door
+        text: Flur
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/flur
+      - type: button
+        icon: mdi:teddy-bear
+        text: Samis Zimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/samis-zimmer
+      - type: button
+        icon: mdi:bed-outline
+        text: Schlafzimmer
+        tap_action:
+          action: navigate
+          navigation_path: /kiosk-smartphone/schlafzimmer
+        color: primary
+    layout: center
+    badges_position: bottom
+  sections:
+  - type: grid
+    cards:
+    - type: thermostat
+      entity: climate.schlafzimmer
+      name: Ecobee
+      grid_options:
+        columns: 12
+        rows: 4
+  - type: grid
+    cards:
+    - type: tile
+      entity: sensor.thermometer_schlafzimmer_temperatur
+      name: Thermometer
+      icon: mdi:thermometer
+      features:
+      - type: trend-graph
+        hours_to_show: 24
+      features_position: bottom
+      grid_options:
+        columns: 12
+    - type: tile
+      entity: climate.schlafzimmer
+      name: Thermostat
+      icon: mdi:thermostat
+      state_content: current_temperature
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: climate.schlafzimmer
       name: Sollwert
       icon: mdi:target
       state_content: temperature
