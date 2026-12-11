@@ -622,6 +622,7 @@ views:
               action: navigate
               navigation_path: /kiosk-satellite-smartphone/schlafzimmer
     sections:
+      # Heizung + Thermometer (wie Wohnzimmer)
       - type: grid
         cards:
           - type: thermostat
@@ -631,8 +632,6 @@ views:
             grid_options:
               columns: full
               rows: 4
-      - type: grid
-        cards:
           - type: tile
             entity: sensor.thermometer_schlafzimmer_temperature
             name: Thermometer
@@ -641,6 +640,19 @@ views:
             features:
               - type: trend-graph
                 hours_to_show: 24
+            features_position: bottom
+            grid_options:
+              columns: full
+      # Licht (wie Samsis Zimmer)
+      - type: grid
+        cards:
+          - type: tile
+            # Entität bitte prüfen, der Name ist von Samsis Zimmer abgeleitet
+            entity: light.tradfri_led_driver_schlafzimmer
+            name: Licht
+            vertical: false
+            features:
+              - type: light-brightness
             features_position: bottom
             grid_options:
               columns: full
