@@ -1,0 +1,38 @@
+
+/* ---- Linear additions (light) ------------------------------------------- */
+
+/* Panel: light surface with a hairline edge, like Linear's sidebar */
+.panel-top, .panel-bottom, .panel-left, .panel-right { color: #2f2f31; }
+.panel-top    { border-image: none; background-color: #eeeeef; border-bottom: 1px solid #e3e3e3; }
+.panel-bottom { border-image: none; background-color: #eeeeef; border-top: 1px solid #e3e3e3; }
+.panel-left   { border-image: none; background-color: #eeeeef; border-right: 1px solid #e3e3e3; }
+.panel-right  { border-image: none; background-color: #eeeeef; border-left: 1px solid #e3e3e3; }
+
+.panel-status-button { color: #2f2f31; }
+
+.applet-box, .applet-label, .applet-icon { color: #2f2f31; }
+.applet-box:checked, .applet-box:hover { color: #1a1a1a; background-color: rgba(0, 0, 0, 0.06); border-radius: 6px; }
+.applet-box:checked > .applet-label, .applet-box:hover > .applet-label, .applet-label:hover,
+.applet-box:checked > .applet-icon, .applet-box:hover > .applet-icon, .applet-icon:hover { color: #1a1a1a; }
+.applet-separator-line { background: rgba(0, 0, 0, 0.10); }
+.applet-separator-line-vertical { border-color: rgba(0, 0, 0, 0.10); }
+
+.window-list-item-box { color: rgba(47, 47, 49, 0.65); }
+.window-list-item-box:hover,
+.window-list-item-box:active, .window-list-item-box:checked,
+.window-list-item-box:focus, .window-list-item-box:running { color: #2f2f31; }
+
+.grouped-window-list-item-box:checked, .grouped-window-list-item-box:hover { background: rgba(0, 0, 0, 0.06); }
+.grouped-window-list-item-box:focus { background: rgba(0, 0, 0, 0.04); }
+.panel-bottom .grouped-window-list-item-box:active:hover { box-shadow: inset 0 -2px #5e6ad2; }
+.panel-top .grouped-window-list-item-box:active:hover { box-shadow: inset 0 2px #5e6ad2; }
+.panel-left .grouped-window-list-item-box:active:hover { box-shadow: inset 2px 0 #5e6ad2; }
+.panel-right .grouped-window-list-item-box:active:hover { box-shadow: inset -2px 0 #5e6ad2; }
+
+.workspace-button { color: #2f2f31; }
+.workspace-button:shaded { color: rgba(47, 47, 49, 0.55); }
+.workspace-graph .workspace { border: 1px solid rgba(0, 0, 0, 0.15); background-color: rgba(0, 0, 0, 0.04); }
+.workspace-graph .workspace .windows,
+.workspace-graph .workspace:active .windows {
+  -active-window-background: #ffffff; -active-window-border: rgba(0, 0, 0, 0.25);
+  -inactive-window-background: #f8f8f9; -inactive-window-border: rgba(0, 0, 0, 0.15); }
