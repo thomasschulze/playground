@@ -62,8 +62,10 @@ Listen und Seitenleisten.
 | **Dunkel + Lavendel** | **Hell + Graphit** |
 | ![Nemo dunkel mit Lavendel-Ordnern](screenshots/ordner-dunkel-lavender.png) | ![Nemo hell mit Graphit-Ordnern](screenshots/ordner-hell-graphite.png) |
 
-Die Icon-Themes enthalten nur Ordner. Alle anderen Symbole (Programme, Dateitypen, Panel) kommen von **Mint-L**
-(falls nicht installiert: `sudo apt install mint-l-icons`). Fehlt es, springen Mint-Y, Papirus oder Adwaita ein.
+Die Icon-Themes enthalten die Ordner und das Programm-Icon des Dateimanagers (Nemo) im Panel, im Menü und bei Alt-Tab.
+Alle anderen Symbole (Programme, Dateitypen, Panel) kommen von **Mint-L**, und zwar zuerst aus der grauen Variante
+*Mint-L-Grey*, damit nirgends das Mint-Grün auftaucht. Falls Mint-L nicht installiert ist:
+`sudo apt install mint-l-icons`. Fehlt es ganz, springen Mint-Y(-Grey), Papirus oder Adwaita ein.
 
 **Fertige Alternativen.** Von den 25 Ordnerfarben in Papirus liegt *indigo* (`#5c6bc0`) am nächsten am Linear-Akzent.
 Der Unterschied ist aber noch sichtbar (Farbabstand ΔE ≈ 11). Umstellen lässt sich das mit dem separaten Skript

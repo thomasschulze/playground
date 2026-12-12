@@ -27,7 +27,9 @@ PALETTES = {
              "Near-white, made for dark desktops"),
 }
 
-INHERITS = "Mint-L,Mint-Y,Papirus,Adwaita,hicolor"
+# The grey Mint variants come first so that no green Mint accent shows up
+# in icons these themes do not draw themselves.
+INHERITS = "Mint-L-Grey,Mint-L,Mint-Y-Grey,Mint-Y,Papirus,Adwaita,hicolor"
 
 # --------------------------------------------------------------------------
 # Glyphs: drawn on a 24x24 grid as stroked paths
@@ -111,6 +113,15 @@ ICONS = {
     "folder-backup": "archive",
 }
 
+# The file manager's app icon (panel, menu, Alt-Tab) is a plain folder too.
+APP_ICONS = {
+    "system-file-manager": "plain",
+    "nemo": "plain",
+    "file-manager": "plain",
+    "org.gnome.Nautilus": "plain",
+    "org.gnome.Files": "plain",
+}
+
 OPEN_ICONS = {
     "folder-open": "plain",
     "folder-drag-accept": "plain",
@@ -191,9 +202,11 @@ def index_theme(palette):
         f"Comment=Linear folders ({comment}), other icons from Mint-L\n"
         f"Inherits={INHERITS}\n"
         "Example=folder\n"
-        "Directories=16x16/places,scalable/places\n\n"
+        "Directories=16x16/places,scalable/places,16x16/apps,scalable/apps\n\n"
         "[16x16/places]\nContext=Places\nSize=16\nMinSize=8\nMaxSize=23\nType=Scalable\n\n"
-        "[scalable/places]\nContext=Places\nSize=48\nMinSize=24\nMaxSize=512\nType=Scalable\n")
+        "[scalable/places]\nContext=Places\nSize=48\nMinSize=24\nMaxSize=512\nType=Scalable\n\n"
+        "[16x16/apps]\nContext=Applications\nSize=16\nMinSize=8\nMaxSize=23\nType=Scalable\n\n"
+        "[scalable/apps]\nContext=Applications\nSize=48\nMinSize=24\nMaxSize=512\nType=Scalable\n")
 
 
 def build(out):
@@ -206,8 +219,13 @@ def build(out):
                 (target / f"{name}.svg").write_text(svg(size, palette, glyph, False))
             for name, glyph in OPEN_ICONS.items():
                 (target / f"{name}.svg").write_text(svg(size, palette, glyph, True))
+            apps = theme / folder.replace("places", "apps")
+            apps.mkdir(parents=True, exist_ok=True)
+            for name, glyph in APP_ICONS.items():
+                (apps / f"{name}.svg").write_text(svg(size, palette, glyph, False))
         (theme / "index.theme").write_text(index_theme(palette))
-    print(f"{len(PALETTES)} icon themes, {len(ICONS) + len(OPEN_ICONS)} icons each, in {out}")
+    count = len(ICONS) + len(OPEN_ICONS) + len(APP_ICONS)
+    print(f"{len(PALETTES)} icon themes, {count} icons each, in {out}")
 
 
 if __name__ == "__main__":

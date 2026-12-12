@@ -1,9 +1,9 @@
 [Icon Theme]
 Name=Linear-Lavender
 Comment=Linear folders (Soft Linear blue, made for dark desktops), other icons from Mint-L
-Inherits=Mint-L,Mint-Y,Papirus,Adwaita,hicolor
+Inherits=Mint-L-Grey,Mint-L,Mint-Y-Grey,Mint-Y,Papirus,Adwaita,hicolor
 Example=folder
-Directories=16x16/places,scalable/places
+Directories=16x16/places,scalable/places,16x16/apps,scalable/apps
 
 [16x16/places]
 Context=Places
@@ -14,6 +14,20 @@ Type=Scalable
 
 [scalable/places]
 Context=Places
+Size=48
+MinSize=24
+MaxSize=512
+Type=Scalable
+
+[16x16/apps]
+Context=Applications
+Size=16
+MinSize=8
+MaxSize=23
+Type=Scalable
+
+[scalable/apps]
+Context=Applications
 Size=48
 MinSize=24
 MaxSize=512
