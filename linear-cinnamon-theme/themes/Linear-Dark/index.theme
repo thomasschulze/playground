@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Linear-Dark
+Comment=Linear-inspired flat theme for Cinnamon (based on Arc)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Linear-Dark
+MetacityTheme=Linear-Dark
+IconTheme=Adwaita
+CursorTheme=DMZ-Black
+ButtonLayout=menu:minimize,maximize,close

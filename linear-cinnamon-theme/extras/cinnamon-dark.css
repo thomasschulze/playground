@@ -1,0 +1,18 @@
+
+/* ---- Linear additions (dark) -------------------------------------------- */
+
+/* Panel: one flat surface with a hairline edge */
+.panel-top    { border-image: none; background-color: #09090a; border-bottom: 1px solid #1c1c1e; }
+.panel-bottom { border-image: none; background-color: #09090a; border-top: 1px solid #1c1c1e; }
+.panel-left   { border-image: none; background-color: #09090a; border-right: 1px solid #1c1c1e; }
+.panel-right  { border-image: none; background-color: #09090a; border-left: 1px solid #1c1c1e; }
+
+/* Hover and checked use a neutral tint, the accent only marks state */
+.applet-box:checked, .applet-box:hover { color: #ffffff; background-color: rgba(255, 255, 255, 0.08); border-radius: 6px; }
+.grouped-window-list-item-box:checked, .grouped-window-list-item-box:hover { background: rgba(255, 255, 255, 0.08); }
+.grouped-window-list-item-box:focus { background: rgba(255, 255, 255, 0.05); }
+.panel-bottom .grouped-window-list-item-box:active:hover { box-shadow: inset 0 -2px #5e6ad2; }
+.panel-top .grouped-window-list-item-box:active:hover { box-shadow: inset 0 2px #5e6ad2; }
+.panel-left .grouped-window-list-item-box:active:hover { box-shadow: inset 2px 0 #5e6ad2; }
+.panel-right .grouped-window-list-item-box:active:hover { box-shadow: inset -2px 0 #5e6ad2; }
+.applet-separator-line { background: rgba(255, 255, 255, 0.08); }
