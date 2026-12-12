@@ -24,16 +24,53 @@ Es gibt zwei Varianten, **Linear-Dark** und **Linear-Light**. Jede umfasst:
 ```bash
 git clone https://github.com/thomasschulze/playground.git
 cd playground/linear-cinnamon-theme
-./install.sh dark      # oder: ./install.sh light
+./install.sh dark            # dunkel, Ordner in Indigo
+./install.sh dark lavender   # dunkel, Ordner in Lavendel
+./install.sh light graphite  # hell, Ordner in Graphit
 ```
 
-`install.sh` kopiert beide Themes nach `~/.themes` und stellt mit `dark` bzw. `light` gleich alle drei Theme-Teile um.
-Ohne Argument wird nur kopiert. Dann wählst du das Theme selbst aus:
+`install.sh` kopiert die Themes nach `~/.themes` und die Ordner-Icons nach `~/.icons`. Mit `dark` bzw. `light` stellt
+es gleich alles um. Die Ordnerfarbe ist `indigo` (Standard), `lavender`, `graphite`, `mono` oder `keep` (Icons nicht
+ändern). Ohne Argument wird nur kopiert, dann wählst du selbst aus:
 
-**Systemeinstellungen → Themen → Erweiterte Einstellungen**, und dort für **Fensterrahmen**, **Anwendungen** und
-**Desktop** jeweils *Linear-Dark* oder *Linear-Light*.
+**Systemeinstellungen → Themen → Erweiterte Einstellungen**, dort für **Fensterrahmen**, **Anwendungen** und
+**Desktop** jeweils *Linear-Dark* oder *Linear-Light* und unter **Symbole** eine der *Linear-…*-Ordnerfarben.
 
 Entfernen: `./install.sh remove`
+
+## Ordner-Icons
+
+Eigene Ordner-Icons im Linear-Stil: flach und rund, mit einer feinen Lichtkante und schlichten Linien-Symbolen wie in
+der Linear-Oberfläche. Jeder Benutzerordner hat sein eigenes Symbol (Dokumente, Downloads, Musik, Bilder, Videos,
+Schreibtisch, Persönlicher Ordner, Vorlagen, Öffentlich). Dazu kommen Symbole für Netzwerk, Zuletzt verwendet,
+Gespeicherte Suche, Code, Git, Favoriten, Gesperrt, Spiele, Cloud und Archiv, in groß und als eigene 16-px-Fassung für
+Listen und Seitenleisten.
+
+| Icon-Theme | Farbe | passt zu |
+| --- | --- | --- |
+| **Linear-Indigo** | Linear-Akzent `#5e6ad2` | beiden Varianten |
+| **Linear-Lavender** | helles Linear-Blau `#8ea5ff` | Linear-Dark |
+| **Linear-Graphite** | neutrales Grau `#56575b` | Linear-Light |
+| **Linear-Mono** | fast weiß `#e0e0e1` | Linear-Dark |
+
+![Alle Ordnerfarben auf dunklem Grund](screenshots/ordner-uebersicht-dunkel.png)
+![Alle Ordnerfarben auf hellem Grund](screenshots/ordner-uebersicht-hell.png)
+
+| Dunkel + Indigo | Hell + Indigo |
+| --- | --- |
+| ![Nemo dunkel mit Indigo-Ordnern](screenshots/ordner-dunkel-indigo.png) | ![Nemo hell mit Indigo-Ordnern](screenshots/ordner-hell-indigo.png) |
+| **Dunkel + Lavendel** | **Hell + Graphit** |
+| ![Nemo dunkel mit Lavendel-Ordnern](screenshots/ordner-dunkel-lavender.png) | ![Nemo hell mit Graphit-Ordnern](screenshots/ordner-hell-graphite.png) |
+
+Die Icon-Themes enthalten nur Ordner. Alle anderen Symbole (Programme, Dateitypen, Panel) kommen von **Mint-L**
+(falls nicht installiert: `sudo apt install mint-l-icons`). Fehlt es, springen Mint-Y, Papirus oder Adwaita ein.
+
+**Fertige Alternativen.** Von den 25 Ordnerfarben in Papirus liegt *indigo* (`#5c6bc0`) am nächsten am Linear-Akzent.
+Der Unterschied ist aber noch sichtbar (Farbabstand ΔE ≈ 11). Umstellen lässt sich das mit dem separaten Skript
+`papirus-folders` der Papirus-Entwickler: `papirus-folders -C indigo`.
+
+Eigene Farben: die Tabelle `PALETTES` in `tools/folder_icons.py` erweitern und `python3 tools/folder_icons.py icons`
+ausführen.
 
 ## Empfohlene Ergänzungen
 
@@ -45,8 +82,6 @@ sudo apt install fonts-inter
 
 Danach unter **Systemeinstellungen → Schriftauswahl** die Standard-, Oberflächen- und Fenstertitelschrift auf *Inter*
 stellen (Titel am besten *Inter Semi-Bold*).
-
-**Symbole.** Neutrale Symbole passen am besten, z. B. *Mint-Y-Grey* oder *Papirus*.
 
 **Hintergrund.** Ein schlichter, dunkler Verlauf in Indigo (`#2a2f6b` → `#09090a`) oder ein helles Grau
 (`#f8f8f9`) passt zur Linear-Optik.
@@ -84,7 +119,8 @@ sudo apt install meson ninja-build sassc inkscape libglib2.0-bin python3-pil
 ```
 
 `build.sh` lädt die Arc-Quellen (mit Prüfsumme), setzt mit `tools/recolor.py` die Linear-Farben und -Formen ein, baut
-mit Meson und hängt die Ergänzungen aus `extras/` an.
+mit Meson und hängt die Ergänzungen aus `extras/` an. Zum Schluss zeichnet `tools/folder_icons.py` die Ordner-Icons
+nach `icons/`.
 
 - **Farben ändern:** die Tabellen `DARK`, `LIGHT` und `ACCENT` oben in `tools/recolor.py`
 - **Panel, Applets, Schieberegler:** `extras/cinnamon-*.css`, `extras/gtk-*-*.css`
@@ -97,5 +133,7 @@ mit Meson und hängt die Ergänzungen aus `extras/` an.
   ausprobiert.
 - Programme mit **libadwaita** (z. B. neuere GNOME-Apps) lassen sich nicht umfärben. Sie folgen nur hell oder dunkel.
   `install.sh dark|light` stellt diese Vorgabe passend ein.
+- Die Ordner-Icons sind in Nemo unter Cinnamon getestet. Mint-L war im Test nicht installiert, dort sprang Papirus
+  für die übrigen Symbole ein.
 - Lizenz: GPL-3.0, wie Arc (siehe `LICENSE`). „Linear“ ist eine Marke der Linear Orbit, Inc. Dieses Theme ist ein
   inoffizielles, nur optisch angelehntes Projekt.

@@ -4,7 +4,8 @@
 # Needs: curl, python3, meson, ninja, sassc, inkscape, glib-compile-resources
 #   sudo apt install meson ninja-build sassc inkscape libglib2.0-bin
 #
-# Result: ./themes/Linear-Light and ./themes/Linear-Dark
+# Result: ./themes/Linear-Light, ./themes/Linear-Dark and the folder icon
+# themes in ./icons (Linear-Indigo, Linear-Lavender, Linear-Graphite, Linear-Mono)
 set -euo pipefail
 
 ARC_VERSION=20221218
@@ -61,4 +62,8 @@ done
 rm -rf "$here/themes"
 mkdir -p "$here/themes"
 cp -r "$work/install/share/themes/Linear-Light" "$work/install/share/themes/Linear-Dark" "$here/themes/"
-echo "==> Fertig: $here/themes"
+echo "==> Ordner-Icons erzeugen"
+rm -rf "$here/icons"
+python3 "$here/tools/folder_icons.py" "$here/icons"
+
+echo "==> Fertig: $here/themes und $here/icons"
